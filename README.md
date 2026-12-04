@@ -19,12 +19,17 @@ the EEA, Switzerland or the UK (Google's terms); bring your own key there.
 
 What an answer sends: your question, up to 3 retrieved passages, up to 3 earlier
 questions and answers, random document IDs (never file names), and, only if you turn on
-diagram images (off by default, free tier only), a page image when a question is about a
-chart or diagram. It goes through PocketRAG's Cloudflare Worker to Google Gemini, or to
+diagram images (off by default, free tier only), an image of the best-matching page when it
+has a picture or mentions a chart or diagram. It goes through PocketRAG's Cloudflare Worker to Google Gemini, or to
 your own provider with your own key. The one exception to "files stay in the browser" is
 the **Notes tab**: handwritten or scanned files are sent whole to Gemini for OCR, after a
 consent prompt for every file. See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full
 privacy model.
+
+**This device only:** switch it on and nothing is sent at all. Questions are searched in
+your browser and you get the passage quoted from your notes and the best-matching passages,
+with no model call. The app refuses every request to its server while it's on (enforced in
+`src/lib/egress.ts` and tested), and each answer's Receipt reads "Nothing sent".
 
 ## What it does
 
@@ -127,6 +132,29 @@ Milestone 16 retest):
   whole. Included in the PDF export
 - Click-to-verify: a citation such as "(Doc 1, page 3)" opens that page with the cited
   passage highlighted, from pdf.js's text positions. Drawn in your browser; nothing is sent
+- **Maths read as written (v1.5):** text is rebuilt from pdf.js's item positions before
+  it's indexed. Superscripts and subscripts become `^` and `_` (`(1.08)^3`, `C_6H_12O_6`),
+  a stacked fraction with a drawn bar becomes `(num)/(den)`, and split ligatures are
+  rejoined ("pro fi t" → "profit"). Measured on the fixtures with a character-level
+  fidelity metric: maths notes 97.7% → 99.9%, maths-heavy notes 93.0% → 99.7%, no
+  fixture worse. Documents from before v1.5 are re-read once, from the PDF, the first time
+  it's available ("Re-reading the PDF")
+- **The page beside the quote (v1.5):** "From your notes" shows the page region the passage
+  comes from, drawn in your browser from your PDF, next to the quoted text
+- **Your PDF kept on this device (v1.5):** the original file is stored in this browser
+  (IndexedDB, up to 50 MB per file, on by default), so figures, highlights and page regions
+  work after a reload without choosing the file again. Switch it off for all files, or
+  "Don't keep" one; deleting a document or everything removes it. If the browser is out of
+  space, the row says so and you choose the file again after a reload, as before. Nothing
+  about it touches the network
+- **This device only (v1.5):** retrieval, the quoted passage and the top passages, with no
+  model call and nothing sent; the Receipt reads "Nothing sent"
+- **One page with OCR (v1.5):** a PDF page that reads poorly (almost no text, or lost
+  characters) can be read with OCR, one page at a time, after a consent prompt that says the
+  page image goes to Gemini. Listed under This session as "Page read with OCR"
+- **First-run download notice (v1.5):** before the first model download, the app says how
+  big it is (about 159 MB once, plus about 16.5 MB for the reranker on the first English
+  question). Not shown once the model is cached
 - Export a conversation as a PDF
 - Receipts: every answer lists each request that carried your data — where it went,
   what it carried (question, passage and turn counts, never the text itself), its size
@@ -300,9 +328,13 @@ so they fail the build's tests if they drift.
   correctly). Search still works, but less well: Hindi recall@1 is 64.7% on our PDF and
   100% on the same text extracted cleanly. For such files, the Notes tab (OCR) reads the
   page image instead.
-- **Maths layout is flattened.** A stacked fraction loses its bar (r/100 extracts as
-  "r 100") and superscripts detach ("(1.08)³" extracts as "(1.08) 3" or "(1.08)3").
-  Characters like ² and ½ survive.
+- **Maths notation is reconstructed, not understood.** Scripts and stacked fractions with a
+  drawn bar are rebuilt into `^`, `_` and `(num)/(den)`; a fraction without a bar (or one
+  drawn as text), a radical's extent, matrices and anything rotated keep the plain reading.
+  On the fixtures the rebuild cost a little at rank 1 for English questions (recall@1 100 →
+  95.5% this-document, 97.7 → 90.9% all-documents, 44 questions; recall@5 stays 100%): the
+  extra characters move chunk boundaries and two near-ties flipped. The quoted passage and
+  what the model reads are what improved.
 - **Streaming and the citation check.** The check needs the whole answer, so a missing or
   wrong citation is flagged only when the stream ends. Very long OpenAI answers (around
   2,000 tokens) come close to the server's CPU budget on Cloudflare's free plan; if one is
@@ -310,20 +342,29 @@ so they fail the build's tests if they drift.
 - **Changed-number answers are calculated by the model.** The method comes from your
   notes; the arithmetic can still be wrong. Check it.
 - **English questions about notes in another language** retrieve worse than questions in
-  the notes' own language (recall@1 20% in the all-documents scope, 5 questions).
+  the notes' own language: recall@5 100% in this-document scope, but 0% across all
+  documents with seven fixture documents (5 questions; English passages outrank them). The
+  e5 `query:`/`passage:` prefixes are applied on both sides; the reranker isn't the cause
+  (turning it off is worse).
 - **A scanned page in a PDF has no text** on the Documents tab. Use the Notes tab.
 - **Highlights are for typed PDFs only.** A scanned page (one image covering the page) and
   notes (photos or scans read by OCR) are shown without a highlight, and the dialog says
   so. A multi-page scanned note shows its first page, because OCR'd notes have no page
   numbers.
-- **Figures and highlights need the PDF in this tab.** PocketRAG never stores your file,
-  only its text and search vectors, so after a reload it asks you to choose the file again
-  (kept in this tab's memory only). Figure detection is a heuristic: a table's borders
+- **Figures, highlights and page regions need the PDF.** It's kept on this device by
+  default (up to 50 MB per file); without a kept copy (switched off, too large, or no space
+  left) it asks you to choose the file again after a reload. Notes-tab files are never
+  kept. Figure detection is a heuristic: a table's borders
   count as a figure, a figure made only of text isn't found, and a decorative image near
   the cited text can be shown.
-- **First visit downloads ~135 MB** for the search model (it was ~24 MB before v1.1), plus
-  ~16 MB for the reranker on the first English question. Documents saved before v1.1 are
-  re-indexed once from their stored text ("Updating search index").
+- **First visit downloads about 159 MB** (search model 118.3 MB + tokenizer 17.1 MB + AI
+  runtime 23.6 MB), plus about 16.5 MB for the reranker on the first English question.
+  Documents saved before v1.1 are re-indexed once from their stored text ("Updating search
+  index").
+- **Memory: about 1 GB at peak.** Indexing a 50-page PDF and then asking a question
+  peaked at 1.04 to 1.10 GB across Chromium's processes (the tab itself: 0.75 to 0.89 GB),
+  measured with Chromium's own memory tracing. The ranking model loaded for the question
+  adds about 250 MB.
 
 ## Roadmap
 

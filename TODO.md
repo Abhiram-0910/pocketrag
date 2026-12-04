@@ -7,6 +7,37 @@ Read this at the start of every session to know what to work on next.
 
 ## 🔴 Current Sprint
 
+### v1.5 — maths fidelity, kept PDF, This device only (Phase 8)
+- [x] Text rebuilt from pdf.js geometry (`mathText.ts`): `^`/`_` scripts, `(num)/(den)` for
+      barred fractions, ligatures rejoined; fidelity maths 97.7 → 99.9%, maths-heavy 93.0 →
+      99.7%; lazy re-extraction ("Re-reading the PDF"); page region beside the verbatim block.
+- [x] PDF kept in `pocketrag-files` (on by default, global + per-document off, 50 MB cap,
+      QuotaExceeded fallback, removed by Delete document / Delete everything).
+- [x] This device only: enforced in `egress.ts` + `deviceOnly.test.ts`; Receipt "Nothing sent".
+- [x] Per-page OCR for low-confidence pages, consent-gated, Receipt purpose `page-ocr`.
+- [x] Privacy page re-audit + privacyFacts tests; first-run download notice (159 MB / 16.5 MB).
+- [ ] English recall@1 fell with the rebuild (100 → 95.5% doc, 97.7 → 90.9% all; recall@5 100%):
+      rank-2 flips at cosine ties and one chunk-boundary move. Try embedding a notation-free
+      copy of each chunk (keep the shown text rebuilt) if it shows up with real PDFs.
+- [ ] Fractions without a drawn bar, radicals' extent, matrices, rotated text: plain reading.
+      A script made of several items ("1", "0" as separate items) becomes `^1^0`.
+- [ ] Hindi vowel signs: pdf.js 6.2 drops ActualText (keeps only MCID). A fix means reading
+      the content stream's marked-content dicts ourselves; per-page OCR is the workaround.
+- [ ] Cross-lingual all-documents recall@5 is 0% with seven fixture documents (doc scope 100%).
+      Needs a multilingual reranker under the download budget, or language-aware fusion.
+- [ ] Notes-tab files aren't kept (memory only). Keep them too if users ask (same store).
+- [ ] Per-page OCR loses the page's highlight (OCR text has no item layout).
+- [ ] Safari/WebKit: IndexedDB Blob storage and the quota path are unverified there.
+- [ ] **Peak memory ~1.04–1.10 GB browser-wide** (renderer 754–888 MB) indexing a 50-page PDF
+      and answering (CDP memory-infra, Session 47). The question step adds ~250 MB (reranker
+      session). Try releasing the reranker session after use, or loading it only when needed.
+- [ ] **A long streamed method-mode answer used 27.2 ms CPU** (12.8 s wall) on the Free plan's
+      nominal 10 ms; Cloudflare let it finish. If 1102 errors show up: coarser stream
+      coalescing, an output cap, or Workers Paid.
+- [ ] A worked example split across chunks: a four-part question got Example 2's start only
+      ("the text cuts off"). Extend `followMethod`-style page expansion to verbatim/explain
+      questions, or chunk on example boundaries.
+
 ### v1.4 — diagram crop + click-to-verify (Phase 7d)
 - [x] Figures cut from the cited page (operator list: images + merged vector paths), at most
       2 per answer, whole page "figure not isolated" / scans / notes, in the PDF export.
@@ -17,8 +48,8 @@ Read this at the start of every session to know what to work on next.
       shown. Needs per-page OCR text to fix.
 - [ ] Vector figures made only of text (a text-box "diagram") aren't found; a table counts as
       a figure. Both are heuristic limits; revisit with real user PDFs.
-- [ ] Optional: store the PDF itself (opt-in, IndexedDB) so figures and highlights survive a
-      reload without choosing the file again. A storage/privacy decision, not done.
+- [x] Store the PDF itself so figures and highlights survive a reload — done in v1.5 (on by
+      default with off switches; see above).
 
 ### v1.3 — streaming (Phase 7c)
 - [x] Streamed answers (Gemini shared + BYOK, OpenAI, Anthropic), Stop, interrupted turns,
@@ -72,8 +103,8 @@ Read this at the start of every session to know what to work on next.
       `resolve/main/tokenizer_config.json` (its `get_tokenizer_files()` ignores the
       revision). Bytes loaded are pinned. Fix: rewrite `/<model>/resolve/main/` to the pinned
       commit in `egress.ts`'s `downloadFetch`, or upgrade transformers.js once fixed.
-- [ ] Live-verify a multi-part Gemini answer end to end (`02d949e` joins all text parts;
-      unit-tested only — the release check had used its one shared call).
+- [x] Live-verify a multi-part Gemini answer end to end — done in v1.5 (Session 47): a
+      four-part non-streaming shared answer came back whole (1,371 chars, 4.85 ms CPU).
 - [ ] Add more Hindi/Telugu fixtures from non-Chromium producers (Word, LibreOffice) to
       see whether the ActualText loss is producer-specific.
 

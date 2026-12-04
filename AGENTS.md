@@ -6,7 +6,7 @@ Claude reads this at the START of every new session to understand what happened 
 ---
 
 ## Project State
-**Last updated:** 2026-11-10 (v1.4.0, Session 46; the summary below predates v1.1 — see Sessions 43-46)
+**Last updated:** 2026-12-04 (v1.5.0, Session 47; the summary below predates v1.1 — see Sessions 43-46)
 **Current branch:** master (through Session 28's BYOK-Gemini model-default fix —
 see below)
 **Remote:** `github.com/Abhiram-0910/pocketrag` (private) — pushed through this
@@ -199,9 +199,11 @@ provider error text; the UI shows it verbatim with a per-code action (Step B). 6
 
 ## Standing Rules — figures and click-to-verify (v1.4, Phase 7d)
 
-- **The PDF is never stored.** Figures and highlights render from `sessionFiles.ts` (tab
-  memory). After a reload, ask for the file again (same name); don't add IndexedDB storage of
-  source bytes without an explicit decision.
+- **The PDF is kept only in `pocketrag-files` (v1.5, decided in Phase 8)**, on by default
+  with a global and a per-document off switch; Delete document / Delete everything remove it.
+  Every reader goes through `sessionFiles.getSessionFile` (tab memory, then the kept copy).
+  Never send it anywhere, never store Notes-tab files, and keep the 50 MB cap and the
+  QuotaExceeded fallback (ask for the file again).
 - **No image leaves the device for these features.** Pages are drawn locally (pdf.js +
   canvas). The only path that sends a page image is the Milestone 10 opt-in, Documents-tab
   only (gated on `source`). step-c's figure flow asserts 0 requests with image bytes.
@@ -209,8 +211,27 @@ provider error text; the UI shows it verbatim with a per-code action (Step B). 6
 - **Release pixels:** canvases zeroed after copying into an `ImageBitmap`; bitmaps closed
   when replaced/unmounted; one PDF open per job, `loadingTask.destroy()` after.
 - **`itemRange` is optional and checked before use** (it must read back as the chunk text);
-  otherwise fall back to text search. pdf.js's item join (one space) must stay identical
-  in `pdf.ts`, `pageView.ts` and `textLayout.ts`.
+  otherwise fall back to text search. Since v1.5 the page text is `mathText.ts`'s
+  `rebuildPageText`, called by `pdf.ts` (ingest) and `pageView.ts` (verify) through
+  `pageLayout` — one function, so both read the same text; the v1.4 one-space join stays in
+  `textLayout.ts` as the fallback for older chunks.
+
+## Standing Rules — maths text, kept PDF, This device only (v1.5, Phase 8)
+
+- **Changing `rebuildPageText` means bumping `EXTRACTION_VERSION`** (stale documents are
+  re-read from their PDF when it's available) and re-running `npm run eval` (fidelity +
+  `EVAL_EXTRACTIONS=space,rebuild`). A page with no scripts, fractions or ligatures must read
+  exactly as the one-space join (`mathText.test.ts`).
+- **Re-reads get new chunk ids** (`ingest.ts`, `id:r<time>:n`): never reuse an id for
+  different text, or a saved turn's citation shows a passage it wasn't answered from.
+- **This device only is enforced in `egress.ts`** (`getDeviceOnly()` at the top of
+  `egressFetch` and `egressStream`). A new Worker call must go through one of them;
+  `deviceOnly.test.ts` and privacyFacts' count of the guard fail otherwise.
+- **A new `EgressPurpose` or setting key updates the privacy page** — `privacyFacts.ts`
+  (`LOCAL_STORAGE_KEYS`) and `Receipts.tsx`'s `PURPOSE_LABEL`; privacyFacts.test.ts checks.
+- **Never roll Pages back below v1.1 alone.** v1.0.x compares its MiniLM query vectors
+  with the e5 vectors re-indexed documents now carry. Roll the Worker back alone, or go no
+  further back than v1.1 (`ca72b358`).
 
 ## Standing release gates (from Phase 6-E, Session 41 — later phases reference this)
 
@@ -252,6 +273,10 @@ roll back. Record every number in the session entry.
     console events/reports, 0 page errors, no horizontal overflow at 360 and 1280.
 13. **At most one shared `/answer` call per release check**, made deliberately: 200, the
     echoed provider/model, a cited answer.
+
+**Never roll Pages back below v1.1 alone.** (v1.0.x would compare MiniLM queries with e5
+vectors.) v1.5 → v1.4 is safe: v1.4 ignores `pocketrag-files`, `extraction`, `ocrPages` and
+`status: 'local'` turns (shown with no answer and an empty Receipt).
 
 **Rollback commands** (fill in the previous ids in the session entry)
 ```bash
@@ -4593,6 +4618,119 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" \
 - The README screenshots are JPEG to stay under 100 KB; the 1280 dialog was re-encoded to 96 KB.
 
 **Unverified:** Safari, a real screen reader, and real-world scanned PDFs beyond the fixture.
+
+---
+
+### Session 47 — 2026-11-10 / 2026-12-04 (Claude Code) — Phase 8 (v1.5.0): maths text, kept PDF, This device only
+**Goal:** Phase 8: maths fidelity rebuilt locally from pdf.js geometry, keep the PDF in
+IndexedDB, a "This device only" mode, a privacy re-audit, a first-run download notice, the e5
+prefix and memory checks, two live calls; deploy per the standing gates; tag `v1.5.0`.
+
+**Built** (code `6959816`; the Nov 10 part of the session wrote most of it, Dec 4 finished it):
+- **A. Maths text** (`mathText.ts` `rebuildPageText`, used by `pdf.ts` and `pageView.ts`):
+  scripts by size/baseline → `^`/`_`, a drawn bar between two item groups → `(num)/(den)`,
+  `fi`/`fl` splits rejoined; plain pages identical to the one-space join. `EXTRACTION_VERSION`
+  2; `reextract.ts` re-reads older documents once from the kept PDF ("Re-reading the PDF…"),
+  new chunk ids `id:r<time>:n`. Page region drawn beside the verbatim block (`SourceExample`).
+- **Fidelity** (`eval/fidelity.eval.ts`, 1 − Levenshtein / source length, mean over pages,
+  `eval/results/fidelity.json`): maths-notes 97.7 → **99.9%**, maths-heavy (new) 93.0 →
+  **99.7%**, finance 99.6 → 100, biology 99.5 → 100, Spanish 99.6 → 100, Hindi 71.2 → 71.2.
+- **Retrieval before/after** (`eval/results/v15.json`, e5, rerank policy): English recall@1
+  doc 100 → 95.5, all 97.7 → 90.9; recall@5 100 both. Rank-2 flips at cosine ties and one
+  chunk-boundary move; kept because the shown text is the point. Logged in TODO.
+- **Hindi vowel signs:** no cheap fix (pdf.js 6.2 drops ActualText, keeps only the MCID);
+  per-page OCR is the workaround.
+- **Per-page OCR:** consent-gated "Read page N with OCR…" for `lowConfidencePages`, over the
+  existing `/ocr` contract (JPEG, one page) — no Worker or CSP change. Receipt purpose
+  `page-ocr`, labelled "Page read with OCR (one page image)"; blocked in This device only.
+- **B. Kept PDF** (`fileStore.ts`, IndexedDB `pocketrag-files`): on by default, global switch
+  (`pocketrag:keep-pdf`) + per-document "Don't keep", 50 MB cap, QuotaExceeded → "PDF not
+  kept: the browser has no storage space left…" and today's re-pick; Delete document /
+  Delete everything remove it; `sessionFiles.getSessionFile` falls back to it.
+- **C. This device only** (`deviceOnlySetting.ts`, guard at the top of `egressFetch` and
+  `egressStream`, `deviceOnly.test.ts`): local turns (`status: 'local'`), Receipt "Nothing
+  sent"; landing page + README mention it.
+- **D2.** First-run notice from measured bytes (`downloadSize.ts`): "one-time, about 159 MB"
+  (+16.5 MB reranker on the first English question); only when the e5 weights aren't in
+  `transformers-cache`; never blocks.
+- **Dec 4 fixes:** This session's summary counted only `ocr` — a page OCR showed "0 OCR
+  uploads" (`Receipts.tsx`, + test). e2e: step-b's `idb` helper dropped its argument (the
+  promise never settled — the Nov 10 "garbage collected" failure); step-c expected the old
+  Delete everything text and now also asserts `pocketrag-files` is empty after it.
+
+**D1. Privacy page fact table (v1.1–v1.5)** (claim → source → verified):
+| Claim | Source | Y/N |
+|---|---|---|
+| Models: e5-small + MiniLM-L-2 reranker, ids from code | `PrivacyPage.tsx` imports `searchModels.ts` | Y |
+| Download sizes ~159 MB / +16.5 MB | `downloadSize.ts:8,11`, pin test `downloadSize.test.ts` | Y (new) |
+| Answers stream | `answerRequest.ts:266`, `canStream` `:102` | Y (new copy) |
+| Stopped answers stored, marked stopped | `historyDb.ts`, Session 45 | Y |
+| Failure logs + Discord carry "streamed or not" | `worker/src/discord.ts:19-20` | Y (added) |
+| PDF kept in `pocketrag-files`, ≤50 MB, off switches | `fileStore.ts:9,27`, `keepPdfSetting.ts` | Y (was "never stored") |
+| Deletes remove the kept PDF | `DocumentList.tsx:44,205`, `ConversationList.tsx:89`, `DropZone.tsx:116`; step-b + step-c | Y |
+| Notes-tab files memory only | `sessionFiles.ts` | Y |
+| Figures, highlight, page region drawn locally, never sent | `pageView.ts`, `SourceExample.tsx:70`; step-c 0 image bytes | Y (region added) |
+| Page OCR: one page image after consent | `pageOcr.ts`, `egress.ts:11-12`, `Receipts.tsx:39` | Y (new) |
+| This device only: no request to the server | `egress.ts:235,262`, `deviceOnly.test.ts`, step-c 0 requests | Y (new) |
+| localStorage keys (6) | `privacyFacts.ts:5-10`, test scans src | Y (`keep-pdf`, `device-only` added) |
+| Shared model `gemini-3.5-flash-lite` | `privacyFacts.ts:24`, live echo today | Y |
+privacyFacts tests extended for each new fact.
+
+**D3. e5 prefixes:** applied on both sides — `embedding.worker.ts:175,196` (`passage: ` for
+chunks and re-index), `:187` (`query: `); the eval uses the same `EMBEDDING_MODEL`. Cross-language
+(English question, Hindi/Spanish notes, n=5): doc scope recall@5 100% (unchanged); all-documents
+recall@5 20% → 0% — the same with the plain one-space text, so it comes from the 7th fixture
+document, not the prefixes or the rebuild. No regression to fix.
+
+**D4. Peak memory** (Chromium headless shell, CDP tracing `memory-infra`, private footprint,
+1 s dumps; 50-page PDF made by Chromium, 250 chunks, `/answer` mocked): **1,103 MB and 1,038 MB
+browser-wide (two runs) — above ~1 GB, flagged.** The tab's renderer: 570 MB after model load +
+indexing, 754–888 MB after the question (reranker session + answer); browser process 189 MB.
+Indexing 38–41 s (WASM). Not fixed this release (TODO: release the reranker session).
+
+**D5. Live calls (two shared calls, both on production v1.5):**
+- **(a) streamed method mode** (₹25,000 at 6% for 4 years, maths-notes.pdf), 16:15 UTC: 200,
+  analytics success with one Gemini subrequest, **27.2 ms CPU, 12.8 s wall** — nearly 3× the
+  Free plan's nominal 10 ms; Cloudflare didn't stop it. The answer text wasn't captured (my
+  script waited for "OK" in the collapsed receipt summary, which never contains it).
+- **(b) non-streaming multi-part** (four-part question; the request's `stream` removed in
+  flight so the Worker's non-streaming Gemini reader answered, as for a pre-v1.3 client — web
+  search needs a BYOK Gemini key), 16:25 UTC: 200 `application/json`, gemini-3.5-flash-lite,
+  1,371 chars, all four parts answered, clean ending — **the cut-off fix holds live**; 4.85 ms
+  CPU, 2.0 s wall. Part 3 said the passages "cut off": Worked Example 2 is split across chunks
+  (retrieval, not the reader).
+- Answer eval skipped: `/tmp/pocketrag-scratch/eval.key` absent.
+- The 16:04 Worker request with a subrequest is step-b's standing live BYOK `/models` check
+  (fake OpenAI key), not a shared call.
+
+**Gates:** tsc 0 (root) and 0 (worker); oxlint exit 0; frontend **446/446** (was 425 at
+v1.4); Worker **569/569** (unchanged, not deployed); build + size guard; JS `index-CLLdvuIo.js`
+→ `index-B6QD2tOW.js`, CSS `index-COF-fOWu.css` → `index-cVBTQ3Lp.css`; `git diff 6158529 --
+public/_headers` empty; step-b Chromium exit 0, **36 scenarios** (was 35), 0 failures, 0 page
+errors (new `v15`: notice, maths verbatim `(r)/(100)` + `(1.08)^3`, region canvas, Nothing sent
+with 0 Worker requests, re-extraction with new ids, OCR blocked then 1 JPEG, delete removes the
+kept PDF, quota fallback, 360 no overflow); step-c Chromium and Firefox each exit 0, **17/17
+flows**, 29/29 matched, 0 unexpected, 0 page errors, 5 streamed answers.
+
+**Deployed:** Pages only (Worker unchanged). `7e3f6ee2` → **`acff4143-8d0b-4ba1-9ab6-782684bb2828`**
+(Production, `6959816`). CSP byte-identical 446 B, five headers, no Set-Cookie, serves
+`index-B6QD2tOW.js`. Smoke (Worker routes aborted): 0 Worker POSTs, PDF ingested and kept,
+notice "about 159 MB", 0 CSP events, 0 page errors, no overflow 360/1280.
+
+**Rollback** (Pages only; v1.4 ignores `pocketrag-files`, `extraction`, `ocrPages`, local turns):
+```bash
+npx wrangler whoami >/dev/null
+TOKEN=$(grep -oP '^oauth_token = "\K[^"]+' ~/.config/.wrangler/config/default.toml)
+curl -s -X POST -H "Authorization: Bearer $TOKEN" \
+  https://api.cloudflare.com/client/v4/accounts/da55acd99cee5a43df7d397dd80af4e3/pages/projects/pocketrag/deployments/7e3f6ee2-c9cf-4dd9-b2e2-1917a75e6dbd/rollback
+```
+
+**Deviations:** the streamed live answer's text wasn't recorded (CPU was); call (b) reached
+the non-streaming reader by removing `stream` in flight, not through web search. Playwright
+1.65.2 installed `--no-save` and removed after.
+
+**Unverified:** Safari/WebKit (Blob storage and the quota path), a real screen reader, real
+users' maths PDFs, the answer eval.
 
 ---
 

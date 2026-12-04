@@ -891,6 +891,58 @@ Milestone 2 swapped in the real tokenizer. IndexedDB reads/writes happen on the
   Tab wrap (a modal dialog otherwise lets Tab out to the browser UI) and focus returned to
   the citation. The PDF still lives only in tab memory (`sessionFiles.ts`, now
   subscribable); after a reload both features ask for the file again by name.
+- **v1.5 — maths read as written (`mathText.ts`).** Before chunking, a page's text is
+  rebuilt from pdf.js item geometry plus the page's painted path boxes (`figures.ts`
+  `operatorBoxes`, the operator walk `findFigures` already did). Fractions first: a path box
+  ≤1.5 pt thick and ≥3 pt wide, with items above (baseline within 1.6× their size) and below
+  (0.3–2.2×) that fit inside it, are centred on it (≤15% of its width + 2 pt off) and make it
+  no wider than 1.6× its wider half + 6 pt → `(num)/(den)` at its first item. The centring
+  rule is what rejected the finance table's cell borders (right-aligned numbers). Then
+  scripts: an item ≤0.85× its base's size, moved ≥0.2× and starting at its base's end →
+  `^x`/`_x` (bare for digits or one letter, else `^(…)`), glued to the base and to what
+  touches its end. Ligature items (fi/fl/ff/ffi/ffl, U+FB00–FB04) touching their neighbours
+  are joined. Everything else is the v1.4 one-space join, so a page with none of these reads
+  identically. Every output character keeps its item and offset (`-1` for inserted
+  characters), so `itemRange` still maps chunks to items (`layoutRange`), and
+  `resolvePassage` tries the rebuilt text, then the v1.4 join (old chunks still highlight;
+  `textLayout.test.ts` checks every fixture chunk both ways). Measured (`eval/fidelity.eval.ts`,
+  1 − Levenshtein / source length against the fixture text written in the same notation):
+  maths-notes 97.7 → 99.9%, maths-heavy (new fixture) 93.0 → 99.7%, biology/finance/Spanish
+  ~99.5 → 100% (ligatures), Hindi 71.2 → 71.2%. Retrieval (`EVAL_EXTRACTIONS=space,rebuild`,
+  `eval/results/v15.json`): English recall@1 100 → 95.5% (this document) and 97.7 → 90.9% (all
+  documents), recall@5 100% both; the misses are rank-2 flips at cosine ties (0.87/0.87,
+  0.77/0.78) and one chunk-boundary move. Shipped for fidelity of the quoted passage and of
+  what the model reads. Hindi: pdf.js 6.2 keeps only the MCID of marked content and drops
+  ActualText, so a fix means parsing content streams ourselves — left. A document's
+  `extraction` stamp (`EXTRACTION_VERSION` 2) below current is re-read from its PDF the first
+  time the PDF is available (`reextract.ts`, row "Re-reading the PDF"), with new chunk ids
+  (`id:r<time>:n`) so saved turns never show different text under an old citation.
+- **v1.5 — the PDF kept locally (`fileStore.ts`).** Its own database `pocketrag-files`
+  (store `files`, keyed by document id; the documents DB stays at version 1), the `File`
+  stored as a Blob (browsers keep it on disk, not in memory). On by default
+  (`keepPdfSetting.ts`); off removes every kept copy; per-document "Don't keep". Cap 50 MB
+  per file. `QuotaExceededError` (or any storage failure) leaves the document working and
+  says why on its row; after a reload the file is asked for again, as in v1.4.
+  `sessionFiles.getSessionFile` starts one lookup of the kept copy on the first read of a
+  missing entry and notifies subscribers when it lands, so every existing consumer (figures,
+  verify, region, the page-image opt-in) works after a reload without change.
+- **v1.5 — This device only (`deviceOnlySetting.ts`).** `egressFetch` and `egressStream`
+  refuse every Worker request while it's on (answer, OCR, page OCR, BYOK model list) before
+  any record or network call; `deviceOnly.test.ts` drives the real request builders with a
+  fetch spy and asserts zero calls. QueryPanel then stores the turn as `status: 'local'`
+  (no history, no export) and shows the quoted passage and the top passages; the Receipt
+  reads "Nothing sent". Model downloads still happen (needed to search; they carry nothing).
+- **v1.5 — one page with OCR (`pageOcr.ts`).** Pages flagged at extraction
+  (`isLowConfidence`: <40 visible characters, or >2% NUL/U+FFFD) offer OCR one page at a
+  time behind a consent prompt. The page is rendered by `pageRender.ts` (≤1024 px JPEG, the
+  Milestone 10 path) and sent to the existing `/ocr` route (`image/jpeg` is already allowed)
+  — no CSP or Worker change. Receipt purpose `page-ocr`, its body recorded as a page image,
+  not the whole file. The text is stored in `ocrPages` and replaces that page's text on
+  every later re-read.
+- **v1.5 — first-run notice (`downloadSize.ts`).** The first download's size is the sum
+  of the pinned files' bytes (model, tokenizer, configs, the ONNX Runtime asyncify pair):
+  159.0 MB, and 16.5 MB for the reranker; `downloadSize.test.ts` re-measures them. Shown
+  only when Cache Storage `transformers-cache` has no entry for the pinned model.
 
 ---
 
