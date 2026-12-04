@@ -73,6 +73,8 @@ export type TurnOutcome =
   // v1.3: a streamed answer stopped part-way (or before it began). The partial text is
   // stored as it was, marked interrupted — never as complete.
   | { status: 'interrupted'; answer: string | null; interruption: 'stopped' | 'stream-error'; failure: TurnFailure | null }
+  // v1.5 "This device only": the passages were shown and no request was made.
+  | { status: 'local' }
 
 // What this session keeps of a grounded result, for display only. Never written to
 // IndexedDB (the Gemini terms — SECURITY_REVIEW.md §1.1). conversationId lets deleting a
@@ -283,6 +285,8 @@ export const useChatStore = create<ChatState>((set, get) => {
             return { ...t, status: 'failed', failure: outcome.failure, completedAt }
           case 'timed-out':
             return { ...t, status: 'timed-out', completedAt }
+          case 'local':
+            return { ...t, status: 'local', completedAt }
           case 'interrupted':
             return {
               ...t,

@@ -117,8 +117,9 @@ export interface PageFigures {
   scan: boolean
 }
 
-/** Figure regions on a page whose crop box is `page` (pdf.js `page.view`). */
-export function findFigures(opList: OperatorList, ops: FigureOps, page: Box): PageFigures {
+/** Page-space boxes of every painted image and path on a page (pdf.js operator list), with
+ * the transform stack applied. findFigures groups them; mathText.ts reads fraction bars. */
+export function operatorBoxes(opList: OperatorList, ops: FigureOps): { images: Box[]; paths: Box[] } {
   const paints = new Set([
     ops.fill,
     ops.eoFill,
@@ -152,7 +153,12 @@ export function findFigures(opList: OperatorList, ops: FigureOps, page: Box): Pa
       }
     }
   })
+  return { images, paths }
+}
 
+/** Figure regions on a page whose crop box is `page` (pdf.js `page.view`). */
+export function findFigures(opList: OperatorList, ops: FigureOps, page: Box): PageFigures {
+  const { images, paths } = operatorBoxes(opList, ops)
   const pageArea = area(page)
   const onPage = (boxes: Box[]) =>
     boxes.flatMap((b) => {

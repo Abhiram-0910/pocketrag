@@ -6,7 +6,12 @@ import { describe, expect, it } from 'vitest'
 import { PrivacyPage } from '../components/PrivacyPage'
 import { ALLOWED_DESTINATIONS } from './allowedDestinations'
 import { PROVIDERS, PROVIDER_HOSTS } from './models'
-import { LOCAL_STORAGE_KEYS, REGION_RESTRICTED_COUNTRIES } from './privacyFacts'
+import { LOCAL_STORAGE_KEYS, REGION_RESTRICTED_COUNTRIES, SHARED_MODEL } from './privacyFacts'
+import { DEFAULT_SHARED_MODEL } from '../../worker/src/providers/gemini'
+import { RERANK_DOWNLOAD_BYTES, SEARCH_DOWNLOAD_BYTES } from './downloadSize'
+import { MAX_STORED_BYTES } from './fileStore'
+import { formatBytes } from './receipts'
+import { EMBEDDING_MODEL, RERANK_MODEL } from './searchModels'
 import { SUPPORTED_PROVIDERS } from '../../worker/src/validate'
 import { checkRateLimit, type KVLike } from '../../worker/src/rateLimit'
 import { BREAKER_KEY, MAX_BREAKER_TTL_SECONDS, tripBreaker } from '../../worker/src/breaker'
@@ -148,6 +153,57 @@ describe('privacy page facts', () => {
     expect(readFileSync(join(root, 'workers/embedding.worker.ts'), 'utf8')).not.toMatch(/useBrowserCache|useWasmCache|cacheKey/)
     expect(page).toContain('the AI runtime, cached in your')
     expect(page).not.toContain('normal download cache')
+  })
+
+  // v1.5 audit: models and sizes, streaming, the stream phase in logs and alerts, the PDF kept
+  // locally, the page region, This device only, per-page OCR.
+  it('names the shared model and the local models, with the measured download sizes', () => {
+    expect(SHARED_MODEL).toBe(DEFAULT_SHARED_MODEL)
+    expect(page).toContain(`Google Gemini (${SHARED_MODEL})`)
+    expect(page).toContain(EMBEDDING_MODEL.id)
+    expect(page).toContain(RERANK_MODEL.id)
+    expect(page).toContain(`about ${formatBytes(SEARCH_DOWNLOAD_BYTES)} the first time`)
+    expect(page).toContain(`about ${formatBytes(RERANK_DOWNLOAD_BYTES)} more`)
+  })
+
+  it('answers stream; logs and alerts say whether a failed answer was streamed', () => {
+    const payload = buildDiscordPayload({ provider: 'gemini', model: 'm', status: '500', message: 'x', tier: 'shared', phase: 'stream' }, '2026-11-10T00:00:00Z') as {
+      embeds: { fields: { name: string }[] }[]
+    }
+    expect(payload.embeds[0].fields.map((f) => f.name)).toContain('Phase')
+    expect(workerFile('index.ts')).toMatch(/logProviderError\([^)]*'stream'\)/)
+    expect(page).toContain('The answer streams back')
+    expect(page).toContain('whether it was being streamed')
+    expect(page).toContain('whether the answer was streamed')
+  })
+
+  it('the PDF is kept locally (its own database, the cap, the switches, deletion)', () => {
+    const fileStore = readFileSync(join(root, 'lib/fileStore.ts'), 'utf8')
+    expect(fileStore).toContain("openDB<FilesDB>('pocketrag-files'")
+    expect(fileStore).not.toMatch(/egress|fetch\(/)
+    expect(page).toContain('pocketrag-files')
+    expect(page).toContain(`up to ${MAX_STORED_BYTES / 1024 / 1024} MB per file`)
+    expect(page).toContain('Keep each PDF on this device')
+    expect(page).toContain('its kept PDF goes too')
+    expect(page).toContain('their kept PDFs and chat history')
+    expect(page).not.toContain('The original file is never stored')
+    // Delete document / Delete everything really remove the copy.
+    expect(readFileSync(join(root, 'components/DocumentList.tsx'), 'utf8')).toContain('await deleteStoredFile(id)')
+    expect(readFileSync(join(root, 'components/ConversationList.tsx'), 'utf8')).toContain('await deleteAllStoredFiles()')
+  })
+
+  it('This device only is enforced in egress.ts, and the page and Receipt say so', () => {
+    const egress = readFileSync(join(root, 'lib/egress.ts'), 'utf8')
+    expect(egress.match(/if \(getDeviceOnly\(\)\)/g)).toHaveLength(2)
+    expect(page).toContain('This device only')
+    expect(page).toContain('Nothing sent')
+    expect(readFileSync(join(root, 'components/Receipts.tsx'), 'utf8')).toContain("'Nothing sent'")
+  })
+
+  it('page images drawn locally are never sent; one-page OCR is its own Receipt row', () => {
+    expect(page).toContain('the page region beside a passage quoted from your notes')
+    expect(page).toContain('Page read with OCR')
+    expect(readFileSync(join(root, 'components/Receipts.tsx'), 'utf8')).toContain("'page-ocr': 'Page read with OCR (one page image)'")
   })
 
   it('the diagram image is triggered by the matched page, not the question', () => {

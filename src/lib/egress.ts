@@ -1,4 +1,5 @@
 import type { Provider } from './models'
+import { DeviceOnlyError, getDeviceOnly } from './deviceOnlySetting'
 
 // Every network request the app itself makes goes through this file: Worker calls via
 // egressFetch, model and ONNX Runtime downloads via downloadFetch (installed as
@@ -7,7 +8,8 @@ import type { Provider } from './models'
 // What this can't see (ORT's fallback XHR/import(), browser-initiated loads, navigations)
 // and how the CSP bounds it: ARCHITECTURE.md and SECURITY_REVIEW.md §8.
 
-export type EgressPurpose = 'answer' | 'models' | 'ocr' | 'embed-model-download' | 'rerank-model-download' | 'runtime-download'
+// 'page-ocr' (v1.5): one low-confidence page's image, sent for OCR with the user's consent.
+export type EgressPurpose = 'answer' | 'models' | 'ocr' | 'page-ocr' | 'embed-model-download' | 'rerank-model-download' | 'runtime-download'
 
 export type PayloadCategory =
   | 'question'
@@ -226,19 +228,22 @@ function newRecord(
 export function egressFetch(
   url: string,
   init: { json: Record<string, unknown>; signal?: AbortSignal },
-  meta: { purpose: 'answer' | 'models' | 'ocr'; upstream: Provider },
+  meta: { purpose: 'answer' | 'models' | 'ocr' | 'page-ocr'; upstream: Provider },
   onRecord: (record: EgressRecord) => void = recordEgress,
 ): Promise<Response> {
+  // v1.5 "This device only": no Worker request leaves, whatever the caller (no record either).
+  if (getDeviceOnly()) return Promise.reject(new DeviceOnlyError())
   const body = JSON.stringify(init.json)
-  const record = newRecord(
-    url,
-    meta.purpose,
-    'worker',
-    meta.upstream,
-    'POST',
-    describePayload(init.json),
-    new TextEncoder().encode(body).byteLength,
-  )
+  const payload = describePayload(init.json)
+  // One page sent for OCR (v1.5) is a page image, not the whole file.
+  if (meta.purpose === 'page-ocr') {
+    payload.categories = payload.categories.map((c) => (c === 'ocr-file' ? 'page-image' : c))
+    if (payload.counts['ocr-file']) {
+      payload.counts = { ...payload.counts, 'page-image': payload.counts['ocr-file'] }
+      delete payload.counts['ocr-file']
+    }
+  }
+  const record = newRecord(url, meta.purpose, 'worker', meta.upstream, 'POST', payload, new TextEncoder().encode(body).byteLength)
   return send(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: init.signal }, record, onRecord)
 }
 
@@ -254,6 +259,7 @@ export async function egressStream(
   meta: { purpose: 'answer'; upstream: Provider },
   onRecord: (record: EgressRecord) => void = recordEgress,
 ): Promise<{ response: Response; settle: (outcome: 'ok' | 'interrupted') => void }> {
+  if (getDeviceOnly()) throw new DeviceOnlyError()
   const body = JSON.stringify(init.json)
   const record = newRecord(url, meta.purpose, 'worker', meta.upstream, 'POST', describePayload(init.json), new TextEncoder().encode(body).byteLength)
   const started = performance.now()

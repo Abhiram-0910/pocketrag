@@ -110,6 +110,14 @@ describe('SessionReceipts', () => {
     expect(count(html, 'data-egress-id=')).toBe(egress.MAX_SESSION_EGRESS)
   })
 
+  it('counts a page read with OCR as an OCR upload (v1.5)', () => {
+    egress.recordEgress(record({ id: 'p1', purpose: 'page-ocr', categories: ['page-image'], counts: { 'page-image': 1 }, outcome: 'ok', httpStatus: 200 }))
+    const html = renderToStaticMarkup(createElement(receipts.SessionReceipts))
+    expect(html).toContain('0 one-time downloads · 1 OCR upload · 0 model-list checks')
+    expect(html).toContain('Page read with OCR (one page image)')
+    expect(html).toContain('1 page image')
+  })
+
   it('shows the download redirect and the plain-language purpose', () => {
     egress.recordEgress(
       record({ id: 'd1', purpose: 'embed-model-download', via: 'direct', upstream: null, host: 'huggingface.co', finalHost: 'us.aws.cdn.hf.co', categories: ['none'], counts: {}, bytesSent: 0, outcome: 'ok', httpStatus: 200 }),

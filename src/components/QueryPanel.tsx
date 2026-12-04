@@ -12,6 +12,7 @@ import { buildRetrievalQuery, pathTo, previousQuestionFor, siblingPosition } fro
 import { isDiagramLikely } from '../lib/diagramHeuristic'
 import { getDiagramImagesEnabled, setDiagramImagesEnabled } from '../lib/diagramImageSetting'
 import { getWebSearchEnabled, setWebSearchEnabled } from '../lib/webSearchSetting'
+import { getDeviceOnly, setDeviceOnly } from '../lib/deviceOnlySetting'
 import { renderPageToImage } from '../lib/pageRender'
 import { sanitizeGroundingHtml } from '../lib/sanitizeHtml'
 import { buildConversationPdf, type ExportSource } from '../lib/pdfExport'
@@ -166,6 +167,8 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
   // Milestone 12 (Gemini-native grounding) state. Same localStorage-once-at-mount
   // pattern as diagramImagesEnabled above, default OFF.
   const [webSearchEnabled, setWebSearchEnabledState] = useState(() => getWebSearchEnabled())
+  // v1.5 "This device only": retrieval and passages, no model call (egress.ts enforces it).
+  const [deviceOnly, setDeviceOnlyState] = useState(() => getDeviceOnly())
   const [pendingWebSearch, setPendingWebSearch] = useState<{ turnId: string; enabled: boolean } | null>(null)
   // Non-blocking, always-visible note for the one failure mode that must never be
   // silent: a diagram-likely chunk matched, but the file isn't in memory to render it
@@ -205,7 +208,7 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
   const selectedReadyId = documents.find((d) => d.id === selectedId && d.status === 'ready')?.id ?? null
   const hasReadyDoc = documents.some((d) => d.status === 'ready')
   const docsReady = canRunQuery(documents, selectedId, scope)
-  const canQuery = docsReady && keyConfig !== null
+  const canQuery = docsReady && (deviceOnly || keyConfig !== null)
 
   // A restored turn can cite a document deleted since — label it rather than show its id.
   const titleFor = useCallback((id: string) => documents.find((d) => d.id === id)?.fileName ?? 'deleted document', [documents])
@@ -435,8 +438,10 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
   const ask = useCallback(
     (question: string, parentId?: string | null) => {
       const useAll = scope === 'all'
-      if (!canQuery || keyConfig === null || (!useAll && !selectedReadyId) || !question || busy) return
-      const activeKeyConfig = keyConfig
+      if (!canQuery || (!deviceOnly && keyConfig === null) || (!useAll && !selectedReadyId) || !question || busy) return
+      // In "This device only" no key is used; the turn records the shared tier, never shown.
+      const local = deviceOnly
+      const activeKeyConfig: KeyConfig = keyConfig ?? { keySource: 'shared' }
       const ancestors = parentId === undefined ? path : pathTo(turns, parentId)
 
       // Retrieval-query blending (Milestone 11 Phase C2): fold the nearest answered
@@ -446,7 +451,7 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
       const retrievalQuery = buildRetrievalQuery(previousQuestionFor(ancestors), question)
       // Milestone 12: captured once at submit time — a retry resends this exact choice,
       // even if the checkbox changes in between.
-      const activeWebSearchEnabled = isGeminiEffective && webSearchEnabled
+      const activeWebSearchEnabled = !local && isGeminiEffective && webSearchEnabled
       setBusy(true)
       setStage('searching')
       setError(null)
@@ -501,7 +506,7 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
               // toggle's own conditional rendering — the Worker independently enforces
               // this too, but this avoids even attempting a pointless render/request).
               let image: ImageAttachment | undefined
-              if (diagramImagesEnabled && activeKeyConfig.keySource === 'shared' && ranked.length > 0) {
+              if (!local && diagramImagesEnabled && activeKeyConfig.keySource === 'shared' && ranked.length > 0) {
                 const topChunk = ranked[0].chunk
                 if (isDiagramLikely(topChunk)) {
                   // Notes keep their file in memory too (v1.4, for showing it), but this
@@ -561,6 +566,12 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
               setPendingImage(image ? { turnId, image } : null)
               setPendingWebSearch({ turnId, enabled: activeWebSearchEnabled })
 
+              if (local) {
+                // No request at all: the passages (and a verbatim block) are the answer.
+                await settleTurn(turnId, { status: 'local' })
+                setAnswerNote('Showing the best-matching passages. Nothing was sent.')
+                return
+              }
               await runAnswerAttempt(turnId, context, question, ranked, false, activeKeyConfig, image, activeWebSearchEnabled, sourceMatch)
             })
             .catch((err) => setError(err instanceof Error ? err.message : 'Failed to retrieve chunks.'))
@@ -586,6 +597,8 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
       turns,
       startTurn,
       runAnswerAttempt,
+      settleTurn,
+      deviceOnly,
       diagramImagesEnabled,
       isGeminiEffective,
       webSearchEnabled,
@@ -831,6 +844,23 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
         </div>
       )
     }
+    if (turn.status === 'local') {
+      return (
+        <div data-local-turn className="rounded border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100">
+          <p className="font-medium">This device only: no model was asked.</p>
+          <p className="mt-1">
+            {leafSources && leafSources.chunks.length > 0 && turn.id === leaf?.id
+              ? `The ${leafSources.chunks.length} best-matching passages from your documents are listed under Sources below.`
+              : 'The best-matching passages from your documents were shown here.'}
+          </p>
+          {turn.sourceMatch?.kind === 'method' && turn.id === leaf?.id && (
+            <div className="mt-2">
+              <SourceExample match={turn.sourceMatch} fileName={titleFor(turn.sourceMatch.documentId)} />
+            </div>
+          )}
+        </div>
+      )
+    }
     if (turn.status === 'interrupted' || turn.status === 'pending') {
       return (
         <StatusBanner variant="info" inLiveRegion>
@@ -868,6 +898,34 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
           </StatusBanner>
         )}
       </div>
+      {/* v1.5: "This device only" — prominent, above everything that would send data. */}
+      <label
+        data-device-only-toggle
+        className={`mb-3 flex cursor-pointer items-start gap-3 rounded border p-3 text-sm ${
+          deviceOnly
+            ? 'border-emerald-400 bg-emerald-50 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-100'
+            : 'border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-300'
+        }`}
+      >
+        <input
+          type="checkbox"
+          role="switch"
+          checked={deviceOnly}
+          onChange={(e) => {
+            setDeviceOnlyState(e.target.checked)
+            setDeviceOnly(e.target.checked)
+          }}
+          className="mt-0.5 size-4 cursor-pointer"
+        />
+        <span>
+          <span className="block font-medium">This device only</span>
+          <span className="block text-xs">
+            {deviceOnly
+              ? 'On: questions search your documents here and show the best passages. No model is asked and nothing is sent.'
+              : 'Search and show passages without asking a model. Nothing is sent.'}
+          </span>
+        </span>
+      </label>
       {hasReadyDoc && (
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex overflow-hidden rounded border border-slate-200 text-xs dark:border-slate-700">
@@ -898,7 +956,7 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
           )}
         </div>
       )}
-      {hasReadyDoc && keyConfig?.keySource === 'shared' && (
+      {hasReadyDoc && !deviceOnly && keyConfig?.keySource === 'shared' && (
         <label className="mb-2 flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
           <input
             type="checkbox"
@@ -909,7 +967,7 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
           Send a page image when a matched chunk looks like it has a diagram
         </label>
       )}
-      {hasReadyDoc && isGeminiEffective && (
+      {hasReadyDoc && !deviceOnly && isGeminiEffective && (
         <label className="mb-2 flex items-start gap-2 text-xs text-slate-600 dark:text-slate-400">
           <input
             type="checkbox"
@@ -1051,7 +1109,7 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
           </div>
         )}
 
-        {leaf !== null && leaf.status !== 'answered' && !isLive && (
+        {leaf !== null && leaf.status !== 'answered' && (!isLive || leaf.status === 'local') && (
           <div className="mt-4 space-y-2">
             {controlsFor(leaf)}
             {restoredOutcome(leaf, true)}
@@ -1061,7 +1119,7 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
 
         {/* This session's pending or failed leaf: Edit stays available ("Try again" below
             re-sends the same turn; Regenerate is for answers only). */}
-        {leaf !== null && leaf.status !== 'answered' && isLive && <div className="mt-4">{controlsFor(leaf)}</div>}
+        {leaf !== null && leaf.status !== 'answered' && leaf.status !== 'local' && isLive && <div className="mt-4">{controlsFor(leaf)}</div>}
         {leaf !== null && leaf.status === 'interrupted' && isLive && <div className="mt-2">{restoredOutcome(leaf, true)}</div>}
 
         <div aria-live="polite" aria-atomic="true">

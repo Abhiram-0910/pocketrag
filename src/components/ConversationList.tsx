@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { CaretDown, CaretUp, ChatsCircle, Plus, Trash } from '@phosphor-icons/react'
 import { deleteAllDocuments } from '../lib/db'
+import { deleteAllStoredFiles } from '../lib/fileStore'
 import { forgetSessionFile } from '../lib/sessionFiles'
 import { useChatStore } from '../store/chatStore'
 import { useDocumentStore } from '../store/documentStore'
@@ -84,6 +85,8 @@ export function ConversationList() {
     let historyError: string | null = null
     try {
       await deleteAllDocuments()
+      // The kept PDFs (v1.5) go with their documents.
+      await deleteAllStoredFiles()
       for (const doc of documents) {
         removeDocument(doc.id)
         forgetSessionFile(doc.id)
@@ -97,7 +100,7 @@ export function ConversationList() {
       historyError = errorText(err)
     }
     if (!documentsError && !historyError) {
-      setMessage({ variant: 'success', text: 'Deleted all documents and chat history. The downloaded AI models stay cached.' })
+      setMessage({ variant: 'success', text: 'Deleted all documents, their kept PDFs and chat history. The downloaded AI models stay cached.' })
     } else {
       setMessage({
         variant: 'error',

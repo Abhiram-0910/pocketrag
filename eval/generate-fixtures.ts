@@ -15,9 +15,12 @@ const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
 
 const OUT = new URL('./fixtures/', import.meta.url).pathname
+// ONLY=id[,id] regenerates just those (v1.5: maths-heavy), leaving the committed PDFs alone.
+const only = process.env.ONLY?.split(',')
+const docs = DOCS.filter((d) => !only || only.includes(d.id))
 const fontFile = process.env.FONT_FILE
-if (!fontFile) throw new Error('Set FONT_FILE to a Noto Sans Devanagari woff2 (see the header comment).')
-const fontData = readFileSync(fontFile).toString('base64')
+if (!fontFile && docs.some((d) => d.lang === 'hi')) throw new Error('Set FONT_FILE to a Noto Sans Devanagari woff2 (see the header comment).')
+const fontData = fontFile ? readFileSync(fontFile).toString('base64') : ''
 
 const CSS = `
 @font-face { font-family: 'Noto Sans Devanagari'; src: url(data:font/woff2;base64,${fontData}) format('woff2'); }
@@ -41,7 +44,7 @@ async function main() {
   mkdirSync(OUT, { recursive: true })
   const browser = await chromium.launch()
   const page = await browser.newPage()
-  for (const doc of DOCS) {
+  for (const doc of docs) {
     if (doc.scanned) {
       // A phone-scan stand-in: the page rendered to a slightly tilted grey PNG, then
       // placed in a PDF as an image only, so the PDF has no text layer at all.

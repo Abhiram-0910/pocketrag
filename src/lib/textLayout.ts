@@ -1,9 +1,11 @@
-// v1.4 click-to-verify: where a chunk sits on its page. pdf.ts builds a page's text by
-// joining pdf.js's text items with one space, so a character range in that text maps to
-// item indices (stored per chunk at ingest as `itemRange`), and each item's transform and
-// width give a rectangle on the page. Pure, so it's unit-tested without a PDF.
+// v1.4 click-to-verify: where a chunk sits on its page. A chunk's character range maps to
+// pdf.js item indices (stored per chunk at ingest as `itemRange`), and each item's
+// transform and width give a rectangle on the page. Since v1.5 the page text is rebuilt by
+// mathText.ts (which keeps each character's item); the v1.4 one-space join below is kept
+// for chunks stored before it. Pure, so it's unit-tested without a PDF.
 
 import type { Box } from './figures'
+import { layoutRange, layoutRangeText, type PageLayout } from './mathText'
 
 /** [startItem, offset in it, endItem, end offset in it (exclusive)]. */
 export type ItemRange = [number, number, number, number]
@@ -95,12 +97,17 @@ export function itemRangeText(strs: readonly string[], [si, so, ei, eo]: ItemRan
 }
 
 /**
- * The item range for a stored passage on the page as read now: its stored range if that
- * still reads as the passage, otherwise found by text search (chunks from before v1.4, or
- * the stored range no longer matches). Null if the passage isn't on the page.
+ * The item range for a stored passage on the page as read now. v1.5 text (rebuilt by
+ * mathText.ts) first: its stored range if that still reads as the passage, else text
+ * search; then the v1.4 one-space join the same way, for chunks stored before v1.5. Null if
+ * the passage isn't on the page.
  */
-export function resolvePassage(strs: readonly string[], passage: string, stored?: ItemRange): ItemRange | null {
+export function resolvePassage(strs: readonly string[], layout: PageLayout, passage: string, stored?: ItemRange): ItemRange | null {
   const squash = (s: string) => s.replace(/\s+/g, ' ').trim()
+  if (stored && squash(layoutRangeText(layout, stored)) === squash(passage)) return stored
+  const rebuilt = locatePassage(layout.text, passage)
+  const range = rebuilt && layoutRange(layout, rebuilt.start, rebuilt.end)
+  if (range) return range
   if (stored && squash(itemRangeText(strs, stored)) === squash(passage)) return stored
   const found = locatePassage(strs.join(' '), passage)
   return found

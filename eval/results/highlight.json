@@ -29,6 +29,13 @@
       "search": 10,
       "boxed": 10
     },
+    "maths-heavy.pdf": {
+      "pages": 2,
+      "chunks": 4,
+      "stored": 4,
+      "search": 4,
+      "boxed": 4
+    },
     "maths-notes.pdf": {
       "pages": 3,
       "chunks": 7,
@@ -52,9 +59,9 @@
     }
   },
   "total": {
-    "chunks": 36,
-    "stored": 36,
-    "search": 36,
-    "boxed": 36
+    "chunks": 40,
+    "stored": 40,
+    "search": 40,
+    "boxed": 40
   }
 }

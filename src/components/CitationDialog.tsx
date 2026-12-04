@@ -133,8 +133,8 @@ export function CitationDialog({
       >
         {!file ? (
           <p className="text-sm text-slate-700 dark:text-slate-300">
-            PocketRAG doesn't keep your file after a reload, so the page can't be shown. Choose it again to see the page; it stays
-            in this tab only. <ChooseFileAgain documentId={target.documentId} fileName={fileName} note={note} />
+            This file isn&apos;t open in this tab and its PDF isn&apos;t kept on this device, so the page can&apos;t be shown.
+            Choose it again to see the page. <ChooseFileAgain documentId={target.documentId} fileName={fileName} note={note} />
           </p>
         ) : result === null ? (
           <p className="text-sm text-slate-600 dark:text-slate-400">Drawing the page…</p>

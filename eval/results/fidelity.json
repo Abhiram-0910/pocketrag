@@ -1,0 +1,35 @@
+{
+  "metric": "1 - levenshtein / source length, % (mean over pages)",
+  "perDoc": {
+    "maths-notes": {
+      "space": 97.7,
+      "rebuild": 99.9,
+      "pages": 3
+    },
+    "finance-report": {
+      "space": 99.6,
+      "rebuild": 100,
+      "pages": 2
+    },
+    "biology-notes": {
+      "space": 99.5,
+      "rebuild": 100,
+      "pages": 2
+    },
+    "hindi-notes": {
+      "space": 71.2,
+      "rebuild": 71.2,
+      "pages": 2
+    },
+    "spanish-notes": {
+      "space": 99.6,
+      "rebuild": 100,
+      "pages": 2
+    },
+    "maths-heavy": {
+      "space": 93,
+      "rebuild": 99.7,
+      "pages": 2
+    }
+  }
+}

@@ -298,6 +298,60 @@ export const DOCS: FixtureDoc[] = [
     ],
   },
   {
+    // v1.5: maths-heavy notes for the extraction rebuild (src/lib/mathText.ts): scripts,
+    // stacked fractions (one nested script), chemical formulas, ligature words.
+    id: 'maths-heavy',
+    lang: 'en',
+    pages: [
+      [
+        {
+          id: 'mh-kin',
+          html: `<h2>Physics 1 — Kinetic energy</h2>
+<p>The kinetic energy of a moving body is E<sub>k</sub> = ${frac('1', '2')}mv<sup>2</sup>, where m is the mass in kg and v the speed in m/s.</p>
+<p>Example: a 1500 kg car moving at 20 m/s has E<sub>k</sub> = ${frac('1', '2')} × 1500 × 20<sup>2</sup> = 300000 J.</p>
+<p>Since the momentum is p = mv, the same energy can be written E<sub>k</sub> = ${frac('p<sup>2</sup>', '2m')}.</p>`,
+        },
+        {
+          id: 'mh-pyth',
+          html: `<h2>Geometry 2 — Pythagoras' theorem</h2>
+<p>In a right-angled triangle with legs a and b and hypotenuse c, a<sup>2</sup> + b<sup>2</sup> = c<sup>2</sup>.</p>
+<p>Example: legs of 6 cm and 8 cm give c<sup>2</sup> = 36 + 64 = 100, so c = 10 cm.</p>
+<p>The distance between two points is d = √((x<sub>2</sub> − x<sub>1</sub>)<sup>2</sup> + (y<sub>2</sub> − y<sub>1</sub>)<sup>2</sup>).</p>`,
+        },
+        {
+          id: 'mh-decay',
+          html: `<h2>Physics 3 — Radioactive decay</h2>
+<p>The number of undecayed nuclei falls as N = N<sub>0</sub>e<sup>−λt</sup>, where λ is the decay constant.</p>
+<p>The half-life is t<sub>half</sub> = ${frac('ln 2', 'λ')}, the time for half the nuclei to decay.</p>
+<p>Example: with λ = 0.1 per year, the half-life is ${frac('0.693', '0.1')} = 6.93 years.</p>`,
+        },
+      ],
+      [
+        {
+          id: 'mh-coef',
+          html: `<h2>Mechanics 4 — Friction</h2>
+<p>The coefficient of friction μ is defined as the ratio of the friction force F to the normal reaction R: μ = ${frac('F', 'R')}.</p>
+<p>First find the normal reaction; on a flat floor it equals the weight, R = mg.</p>
+<p>Example: a 5 kg block (g = 9.8 m/s<sup>2</sup>) needs 14.7 N to slide, so μ = ${frac('14.7', '49')} = 0.3. A fluid film reduces friction efficiently.</p>`,
+        },
+        {
+          id: 'mh-chem',
+          html: `<h2>Chemistry 5 — Photosynthesis and combustion</h2>
+<p>Photosynthesis: 6CO<sub>2</sub> + 6H<sub>2</sub>O → C<sub>6</sub>H<sub>12</sub>O<sub>6</sub> + 6O<sub>2</sub>.</p>
+<p>Burning methane: CH<sub>4</sub> + 2O<sub>2</sub> → CO<sub>2</sub> + 2H<sub>2</sub>O, which releases about 890 kJ per mole.</p>
+<p>The concentration of hydrogen ions sets the pH: pH = −log<sub>10</sub>[H<sup>+</sup>].</p>`,
+        },
+        {
+          id: 'mh-ohm',
+          html: `<h2>Electricity 6 — Resistors</h2>
+<p>Ohm's law: V = IR. In series the resistances add, R = R<sub>1</sub> + R<sub>2</sub>.</p>
+<p>In parallel, two resistors combine as R = ${frac('R<sub>1</sub>R<sub>2</sub>', 'R<sub>1</sub> + R<sub>2</sub>')}.</p>
+<p>Example: 6 Ω and 3 Ω in parallel give R = ${frac('18', '9')} = 2 Ω. The power dissipated is P = I<sup>2</sup>R.</p>`,
+        },
+      ],
+    ],
+  },
+  {
     id: 'scanned-lab',
     lang: 'en',
     scanned: true,
@@ -400,6 +454,17 @@ export const QUERIES: FixtureQuery[] = [
   { id: 'x3', lang: 'en', doc: 'hindi-notes', kind: 'cross', expect: 'hi-soil', q: 'Which soil is good for growing cotton?' },
   { id: 'x4', lang: 'en', doc: 'spanish-notes', kind: 'cross', expect: 'es-rev', q: 'When was the Bastille stormed?' },
   { id: 'x5', lang: 'en', doc: 'spanish-notes', kind: 'cross', expect: 'es-corazon', q: 'How many times a minute does the heart beat at rest?' },
+  // v1.5 maths-heavy notes (scripts, fractions, formulas): before/after the extraction rebuild.
+  { id: 'mh1', lang: 'en', doc: 'maths-heavy', kind: 'paraphrase', expect: 'mh-kin', q: 'What is the formula for kinetic energy?' },
+  { id: 'mh2', lang: 'en', doc: 'maths-heavy', kind: 'numbers', expect: 'mh-kin', q: 'Find the kinetic energy of a 900 kg car moving at 30 m/s.' },
+  { id: 'mh3', lang: 'en', doc: 'maths-heavy', kind: 'paraphrase', expect: 'mh-pyth', q: 'How do I find the hypotenuse of a right triangle?' },
+  { id: 'mh4', lang: 'en', doc: 'maths-heavy', kind: 'paraphrase', expect: 'mh-decay', q: 'What is the half-life formula?' },
+  { id: 'mh5', lang: 'en', doc: 'maths-heavy', kind: 'paraphrase', expect: 'mh-coef', q: 'How is the coefficient of friction defined?' },
+  { id: 'mh6', lang: 'en', doc: 'maths-heavy', kind: 'paraphrase', expect: 'mh-chem', q: 'What is the balanced equation for photosynthesis?' },
+  { id: 'mh7', lang: 'en', doc: 'maths-heavy', kind: 'paraphrase', expect: 'mh-ohm', q: 'How do two resistors in parallel combine?' },
+  { id: 'mh8', lang: 'en', doc: 'maths-heavy', kind: 'near', expect: 'mh-decay', q: 'N = N_0 e^(−λt) decay constant' },
+  { id: 'mh9', lang: 'en', doc: 'maths-heavy', kind: 'near', expect: 'mh-pyth', q: 'a^2 + b^2 = c^2' },
+  { id: 'mh10', lang: 'en', doc: 'maths-heavy', kind: 'near', expect: 'mh-chem', q: 'C_6H_12O_6' },
   // The scanned page: the Documents tab gets no text from it (reported, not gated).
   { id: 'sc1', lang: 'en', doc: 'scanned-lab', kind: 'paraphrase', expect: 'scan-pendulum', q: 'What was the period of the pendulum?' },
   { id: 'sc2', lang: 'en', doc: 'scanned-lab', kind: 'paraphrase', expect: 'scan-titration', q: 'What was the concentration of the sodium hydroxide?' },

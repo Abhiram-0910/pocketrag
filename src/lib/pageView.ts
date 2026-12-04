@@ -5,9 +5,10 @@
 // (this tab's memory), and each call opens it once and destroys it afterwards.
 import * as pdfjsLib from 'pdfjs-dist'
 import type { PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
-import './pdf' // sets pdf.js's worker
+import { pageLayout } from './pdf' // also sets pdf.js's worker
 import { findFigures, padBox, pickFigures, type Box, type FigureOps } from './figures'
-import { itemRangeBoxes, resolvePassage, unionBox, type ItemRange, type TextItemBox } from './textLayout'
+import { itemRangeBoxes, resolvePassage, unionBox, type ItemRange } from './textLayout'
+import type { OperatorList } from './figures'
 
 // Long edge of a page render, in pixels: crisp crops at about 2× for A4, ~11 MB of pixels.
 const RENDER_EDGE = 1800
@@ -77,20 +78,12 @@ function toPixels(viewport: PageViewport, box: Box): number[] {
   return [sx, sy, Math.max(1, Math.ceil(Math.max(x0, x1)) - sx), Math.max(1, Math.ceil(Math.max(y0, y1)) - sy)]
 }
 
-async function pageText(page: PDFPageProxy): Promise<TextItemBox[]> {
-  const content = await page.getTextContent()
-  return content.items.map((item) =>
-    'str' in item
-      ? { str: item.str, transform: item.transform as number[], width: item.width, height: item.height }
-      : { str: '', transform: [1, 0, 0, 1, 0, 0], width: 0, height: 0 },
-  )
-}
-
 /** Page-space boxes for the passages that could be found on the page (one list per passage). */
-function passageBoxes(items: TextItemBox[], passages: readonly CitedPassage[]): Box[][] {
+async function passageBoxes(page: PDFPageProxy, opList: OperatorList, passages: readonly CitedPassage[]): Promise<Box[][]> {
+  const { items, layout } = pageLayout(await page.getTextContent(), opList)
   const strs = items.map((i) => i.str)
   return passages.flatMap((p) => {
-    const range = resolvePassage(strs, p.text, p.itemRange)
+    const range = resolvePassage(strs, layout, p.text, p.itemRange)
     return range ? [itemRangeBoxes(items, range)] : []
   })
 }
@@ -135,7 +128,7 @@ export async function figuresForPage(
       const found = findFigures(opList, pdfjsLib.OPS as unknown as FigureOps, view)
       if (found.scan) pick = opts.diagramLikely ? 'scan' : null
       else {
-        const passage = unionBox(passageBoxes(await pageText(page), opts.passages).flat())
+        const passage = unionBox((await passageBoxes(page, opList, opts.passages)).flat())
         pick = pickFigures(found.figures, passage, view[3] - view[1], opts.diagramLikely, opts.max)
       }
     }
@@ -152,6 +145,32 @@ export async function figuresForPage(
       return out
     } finally {
       release(canvas)
+      page.cleanup()
+    }
+  })
+}
+
+/**
+ * v1.5: the region of a page that holds these passages (their union, padded), cut from a
+ * local render — shown beside the verbatim "From your notes" block so maths reads as drawn.
+ * Null when the passages can't be placed on the page (or it's a scan).
+ */
+export async function renderPassageRegion(file: File, pageNumber: number, passages: readonly CitedPassage[]): Promise<ImageBitmap | null> {
+  return withPdf(file, async (pdf) => {
+    const page = await pdf.getPage(Math.min(pageNumber, pdf.numPages))
+    try {
+      const view = page.view as Box
+      const opList = await page.getOperatorList()
+      if (findFigures(opList, pdfjsLib.OPS as unknown as FigureOps, view).scan) return null
+      const region = unionBox((await passageBoxes(page, opList, passages)).flat())
+      if (!region) return null
+      const { canvas, viewport } = await render(page, RENDER_EDGE)
+      try {
+        return await bitmapFrom(canvas, toPixels(viewport, padBox(region, view)), FIGURE_EDGE)
+      } finally {
+        release(canvas)
+      }
+    } finally {
       page.cleanup()
     }
   })
@@ -175,10 +194,11 @@ export async function renderVerifyPage(file: File, pageNumber: number, opts: { n
     let status: VerifyView['status'] = 'note'
     let boxes: Box[] = []
     if (!opts.note) {
-      const found = findFigures(await page.getOperatorList(), pdfjsLib.OPS as unknown as FigureOps, view)
+      const opList = await page.getOperatorList()
+      const found = findFigures(opList, pdfjsLib.OPS as unknown as FigureOps, view)
       if (found.scan) status = 'scan'
       else {
-        boxes = passageBoxes(await pageText(page), opts.passages).flat()
+        boxes = (await passageBoxes(page, opList, opts.passages)).flat()
         status = boxes.length > 0 ? 'highlight' : 'not-found'
       }
     }

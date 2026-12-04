@@ -16,6 +16,15 @@ export interface DocumentRecord {
   // are re-embedded from their stored passage text on load (reindex.ts) and aren't
   // searchable until then — vectors from two models must never be compared.
   embeddingModel?: string
+  // v1.5: which text extraction made the chunks (mathText.ts EXTRACTION_VERSION). Missing =
+  // before v1.5 (one-space join): re-read from the PDF when it's available (reextract.ts).
+  extraction?: number
+  // v1.5: 1-indexed pages with almost no text or lost glyphs (mathText.ts isLowConfidence),
+  // which offer per-page OCR. Missing on older documents.
+  lowConfidencePages?: number[]
+  // v1.5: pages the user had read with OCR (their consent, one page image each): page →
+  // text. Re-extraction keeps them in place of pdf.js's text for those pages.
+  ocrPages?: Record<number, string>
 }
 
 export interface ChunkRecord {
@@ -98,9 +107,27 @@ export function getAllChunks(): Promise<ChunkRecord[]> {
   return getDB().then((db) => db.getAll('chunks'))
 }
 
+/** One stored document record, or undefined. */
+export function getDocumentRecord(id: string): Promise<DocumentRecord | undefined> {
+  return getDB().then((db) => db.get('documents', id))
+}
+
 /** All stored document records — used to restore the document list on reload. */
 export function getAllDocuments(): Promise<DocumentRecord[]> {
   return getDB().then((db) => db.getAll('documents'))
+}
+
+/** Replaces a document's record and all its chunks in one transaction (v1.5 re-extraction). */
+export async function replaceDocument(document: DocumentRecord, chunks: ChunkRecord[]): Promise<void> {
+  const db = await getDB()
+  const tx = db.transaction(['documents', 'chunks'], 'readwrite')
+  const oldKeys = await tx.objectStore('chunks').index('documentId').getAllKeys(document.id)
+  await Promise.all([
+    ...oldKeys.map((key) => tx.objectStore('chunks').delete(key)),
+    tx.objectStore('documents').put(document),
+    ...chunks.map((chunk) => tx.objectStore('chunks').put(chunk)),
+  ])
+  await tx.done
 }
 
 /** Deletes a document and every one of its chunks in a single atomic transaction. */

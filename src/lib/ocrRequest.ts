@@ -60,12 +60,17 @@ export async function attemptOcr(
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
 
 /** Real implementation of FetchOcrFn — posts to the Cloudflare Worker's /ocr route. */
-export const fetchOcrFromWorker: FetchOcrFn = async (mimeType, base64, signal) => {
+export const fetchOcrFromWorker: FetchOcrFn = (mimeType, base64, signal) => postOcr(mimeType, base64, signal, 'ocr')
+
+/** v1.5: one page image of a low-confidence PDF page — same route, its own Receipt purpose. */
+export const fetchPageOcrFromWorker: FetchOcrFn = (mimeType, base64, signal) => postOcr(mimeType, base64, signal, 'page-ocr')
+
+async function postOcr(mimeType: string, base64: string, signal: AbortSignal, purpose: 'ocr' | 'page-ocr'): Promise<OcrResponse> {
   if (!API_BASE_URL) {
     throw new Error('OCR is not configured yet (VITE_API_BASE_URL is unset).')
   }
   // /ocr always uses the shared Gemini key (worker/src/index.ts).
-  const res = await egressFetch(`${API_BASE_URL}/ocr`, { json: { mimeType, base64 }, signal }, { purpose: 'ocr', upstream: 'gemini' })
+  const res = await egressFetch(`${API_BASE_URL}/ocr`, { json: { mimeType, base64 }, signal }, { purpose, upstream: 'gemini' })
   if (!res.ok) {
     throw await parseWorkerErrorResponse(res, `OCR request failed (${res.status}).`)
   }

@@ -278,6 +278,22 @@ async function main() {
     if (imageBytes || withImage) throw new Error(`${imageBytes} requests with image bytes, ${withImage} answer requests with an image`)
     return { requests: mine.length, imageBytes, withImage, verify: status }
   })
+  // v1.5: with This device only on, a question makes no request at all (any host), the
+  // verbatim/top passages show, the Receipt reads "Nothing sent", and the page region next to
+  // a quoted passage is drawn locally.
+  await flow('This device only (0 requests)', async () => {
+    const name = 'This device only (0 requests)'
+    await page.getByRole('switch', { name: /This device only/ }).check()
+    await queryInput.fill('What happens in the light reactions?')
+    await page.getByRole('button', { name: 'Search' }).click()
+    await page.locator('#answer-area [data-local-turn]').waitFor({ timeout: 120_000 })
+    const receipt = (await page.locator('#answer-area details[data-receipt]').first().innerText()).replace(/\s+/g, ' ')
+    await page.getByRole('switch', { name: /This device only/ }).uncheck()
+    const mine = observed.filter((o) => o.phase === name)
+    if (mine.length) throw new Error(`${mine.length} requests: ${mine.map((o) => o.req.url()).join(', ')}`)
+    if (!/Nothing sent/.test(receipt)) throw new Error(`receipt: ${receipt}`)
+    return { requests: mine.length }
+  })
   await flow('BYOK models fetch (mocked)', async () => {
     await page.getByLabel('Use your own API key').check()
     await page.getByLabel('Provider', { exact: true }).selectOption('openai')
@@ -372,7 +388,17 @@ async function main() {
     await snapshotLedger()
     await nav.getByRole('button', { name: 'Delete everything' }).click()
     await nav.getByRole('button', { name: 'Delete', exact: true }).click()
-    await nav.getByText('Deleted all documents and chat history.').waitFor()
+    await nav.getByText('Deleted all documents, their kept PDFs and chat history.').waitFor()
+    const keptLeft = await page.evaluate(() => new Promise((resolve) => {
+      const open = indexedDB.open('pocketrag-files', 1)
+      open.onerror = () => resolve(-1)
+      open.onsuccess = () => {
+        const req = open.result.transaction('files').objectStore('files').count()
+        req.onsuccess = () => { open.result.close(); resolve(req.result) }
+        req.onerror = () => resolve(-1)
+      }
+    }))
+    if (keptLeft !== 0) throw new Error(`kept PDFs left after delete everything: ${keptLeft}`)
     const focus = await focusedId()
     if (focus !== 'conversations-heading') throw new Error(`after delete everything: focus on ${focus}`)
     if (await page.locator('li button', { hasText: /\.(pdf|png)/ }).count()) throw new Error('documents still listed')

@@ -101,7 +101,7 @@ async function main() {
   // ONLY=<scenario> runs one scenario function on its own (while iterating on it).
   if (process.env.ONLY) {
     const pageErrors = []
-    await { figures }[process.env.ONLY](browser, pageErrors)
+    await { figures, v15 }[process.env.ONLY](browser, pageErrors)
     check(pageErrors.length === 0, `page errors: ${pageErrors.join('; ')}`)
     console.log(JSON.stringify({ results, pageErrors, failures }, null, 2))
     await browser.close()
@@ -637,6 +637,7 @@ async function main() {
   await branching(browser, pageErrors)
   await streaming(browser, pageErrors)
   await figures(browser, pageErrors)
+  await v15(browser, pageErrors)
 
   check(pageErrors.length === 0, `page errors: ${pageErrors.join('; ')}`)
   console.log(JSON.stringify({ results, answerCalls, pageErrors, failures }, null, 2))
@@ -780,14 +781,28 @@ async function figures(browser, pageErrors) {
   row.export = { images: (pdfBytes.match(/\/Subtype \/Image/g) || []).length }
   check(row.export.images === 1, `figures export: ${row.export.images} images`)
 
-  // Reload: the file isn't kept, so it's asked for again.
+  // v1.5: the PDF is kept on this device by default, so after a reload the figure comes back
+  // with no file chosen, and the row says so.
+  row.kept = { line: await page.locator('[data-pdf-kept]').first().innerText() }
+  check(/PDF kept on this device/.test(row.kept.line), `figures kept: ${row.kept.line}`)
+  await page.reload()
+  await answerArea.locator('[data-figure-kind]').first().waitFor({ timeout: 30_000 })
+  row.kept.afterReload = await figureKinds()
+  check(row.kept.afterReload.join() === 'scan', `figures kept reload: ${row.kept.afterReload}`)
+
+  // Switched off ("Keep each PDF on this device"): the copies go, and after a reload the
+  // file is asked for again (a wrong file is refused), as before v1.5.
+  await page.getByLabel('Keep each PDF on this device').uncheck()
+  await page.waitForFunction(() => document.querySelector('[data-pdf-kept]')?.getAttribute('data-pdf-kept') === 'false', null, { timeout: 10_000 })
+  row.kept.offLine = await page.locator('[data-pdf-kept]').first().innerText()
+  check(/keeping PDFs is off/.test(row.kept.offLine), `figures keep off: ${row.kept.offLine}`)
   await page.reload()
   await answerArea.locator('[data-figures-missing]').waitFor({ timeout: 30_000 })
   row.afterReload = { missing: (await answerArea.locator('[data-figures-missing]').innerText()).replace(/\s+/g, ' ') }
   check(/Choose figures-notes\.pdf again/.test(row.afterReload.missing), `figures reload: ${row.afterReload.missing}`)
   await answerArea.getByRole('button', { name: /Doc 1, page 4/ }).click()
-  row.afterReload.dialog = (await dialog.innerText()).replace(/\s+/g, ' ').slice(0, 120)
-  check(/doesn't keep your file after a reload/.test(row.afterReload.dialog), `figures reload dialog: ${row.afterReload.dialog}`)
+  row.afterReload.dialog = (await dialog.innerText()).replace(/\s+/g, ' ').slice(0, 160)
+  check(/isn't kept on this device/.test(row.afterReload.dialog), `figures reload dialog: ${row.afterReload.dialog}`)
   await page.keyboard.press('Escape')
   const wrong = path.join(os.tmpdir(), 'not-the-notes.pdf')
   fs.copyFileSync(FIXTURE, wrong)
@@ -839,6 +854,170 @@ async function figures(browser, pageErrors) {
   await page.keyboard.press('Escape')
   results.push(row)
   await context.close()
+}
+
+// v1.5 (Phase 8): first-run notice; This device only (no request to the Worker at all, the
+// verbatim block rebuilt with maths notation and its page region drawn locally, Receipt
+// "Nothing sent"); the PDF kept on this device; lazy re-extraction of a pre-v1.5 document
+// with its visible one-time state; per-page OCR behind consent (blocked in device-only mode,
+// then its own Receipt row); delete removes the kept PDF; QuotaExceeded falls back.
+async function v15(browser, pageErrors) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+  await context.addInitScript(() => localStorage.setItem('pocketrag:has-visited-app', 'true'))
+  const page = await context.newPage()
+  page.on('pageerror', (e) => pageErrors.push(`v1.5: ${String(e)}`))
+  const workerRequests = []
+  page.on('request', (r) => {
+    if (r.url().startsWith(API) && r.method() !== 'OPTIONS') workerRequests.push(r.url())
+  })
+  const ocrBodies = []
+  await context.route(`${API}/ocr`, (route) => {
+    const req = route.request()
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+    ocrBodies.push(JSON.parse(req.postData() || '{}'))
+    return route.fulfill({
+      status: 200,
+      headers: { ...CORS, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Lab notes, simple pendulum. We timed 20 swings of a 1.0 m pendulum. The mean time was 40.2 s, so the period was 2.01 s.' }),
+    })
+  })
+  await context.route(`${API}/answer`, (route) => route.fulfill({ status: 500, headers: CORS, body: '{}' }))
+  const row = { scenario: 'v1.5 maths, kept PDF, This device only, re-extraction, page OCR' }
+  const idb = (fn, arg) => page.evaluate(fn, arg)
+
+  await page.goto(APP)
+  row.notice = await page.locator('[data-first-run-notice]').innerText().catch(() => null)
+  check(/one-time, about 159 MB/.test(row.notice || ''), `v1.5 first-run notice: ${row.notice}`)
+
+  await page.getByRole('switch', { name: /This device only/ }).check()
+  await page.setInputFiles('input[type="file"][accept="application/pdf"]', path.join(__dirname, '../eval/fixtures/maths-notes.pdf'))
+  await page.waitForFunction(() => document.querySelector('form input[type="text"]')?.disabled === false, null, { timeout: 300_000 })
+  row.noticeAfterReady = await page.locator('[data-first-run-notice]').count()
+  check(row.noticeAfterReady === 0, 'v1.5: first-run notice still shown with a ready document')
+  await page.locator('form input[type="text"]').fill('Find the amount and the compound interest when ₹12,000 is invested at 8% per annum, compounded annually, for 3 years.')
+  await page.getByRole('button', { name: 'Search' }).click()
+  await page.locator('[data-local-turn]').waitFor({ timeout: 120_000 })
+  const verbatim = page.locator('[data-source-match="verbatim"]')
+  await verbatim.waitFor({ timeout: 30_000 })
+  row.verbatim = (await verbatim.innerText()).replace(/\s+/g, ' ')
+  check(row.verbatim.includes('(r)/(100)') && row.verbatim.includes('(1.08)^3'), `v1.5 verbatim maths: ${row.verbatim.slice(0, 200)}`)
+  await page.locator('[data-source-region] canvas').waitFor({ timeout: 30_000 })
+  row.region = await page.evaluate(() => {
+    const c = document.querySelector('[data-source-region] canvas')
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+    let ink = 0
+    for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] < 700) ink++
+    return { w: c.width, h: c.height, ink, role: c.getAttribute('role') }
+  })
+  check(row.region.ink > 500 && row.region.role === 'img', `v1.5 region: ${JSON.stringify(row.region)}`)
+  const receipt = page.locator('#answer-area details[data-receipt]').first()
+  row.receipt = (await receipt.innerText()).replace(/\s+/g, ' ')
+  await receipt.locator('summary').first().click()
+  row.receiptBody = await receipt.locator('[data-receipt-nothing-sent]').innerText()
+  check(/Nothing sent/.test(row.receipt) && /0 requests/.test(row.receipt), `v1.5 receipt: ${row.receipt}`)
+  row.workerRequestsDeviceOnly = workerRequests.length
+  check(workerRequests.length === 0, `v1.5 device only: ${workerRequests.length} Worker requests`)
+  row.kept = await page.locator('[data-pdf-kept]').first().innerText()
+  check(/PDF kept on this device/.test(row.kept), `v1.5 kept: ${row.kept}`)
+
+  // A pre-v1.5 document (no extraction stamp): re-read once, from the kept PDF, on load.
+  const before = await idb(() => new Promise((resolve) => {
+    const open = indexedDB.open('pocketrag', 1)
+    open.onsuccess = () => {
+      const tx = open.result.transaction('documents', 'readwrite')
+      const store = tx.objectStore('documents')
+      store.getAll().onsuccess = (e) => {
+        const doc = e.target.result[0]
+        delete doc.extraction
+        store.put(doc)
+        tx.oncomplete = () => { open.result.close(); resolve(doc.id) }
+      }
+    }
+  }))
+  await page.reload()
+  const rereading = page.locator('li p', { hasText: /Re-reading the PDF/ })
+  await rereading.first().waitFor({ timeout: 60_000 }).catch(() => {})
+  row.reextractShown = await rereading.count()
+  await page.locator('li p', { hasText: /^\d+ chunks$/ }).first().waitFor({ timeout: 300_000 })
+  row.reextracted = await page.evaluate((id) => new Promise((resolve) => {
+    const open = indexedDB.open('pocketrag', 1)
+    open.onerror = () => resolve({ error: String(open.error) })
+    open.onsuccess = () => {
+      try {
+        const tx = open.result.transaction(['documents', 'chunks'])
+        const doc = tx.objectStore('documents').get(id)
+        const chunks = tx.objectStore('chunks').index('documentId').getAll(id)
+        tx.onerror = () => resolve({ error: String(tx.error) })
+        tx.oncomplete = () => {
+          open.result.close()
+          resolve({ id, extraction: doc.result?.extraction, chunks: chunks.result.length, ids: chunks.result.map((c) => c.id).slice(0, 2), fraction: chunks.result.some((c) => c.text.includes(')/(')) })
+        }
+      } catch (e) { resolve({ error: String(e) }) }
+    }
+  }), before)
+  check(row.reextractShown >= 1, 'v1.5 re-extraction: "Re-reading the PDF" never shown')
+  check(row.reextracted.extraction === 2 && row.reextracted.fraction && row.reextracted.ids.every((i) => i.includes(':r')), `v1.5 re-extraction: ${JSON.stringify(row.reextracted)}`)
+
+  // Per-page OCR on a page with no text: blocked while device-only is on, then sent once.
+  await page.setInputFiles('input[type="file"][accept="application/pdf"]', path.join(__dirname, '../eval/fixtures/scanned-lab.pdf'))
+  const low = page.locator('[data-low-confidence="1"]')
+  await low.waitFor({ timeout: 120_000 })
+  await low.getByRole('button', { name: 'Read page 1 with OCR…' }).click()
+  row.consent = (await low.innerText()).replace(/\s+/g, ' ')
+  check(/sends an image of page 1 of scanned-lab\.pdf to Google Gemini/.test(row.consent), `v1.5 OCR consent: ${row.consent}`)
+  await low.getByRole('button', { name: 'Send page 1' }).click()
+  await low.locator('text=This device only is on').waitFor({ timeout: 30_000 })
+  row.ocrBlocked = { requests: ocrBodies.length }
+  check(ocrBodies.length === 0 && workerRequests.length === 0, `v1.5 OCR in device-only mode: ${ocrBodies.length} requests`)
+  await page.getByRole('switch', { name: /This device only/ }).uncheck()
+  await low.getByRole('button', { name: 'Read page 1 with OCR…' }).click()
+  await low.getByRole('button', { name: 'Send page 1' }).click()
+  await page.waitForFunction(() => !document.querySelector('[data-low-confidence]'), null, { timeout: 300_000 })
+  row.ocr = { requests: ocrBodies.length, mimeType: ocrBodies[0]?.mimeType, jpeg: (ocrBodies[0]?.base64 || '').startsWith('/9j/'), kb: Math.round((ocrBodies[0]?.base64 || '').length / 1024) }
+  check(row.ocr.requests === 1 && row.ocr.mimeType === 'image/jpeg' && row.ocr.jpeg, `v1.5 page OCR request: ${JSON.stringify(row.ocr)}`)
+  const session = page.locator('section[aria-label="This session"] details[data-receipt]')
+  await session.evaluate((d) => { d.open = true; for (const g of d.querySelectorAll('details')) g.open = true })
+  row.ocrReceipt = (await session.innerText()).replace(/\s+/g, ' ')
+  check(/Page read with OCR \(one page image\)/.test(row.ocrReceipt) && /1 OCR upload/.test(row.ocrReceipt) && /1 page image/.test(row.ocrReceipt) && !/whole file/.test(row.ocrReceipt), `v1.5 page OCR receipt: ${row.ocrReceipt.slice(0, 300)}`)
+
+  // Delete the maths document: its kept PDF goes too.
+  const files = () => idb(() => new Promise((resolve) => {
+    const open = indexedDB.open('pocketrag-files', 1)
+    open.onsuccess = () => {
+      const req = open.result.transaction('files').objectStore('files').getAllKeys()
+      req.onsuccess = () => { open.result.close(); resolve(req.result) }
+    }
+  }))
+  row.filesBefore = (await files()).length
+  await page.getByRole('button', { name: 'Delete maths-notes.pdf' }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await page.waitForTimeout(500)
+  row.filesAfter = await files()
+  check(row.filesBefore === 2 && !row.filesAfter.includes(before), `v1.5 delete: kept files ${row.filesBefore} → ${JSON.stringify(row.filesAfter)}`)
+  row.overflow360 = await page.setViewportSize({ width: 360, height: 780 }).then(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth))
+  check(row.overflow360 <= 0, `v1.5 360: page scrolls by ${row.overflow360}px`)
+  await context.close()
+
+  // QuotaExceeded when keeping the PDF: the document still works; the row says why.
+  const quota = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+  await quota.addInitScript(() => {
+    localStorage.setItem('pocketrag:has-visited-app', 'true')
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (...args) {
+      if (this.name === 'files') throw new DOMException('The quota has been exceeded.', 'QuotaExceededError')
+      return put.apply(this, args)
+    }
+  })
+  const qp = await quota.newPage()
+  qp.on('pageerror', (e) => pageErrors.push(`v1.5 quota: ${String(e)}`))
+  await qp.goto(APP)
+  await qp.setInputFiles('input[type="file"][accept="application/pdf"]', writeTestPdf())
+  await qp.locator('[data-pdf-kept="false"]').waitFor({ timeout: 300_000 })
+  row.quota = await qp.locator('[data-pdf-kept="false"]').innerText()
+  row.quotaReady = await qp.locator('li p', { hasText: /^\d+ chunks?$/ }).count()
+  check(/no storage space left/.test(row.quota) && row.quotaReady === 1, `v1.5 quota: ${row.quota} (ready ${row.quotaReady})`)
+  await quota.close()
+  results.push(row)
 }
 
 // ---- Step D: retry countdowns, under Playwright's clock ----

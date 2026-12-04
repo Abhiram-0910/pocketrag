@@ -17,6 +17,9 @@ export type DocStatus =
   // v1.1: a stored document whose vectors came from an older model, being re-embedded from
   // its saved text (reindex.ts). Not searchable until it's back to 'ready'.
   | 'reindexing'
+  // v1.5: a stored document whose text predates the maths rebuild (mathText.ts), being
+  // re-read from its PDF (kept or chosen again). Not searchable until it's 'ready' again.
+  | 'reextracting'
   | 'ready'
   | 'error'
 
@@ -33,6 +36,10 @@ export interface DocEntry {
   // Set when the search model failed to download: re-runs the embedding step for this
   // document (the text is already extracted, so OCR is never re-sent).
   retry?: (() => void) | null
+  // v1.5: whether the original PDF is kept on this device (fileStore.ts). Documents tab only.
+  // v1.5: pages that read poorly (little text, lost glyphs) and weren't OCR'd yet.
+  lowConfidencePages?: number[]
+  pdf?: { kept: true; bytes: number } | { kept: false; reason: 'off' | 'too-large' | 'quota' | 'error' | 'removed' }
 }
 
 interface DocumentState {

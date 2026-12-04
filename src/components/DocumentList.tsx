@@ -2,7 +2,12 @@ import { useState } from 'react'
 import { Trash } from '@phosphor-icons/react'
 import { deleteDocument } from '../lib/db'
 import { countTurnsCiting } from '../lib/historyDb'
-import { forgetSessionFile } from '../lib/sessionFiles'
+import { forgetSessionFile, getSessionFile } from '../lib/sessionFiles'
+import { deleteStoredFile, MAX_STORED_BYTES } from '../lib/fileStore'
+import { keepPdf } from '../lib/ingest'
+import { getKeepPdf } from '../lib/keepPdfSetting'
+import { ChooseFileAgain } from './PageImages'
+import { readPageWithOcr } from '../lib/pageOcr'
 import { useDocumentStore, type DocEntry } from '../store/documentStore'
 import { classifyWebgpuFallback } from '../lib/errorTaxonomy'
 import { StatusBanner } from './ui/StatusBanner'
@@ -13,6 +18,126 @@ const BACKEND_LABEL: Record<string, string> = {
   webgpu: 'WebGPU',
   'wasm-unavailable': 'WASM (WebGPU unavailable)',
   'wasm-failed': 'WASM (WebGPU failed at runtime)',
+}
+
+const NOT_KEPT: Record<'off' | 'too-large' | 'quota' | 'error' | 'removed', string> = {
+  off: 'PDF not kept on this device (keeping PDFs is off).',
+  'too-large': `PDF not kept: over the ${MAX_STORED_BYTES / 1024 / 1024} MB limit. After a reload, choose it again to see pages.`,
+  quota: 'PDF not kept: the browser has no storage space left. After a reload, choose it again to see pages.',
+  error: 'PDF not kept: storage is unavailable in this browser.',
+  removed: 'PDF not kept on this device.',
+}
+
+/** v1.5: whether this document's PDF is kept on this device, with its own switch. */
+function PdfLine({ doc }: { doc: DocEntry }) {
+  const updateDocument = useDocumentStore((s) => s.updateDocument)
+  if (doc.source !== 'document' || doc.status !== 'ready' || !doc.pdf) return null
+  const line = 'mt-1 flex flex-wrap items-center gap-x-2 text-xs text-slate-600 dark:text-slate-400'
+  if (doc.pdf.kept) {
+    return (
+      <p className={line} data-pdf-kept="true">
+        PDF kept on this device ({formatBytes(doc.pdf.bytes)}).
+        <button
+          type="button"
+          className="min-h-11 cursor-pointer text-blue-700 underline underline-offset-2 dark:text-blue-400"
+          onClick={() => {
+            void deleteStoredFile(doc.id)
+              .then(() => updateDocument(doc.id, { pdf: { kept: false, reason: 'removed' } }))
+              .catch(() => {})
+          }}
+          aria-label={`Don't keep the PDF of ${doc.fileName} on this device`}
+        >
+          Don't keep
+        </button>
+      </p>
+    )
+  }
+  const canKeep = getKeepPdf() && (doc.pdf.reason === 'removed' || doc.pdf.reason === 'error')
+  const file = getSessionFile(doc.id)
+  return (
+    <p className={line} data-pdf-kept="false">
+      {NOT_KEPT[doc.pdf.reason]}
+      {canKeep && file && (
+        <button
+          type="button"
+          className="min-h-11 cursor-pointer text-blue-700 underline underline-offset-2 dark:text-blue-400"
+          onClick={() => void keepPdf(doc.id, file)}
+          aria-label={`Keep the PDF of ${doc.fileName} on this device`}
+        >
+          Keep it
+        </button>
+      )}
+      {canKeep && !file && <ChooseFileAgain documentId={doc.id} fileName={doc.fileName} note={false} />}
+    </p>
+  )
+}
+
+/**
+ * v1.5: pages that read poorly (almost no text, or lost characters) offer OCR, one page at a
+ * time, each behind its own consent: the page's image goes to Gemini through our server.
+ */
+function LowConfidenceLine({ doc }: { doc: DocEntry }) {
+  const [asking, setAsking] = useState<number | null>(null)
+  const [busy, setBusy] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const pages = doc.lowConfidencePages ?? []
+  if (doc.source !== 'document' || doc.status !== 'ready' || pages.length === 0) return null
+  const file = getSessionFile(doc.id)
+  const shown = pages.slice(0, 5)
+  return (
+    <div className="mt-1 text-xs text-slate-600 dark:text-slate-400" data-low-confidence={pages.join(',')}>
+      <p>
+        {pages.length === 1 ? `Page ${pages[0]} reads` : `Pages ${shown.join(', ')}${pages.length > 5 ? '…' : ''} read`} poorly here
+        (little text or lost characters), so answers may miss it.
+      </p>
+      {!file && <ChooseFileAgain documentId={doc.id} fileName={doc.fileName} note={false} />}
+      {file && asking === null && busy === null && (
+        <span className="flex flex-wrap gap-x-3">
+          {shown.map((page) => (
+            <button
+              key={page}
+              type="button"
+              className="min-h-11 cursor-pointer text-blue-700 underline underline-offset-2 dark:text-blue-400"
+              onClick={() => {
+                setError(null)
+                setAsking(page)
+              }}
+            >
+              Read page {page} with OCR…
+            </button>
+          ))}
+        </span>
+      )}
+      {file && asking !== null && (
+        <StatusBanner variant="warning" className="mt-1">
+          <span className="block">
+            Read page {asking} with OCR? This sends an image of page {asking} of {doc.fileName} to Google Gemini through
+            PocketRAG&apos;s server. The text that comes back replaces this page&apos;s text. Nothing else is sent.
+          </span>
+          <span className="mt-2 flex flex-wrap gap-2">
+            <Button
+              onClick={() => {
+                const page = asking
+                setAsking(null)
+                setBusy(page)
+                readPageWithOcr(doc.id, page)
+                  .then((r) => setError(r.ok ? null : r.message))
+                  .catch((err: unknown) => setError(err instanceof Error ? err.message : "Couldn't read the page."))
+                  .finally(() => setBusy(null))
+              }}
+            >
+              Send page {asking}
+            </Button>
+            <Button variant="secondary" onClick={() => setAsking(null)}>
+              Cancel
+            </Button>
+          </span>
+        </StatusBanner>
+      )}
+      {busy !== null && <p role="status">Reading page {busy} with OCR…</p>}
+      {error && <StatusBanner variant="error" className="mt-1">{error}</StatusBanner>}
+    </div>
+  )
 }
 
 /** One-line status text for a document row. */
@@ -34,6 +159,10 @@ function statusText(doc: DocEntry): string {
       return doc.embedProgress
         ? `Updating search index ${doc.embedProgress.done}/${doc.embedProgress.total}`
         : 'Updating search index (one time, for multilingual search)…'
+    case 'reextracting':
+      return doc.embedProgress
+        ? `Re-reading the PDF for maths ${doc.embedProgress.done}/${doc.embedProgress.total}`
+        : 'Re-reading the PDF (one time, for formulas and fractions)…'
     case 'ready':
       return `${doc.chunkCount} chunk${doc.chunkCount === 1 ? '' : 's'}`
     case 'error':
@@ -72,6 +201,8 @@ export function DocumentList({ source }: DocumentListProps) {
   const handleDelete = async (id: string) => {
     try {
       await deleteDocument(id)
+      // Its kept PDF (v1.5) goes with it.
+      await deleteStoredFile(id)
       setConfirmingId(null)
       setDeleteError(null)
       removeDocument(id)
@@ -209,6 +340,8 @@ export function DocumentList({ source }: DocumentListProps) {
                   </StatusBanner>
                 )}
               </div>
+              <PdfLine doc={doc} />
+              <LowConfidenceLine doc={doc} />
               {deleteError?.id === doc.id && <StatusBanner variant="error" className="mt-1">{deleteError.message}</StatusBanner>}
             </li>
           )

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { rememberSessionFile } from '../lib/sessionFiles'
+import { keepPdf } from '../lib/ingest'
 import { useDocumentStore } from '../store/documentStore'
 import { figureCaption, type FiguresState } from './useAnswerFigures'
 
@@ -17,8 +18,9 @@ export function BitmapCanvas({ bitmap, label, className = '' }: { bitmap: ImageB
 }
 
 /**
- * PocketRAG never stores the PDF itself, so after a reload a page can't be drawn until the
- * user picks the file again. It's kept in this tab's memory only, like a fresh upload.
+ * Without a kept copy (v1.5, fileStore.ts — off, too large, or no space) a page can't be
+ * drawn after a reload until the user picks the file again. It goes into this tab's memory
+ * and, when keeping PDFs is on, is kept on this device like a fresh upload.
  */
 export function ChooseFileAgain({ documentId, fileName, note }: { documentId: string; fileName: string; note: boolean }) {
   const [wrong, setWrong] = useState<string | null>(null)
@@ -36,6 +38,7 @@ export function ChooseFileAgain({ documentId, fileName, note }: { documentId: st
             if (file.name !== fileName) return setWrong(`That's ${file.name}, not ${fileName}.`)
             setWrong(null)
             rememberSessionFile(documentId, file)
+            if (!note) void keepPdf(documentId, file)
           }}
         />
       </label>
@@ -72,8 +75,8 @@ export function AnswerFigures({ state, titleFor }: { state: FiguresState | null;
       )}
       {state.missing.map((id) => (
         <p key={id} className="text-xs text-slate-600 dark:text-slate-400" data-figures-missing>
-          This answer cites a page that may have a figure, but {titleFor(id)} isn't open in this tab (PocketRAG doesn't keep
-          your files).{' '}
+          This answer cites a page that may have a figure, but {titleFor(id)} isn't open in this tab and its PDF isn&apos;t
+          kept on this device.{' '}
           <ChooseFileAgain documentId={id} fileName={titleFor(id)} note={documents.find((d) => d.id === id)?.source === 'note'} />
         </p>
       ))}

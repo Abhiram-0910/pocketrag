@@ -10,6 +10,11 @@ import { PrivacyPage } from './components/PrivacyPage'
 import { REPO_URL } from './lib/privacyFacts'
 import { getAllDocuments } from './lib/db'
 import { isCurrentModel, reindexOutdated } from './lib/reindex'
+import { startReextraction } from './lib/reextract'
+import { storedFileSizes } from './lib/fileStore'
+import { RERANK_DOWNLOAD_BYTES, SEARCH_DOWNLOAD_BYTES, isSearchModelCached } from './lib/downloadSize'
+import { formatBytes } from './lib/receipts'
+import { EMBEDDING_MODEL } from './lib/searchModels'
 import type { KeyConfig } from './lib/answerRequest'
 import { getHasVisitedApp, setHasVisitedApp } from './lib/landingVisitSetting'
 import { useChatStore } from './store/chatStore'
@@ -39,6 +44,31 @@ function Footer() {
         </li>
       </ul>
     </footer>
+  )
+}
+
+/**
+ * v1.5: the real size of the one-time download, before the first model fetch. Informational
+ * only (never a gate); not shown when the model is already cached, or once a document is
+ * ready (the model has loaded by then).
+ */
+function FirstRunNotice() {
+  const [cached, setCached] = useState<boolean | null>(null)
+  const anyReady = useDocumentStore((s) => s.documents.some((d) => d.status === 'ready'))
+  useEffect(() => {
+    let live = true
+    void isSearchModelCached(EMBEDDING_MODEL.id, EMBEDDING_MODEL.revision).then((c) => live && setCached(c))
+    return () => {
+      live = false
+    }
+  }, [])
+  if (cached !== false || anyReady) return null
+  return (
+    <p data-first-run-notice className="rounded border border-slate-200 p-3 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-400">
+      Your first upload downloads the search model and AI runtime: one-time, about {formatBytes(SEARCH_DOWNLOAD_BYTES)}, then
+      cached in this browser. The first English question adds about {formatBytes(RERANK_DOWNLOAD_BYTES)} for re-ranking. They
+      come from Hugging Face and jsDelivr; nothing of yours is sent.
+    </p>
   )
 }
 
@@ -91,9 +121,22 @@ function App() {
             chunkCount: doc.chunkCount,
             // Older records predate this field — see db.ts's DocumentRecord.source.
             source: doc.source ?? 'document',
+            lowConfidencePages: doc.lowConfidencePages,
           })),
         )
-        void reindexOutdated(docs)
+        // Then text from before the v1.5 maths rebuild is re-read once its PDF is available.
+        void reindexOutdated(docs).then(() => startReextraction(docs))
+        // Which documents have their PDF kept on this device (v1.5).
+        storedFileSizes()
+          .then((sizes) => {
+            const { updateDocument } = useDocumentStore.getState()
+            for (const doc of docs) {
+              if ((doc.source ?? 'document') !== 'document') continue
+              const bytes = sizes.get(doc.id)
+              updateDocument(doc.id, { pdf: bytes !== undefined ? { kept: true, bytes } : { kept: false, reason: 'removed' } })
+            }
+          })
+          .catch(() => {})
       })
       .catch(() => {})
     // Chat history: lists conversations and opens the most recent one. Nothing is
@@ -164,6 +207,7 @@ function App() {
               ))}
             </div>
             <div className="mt-6 space-y-6">
+              <FirstRunNotice />
               {tab === 'documents' ? (
                 <>
                   <DropZone />

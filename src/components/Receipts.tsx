@@ -36,6 +36,7 @@ const PURPOSE_LABEL: Record<EgressPurpose, string> = {
   answer: 'Answer',
   models: 'Model list check',
   ocr: 'Text extraction (OCR upload)',
+  'page-ocr': 'Page read with OCR (one page image)',
   'embed-model-download': 'Search model download',
   'rerank-model-download': 'Reranking model download',
   'runtime-download': 'AI runtime download',
@@ -147,9 +148,15 @@ function Disclosure({ title, subtitle, summary, children }: { title: string; sub
 export function TurnReceipt({ turn }: { turn: TurnRecord }) {
   const records = turn.egress
   const total = records.reduce((sum, r) => sum + r.bytesSent, 0)
+  // v1.5 "This device only": egress.ts refused every request, so there is nothing to list.
+  const local = turn.status === 'local' && records.length === 0
   return (
-    <Disclosure title="Receipt" subtitle="What left your browser for this answer" summary={receiptSummary(records)}>
-      {records.length === 0 ? (
+    <Disclosure title="Receipt" subtitle={local ? 'Nothing sent' : 'What left your browser for this answer'} summary={local ? 'This device only · 0 requests · 0 B sent' : receiptSummary(records)}>
+      {local ? (
+        <p className="text-xs text-slate-600 dark:text-slate-400" data-receipt-nothing-sent>
+          Nothing left your browser for this answer: This device only was on, so no model was asked.
+        </p>
+      ) : records.length === 0 ? (
         <p className="text-xs text-slate-600 dark:text-slate-400">No requests were recorded for this answer.</p>
       ) : (
         <>
@@ -193,7 +200,7 @@ function groupRecords(records: readonly EgressRecord[]): { key: string; records:
 export function SessionReceipts() {
   const { records, dropped } = useSyncExternalStore(subscribeSessionEgress, getSessionEgress, getSessionEgress)
   const downloads = records.filter((r) => r.via === 'direct').length
-  const ocr = records.filter((r) => r.purpose === 'ocr').length
+  const ocr = records.filter((r) => r.purpose === 'ocr' || r.purpose === 'page-ocr').length
   const models = records.filter((r) => r.purpose === 'models').length
   const summary =
     records.length === 0

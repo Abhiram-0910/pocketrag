@@ -18,7 +18,8 @@ export interface ConversationRecord {
 }
 
 // 'interrupted' is a 'pending' turn whose tab went away mid-request (see sweepInterruptedTurns).
-export type TurnStatus = 'pending' | 'answered' | 'failed' | 'timed-out' | 'interrupted'
+// 'local' (v1.5): asked in "This device only" mode — retrieval only, no model call, nothing sent.
+export type TurnStatus = 'pending' | 'answered' | 'failed' | 'timed-out' | 'interrupted' | 'local'
 
 // One per chunk sent with the question. References only — the passage text stays in the
 // documents DB, so deleting a document doesn't leave a copy of its text here.

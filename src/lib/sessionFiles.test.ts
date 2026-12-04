@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import 'fake-indexeddb/auto'
+import { describe, expect, it, vi } from 'vitest'
 import { forgetSessionFile, getSessionFile, rememberSessionFile, sessionFilesVersion, subscribeSessionFiles } from './sessionFiles'
 
 function makeFile(name: string): File {
@@ -33,5 +34,18 @@ describe('sessionFiles', () => {
     rememberSessionFile('doc-d', makeFile('d.pdf'))
     expect(calls).toBe(2)
     expect(sessionFilesVersion()).toBe(before + 3)
+  })
+})
+
+describe('sessionFiles with a kept copy (v1.5)', () => {
+  it('loads the kept PDF on first read and notifies subscribers', async () => {
+    const { storeFile } = await import('./fileStore')
+    await storeFile('kept-doc', makeFile('kept.pdf'))
+    let calls = 0
+    const unsubscribe = subscribeSessionFiles(() => calls++)
+    expect(getSessionFile('kept-doc')).toBeUndefined()
+    await vi.waitFor(() => expect(getSessionFile('kept-doc')?.name).toBe('kept.pdf'))
+    expect(calls).toBe(1)
+    unsubscribe()
   })
 })

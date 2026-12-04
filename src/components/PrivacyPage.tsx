@@ -2,7 +2,11 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { ArrowLeft } from '@phosphor-icons/react'
 import { ALLOWED_DESTINATIONS } from '../lib/allowedDestinations'
 import { PROVIDERS, PROVIDER_HOSTS, PROVIDER_LABELS } from '../lib/models'
-import { ISSUES_URL, LOCAL_STORAGE_KEYS, REGION_RESTRICTED_COUNTRIES } from '../lib/privacyFacts'
+import { ISSUES_URL, LOCAL_STORAGE_KEYS, REGION_RESTRICTED_COUNTRIES, SHARED_MODEL } from '../lib/privacyFacts'
+import { RERANK_DOWNLOAD_BYTES, SEARCH_DOWNLOAD_BYTES } from '../lib/downloadSize'
+import { MAX_STORED_BYTES } from '../lib/fileStore'
+import { formatBytes } from '../lib/receipts'
+import { EMBEDDING_MODEL, RERANK_MODEL } from '../lib/searchModels'
 
 // Privacy + terms, an in-app view (#privacy) rather than a static file: the enforced CSP
 // allows no inline style, and a static HTML file can't reference Vite's hashed CSS. Every
@@ -63,13 +67,21 @@ export function PrivacyPage() {
         <ul className={UL}>
           <li>
             <strong>Documents.</strong> Each file's name, the text extracted from it, cut into passages, and each
-            passage's search vector (IndexedDB database <Code>pocketrag</Code>). The original file is never stored; it's kept in
-            memory for the open tab only.
+            passage's search vector (IndexedDB database <Code>pocketrag</Code>), plus the text of any page you had read
+            with OCR.
+          </li>
+          <li>
+            <strong>Your PDFs.</strong> The original PDF, so figures, highlights and page images still work after a
+            reload (IndexedDB database <Code>pocketrag-files</Code>, up to {MAX_STORED_BYTES / 1024 / 1024} MB per file).
+            On unless you switch off &quot;Keep each PDF on this device&quot;, which also removes the kept copies; each
+            document has its own &quot;Don&apos;t keep&quot;. Files from the Notes tab are kept in memory for the open tab
+            only.
           </li>
           <li>
             <strong>Chat history.</strong> Your questions, the answers and the passages they cited, in plain text,
-            not encrypted (IndexedDB database <Code>pocketrag-history</Code>). Answers that used web search are never
-            stored; they're shown for the open tab only.
+            not encrypted (IndexedDB database <Code>pocketrag-history</Code>), including what arrived of an answer you
+            stopped, marked as stopped. Answers that used web search are never stored; they're shown for the open tab
+            only.
           </li>
           <li>
             <strong>Settings</strong> (localStorage), exactly these keys:
@@ -82,8 +94,9 @@ export function PrivacyPage() {
             </ul>
           </li>
           <li>
-            <strong>AI models and runtime.</strong> The search and ranking models and the AI runtime, cached in your
-            browser's Cache Storage (<Code>transformers-cache</Code>) so they download once.
+            <strong>AI models and runtime.</strong> The search model ({EMBEDDING_MODEL.id}), the ranking model (
+            {RERANK_MODEL.id}) and the AI runtime, cached in your browser's Cache Storage (<Code>transformers-cache</Code>)
+            so they download once.
           </li>
           <li>
             <strong>Not stored:</strong> your API key. It's kept in memory and is gone when you reload. There are
@@ -95,20 +108,27 @@ export function PrivacyPage() {
       <section aria-labelledby="privacy-sent">
         <h2 id="privacy-sent" className={H2}>What leaves your device</h2>
         <p className={P}>
-          Every request that carries anything of yours is listed in that answer's <strong>Receipt</strong>, with the
-          destination, what it carried and its size. In short:
+          Every request that carries anything of yours is listed with its destination, what it carried and its size:
+          in that answer's <strong>Receipt</strong>, or for OCR, model checks and downloads under <strong>This
+          session</strong>. In short:
         </p>
         <ul className={UL}>
           <li>
+            <strong>This device only</strong> (off by default). Questions are searched in your browser and the
+            best-matching passages are shown; no model is asked. The app refuses to send any request to
+            PocketRAG&apos;s server while it&apos;s on, and that answer&apos;s Receipt reads &quot;Nothing sent&quot;. The
+            first-time model downloads below still happen.
+          </li>
+          <li>
             <strong>Answering a question, free shared tier.</strong> Your question, up to 3 matching passages, your last
             3 questions and answers, and random document IDs (never file names) go to PocketRAG's server, which sends
-            them to Google Gemini. When your question follows a worked example in your documents with different
+            them to Google Gemini ({SHARED_MODEL}). The answer streams back as it&apos;s written. When your question follows a worked example in your documents with different
             numbers, that example's passage is extended to the rest of the example on its page (at most 2,000
             characters). If you turn on diagram images (off by default, shared tier only), the page of the
             best-matching passage is added as an image when that page contains a picture or the passage mentions a
-            figure, diagram, chart, graph or table. The figures shown next to an answer and the highlighted page
-            behind a citation are drawn in your browser from your own file and are never sent, with that switch on or
-            off.
+            figure, diagram, chart, graph or table. The figures shown next to an answer, the highlighted page behind a
+            citation and the page region beside a passage quoted from your notes are drawn in your browser from your own
+            file and are never sent, with that switch on or off.
           </li>
           <li>
             <strong>Answering with your own key.</strong> The same content plus your API key goes to PocketRAG's server,
@@ -120,7 +140,14 @@ export function PrivacyPage() {
             through PocketRAG's server to Google Gemini on the free shared tier, to extract its text.
           </li>
           <li>
-            <strong>First-time downloads.</strong> The AI models come from Hugging Face and the AI runtime from jsDelivr.
+            <strong>Reading one page with OCR.</strong> When a PDF page reads poorly (little text or lost characters),
+            you can choose to have just that page read: after you confirm, an image of that one page goes the same
+            way, listed under This session as &quot;Page read with OCR&quot;.
+          </li>
+          <li>
+            <strong>First-time downloads.</strong> The AI models come from Hugging Face and the AI runtime from jsDelivr:
+            about {formatBytes(SEARCH_DOWNLOAD_BYTES)} the first time, and about {formatBytes(RERANK_DOWNLOAD_BYTES)} more
+            for the ranking model on the first English question.
             Those services see your IP address and browser user agent, as any download does. Nothing from your documents
             is sent to them.
           </li>
@@ -180,12 +207,14 @@ export function PrivacyPage() {
           <li>
             <strong>Failure logs.</strong> When a provider call fails, the server logs the provider, model, HTTP status,
             error codes, whether it was the shared tier or your own key, any retry delay the provider suggested, and
-            the provider's error message with any API key removed (withheld entirely if it repeats what was sent). A
+            the provider's error message with any API key removed (withheld entirely if it repeats what was sent), and
+            for an answer whether it was being streamed. A
             failed OCR call logs only its status. No IP address, no request content.
           </li>
           <li>
             <strong>Maintainer alerts.</strong> When alerts are enabled, some of those failures also send the
-            provider, model, status, error codes, tier and the same cleaned message to a private Discord channel for
+            provider, model, status, error codes, tier, whether the answer was streamed and the same cleaned message to
+            a private Discord channel for
             the maintainer (a failed OCR call sends a fixed "OCR request failed." instead). No IP address, no request
             content.
           </li>
@@ -202,11 +231,12 @@ export function PrivacyPage() {
       <section aria-labelledby="privacy-delete">
         <h2 id="privacy-delete" className={H2}>Deleting your data</h2>
         <ul className={UL}>
-          <li><strong>One document:</strong> the bin icon next to it.</li>
+          <li><strong>One document:</strong> the bin icon next to it (its kept PDF goes too).</li>
+          <li><strong>A kept PDF only:</strong> &quot;Don&apos;t keep&quot; under the document, or switch off &quot;Keep each PDF on this device&quot; for all of them.</li>
           <li><strong>One conversation:</strong> the bin icon next to it in the conversation list.</li>
           <li><strong>All chat history:</strong> "Delete all chat history" under the conversation list.</li>
           <li>
-            <strong>Everything:</strong> "Delete everything" removes all documents and chat history. The downloaded AI
+            <strong>Everything:</strong> "Delete everything" removes all documents, their kept PDFs and chat history. The downloaded AI
             models stay cached; to remove them and the settings too, clear this site's data in your browser settings.
           </li>
         </ul>

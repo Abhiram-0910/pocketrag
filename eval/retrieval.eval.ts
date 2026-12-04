@@ -23,7 +23,9 @@ import {
   type PreTrainedModel,
   type PreTrainedTokenizer,
 } from '@huggingface/transformers'
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import { operatorBoxes, type FigureOps } from '../src/lib/figures'
+import { rebuildPageText, type LayoutItem } from '../src/lib/mathText'
 import { chunkText } from '../src/lib/chunker'
 import { hybridRankChunks } from '../src/lib/retrieval'
 import { applyRerank } from '../src/lib/reranker'
@@ -54,13 +56,14 @@ const EMBEDDERS: Embedder[] = [
 const RERANKER = RERANK_MODEL
 const POOL = 15 // QueryPanel's RERANK_POOL_SIZE
 
-type Extraction = 'space' | 'native' | 'clean'
+type Extraction = 'space' | 'native' | 'clean' | 'rebuild'
 
 // 'space' is src/lib/pdf.ts before v1.1 (items joined with ' '); 'native' joins items the way
 // pdf.js's own find controller does (no separator, a space at each end of line) and drops
 // the NUL pdf.js emits for a glyph with no Unicode mapping. 'clean' skips the PDF and uses
 // the fixture's own text: what a perfectly extracted PDF would give, to measure the embedder
 // apart from pdf.js (which drops Devanagari vowel signs from Chromium-made PDFs).
+// 'rebuild' is src/lib/pdf.ts since v1.5: text rebuilt from item geometry (mathText.ts).
 async function extract(file: string, mode: Extraction, docId: string): Promise<{ page: number; text: string }[]> {
   if (mode === 'clean') {
     const doc = DOCS.find((d) => d.id === docId)!
@@ -71,7 +74,15 @@ async function extract(file: string, mode: Extraction, docId: string): Promise<{
   const pdf = await getDocument({ data: new Uint8Array(readFileSync(file)), verbosity: 0 }).promise
   const pages = []
   for (let n = 1; n <= pdf.numPages; n++) {
-    const content = await (await pdf.getPage(n)).getTextContent()
+    const page = await pdf.getPage(n)
+    const content = await page.getTextContent()
+    if (mode === 'rebuild') {
+      const all = content.items.map((i): LayoutItem =>
+        'str' in i ? { str: i.str, transform: i.transform as number[], width: i.width, height: i.height } : { str: '', transform: [1, 0, 0, 1, 0, 0], width: 0, height: 0 },
+      )
+      pages.push({ page: n, text: rebuildPageText(all, operatorBoxes(await page.getOperatorList(), OPS as unknown as FigureOps).paths).text })
+      continue
+    }
     const items = content.items.filter((item) => 'str' in item) as { str: string; hasEOL: boolean }[]
     const text =
       mode === 'space'
