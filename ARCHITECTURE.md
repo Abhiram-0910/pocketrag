@@ -943,6 +943,25 @@ Milestone 2 swapped in the real tokenizer. IndexedDB reads/writes happen on the
   of the pinned files' bytes (model, tokenizer, configs, the ONNX Runtime asyncify pair):
   159.0 MB, and 16.5 MB for the reranker; `downloadSize.test.ts` re-measures them. Shown
   only when Cache Storage `transformers-cache` has no entry for the pinned model.
+- **v1.5.1 — stream CPU (`worker/src/stream.ts`).** Deltas are coalesced: the first text
+  goes out at once, then at most one delta per 50 ms window (or at 4,096 characters), with a
+  timer for a provider pause; the wire format is unchanged (deltas carry more text). The
+  provider body is decoded inline (no `TextDecoderStream` hop) and our stream is workerd's
+  native `IdentityTransformStream` (Cloudflare's documented replacement for an identity
+  `TransformStream`, which is JS-backed under our compatibility date). `worker/bench/` drives
+  the whole `worker.fetch` on a long answer with a virtual clock; at 1,000 events the median
+  went 6.8 → 4.6 ms (Gemini) and 7.0 → 3.0 ms (OpenAI), writes 1,002 → 253.
+- **v1.5.1 — search form (`mathText.ts` `searchForm`).** One normalization for search on
+  both sides — embedding input, BM25 terms, the worked-example word/number cover and chunk
+  token counts: `(r)/(100)` → `r/100`, `x²` → `x^2`, `½` → `1/2`, `C_6H_12O_6` → `C6H12O6`,
+  `2 x 3` / `2*3` → `2 × 3`, NFKC. Displayed text stays rebuilt. `EMBEDDING_MODEL_KEY` gained
+  `+sf1`, so stored documents re-embed once through `reindex.ts`. Counting chunk tokens on the
+  search form put chunk boundaries back near the plain reading (rebuilt English recall@1:
+  this-document 97.7 → 100%, all-documents 93.2 → 95.5%).
+- **v1.5.1 — reranker memory.** Released after every rerank (ONNX session `dispose()`;
+  reload from Cache Storage 38–44 ms) and scored 5 pairs per call. Peak memory is set by
+  indexing (tab 752 MB on a 50-page PDF with no question asked), not by the reranker; WASM
+  memory never shrinks, so releasing it doesn't lower the peak measurably.
 
 ---
 

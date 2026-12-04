@@ -139,6 +139,11 @@ Milestone 16 retest):
   fidelity metric: maths notes 97.7% → 99.9%, maths-heavy notes 93.0% → 99.7%, no
   fixture worse. Documents from before v1.5 are re-read once, from the PDF, the first time
   it's available ("Re-reading the PDF")
+- **Type maths the way you like (v1.5.1):** search compares one normalized form on both
+  sides, so a question typed as `x^2`, `x²`, `r/100`, `½`, `2*3` or `2 x 3` finds notes
+  rebuilt as `x^2`, `(r)/(100)`, `1/2` or `2 × 3`. The quoted passage still shows the notes
+  as written. Documents indexed before v1.5.1 are re-indexed once from their stored text
+  ("Updating search index")
 - **The page beside the quote (v1.5):** "From your notes" shows the page region the passage
   comes from, drawn in your browser from your PDF, next to the quoted text
 - **Your PDF kept on this device (v1.5):** the original file is stored in this browser
@@ -331,21 +336,24 @@ so they fail the build's tests if they drift.
 - **Maths notation is reconstructed, not understood.** Scripts and stacked fractions with a
   drawn bar are rebuilt into `^`, `_` and `(num)/(den)`; a fraction without a bar (or one
   drawn as text), a radical's extent, matrices and anything rotated keep the plain reading.
-  On the fixtures the rebuild cost a little at rank 1 for English questions (recall@1 100 →
-  95.5% this-document, 97.7 → 90.9% all-documents, 44 questions; recall@5 stays 100%): the
-  extra characters move chunk boundaries and two near-ties flipped. The quoted passage and
-  what the model reads are what improved.
+  English recall@1 on the fixtures (44 questions): 100% in this-document scope, as before
+  the rebuild; 95.5% across all documents (97.7% without the rebuild; v1.5.0 had 90.9%).
+  The remaining miss is a question whose answer competes with a table that now reads
+  "profit" correctly. Recall@5 is 100% everywhere.
 - **Streaming and the citation check.** The check needs the whole answer, so a missing or
-  wrong citation is flagged only when the stream ends. Very long OpenAI answers (around
-  2,000 tokens) come close to the server's CPU budget on Cloudflare's free plan; if one is
-  ever cut off, it shows as a stopped partial answer.
+  wrong citation is flagged only when the stream ends. Cloudflare's free plan allows the
+  server about 10 ms of CPU per request. A long streamed method-mode answer measured 27 ms
+  in v1.5.0 and 13 ms in v1.5.1 (text now sent in 50 ms batches); Cloudflare let both
+  finish. Most of what's left is the cost of code running for the first time on a fresh
+  server instance. If an answer is ever cut off, it shows as a stopped partial answer.
 - **Changed-number answers are calculated by the model.** The method comes from your
   notes; the arithmetic can still be wrong. Check it.
-- **English questions about notes in another language** retrieve worse than questions in
-  the notes' own language: recall@5 100% in this-document scope, but 0% across all
-  documents with seven fixture documents (5 questions; English passages outrank them). The
-  e5 `query:`/`passage:` prefixes are applied on both sides; the reranker isn't the cause
-  (turning it off is worse).
+- **English questions about notes in another language work in one document, not across
+  many.** Asking in English about Hindi or Spanish notes finds the right passage in the top 5
+  every time when that document is selected (recall@5 100%, recall@1 20%), but 0% across all
+  documents with the seven fixture documents loaded: English passages outrank them (5
+  questions, v1.5.1 eval). Pick the document, or ask in the notes' language. The e5
+  `query:`/`passage:` prefixes are applied on both sides; the reranker isn't the cause.
 - **A scanned page in a PDF has no text** on the Documents tab. Use the Notes tab.
 - **Highlights are for typed PDFs only.** A scanned page (one image covering the page) and
   notes (photos or scans read by OCR) are shown without a highlight, and the dialog says
@@ -361,10 +369,11 @@ so they fail the build's tests if they drift.
   runtime 23.6 MB), plus about 16.5 MB for the reranker on the first English question.
   Documents saved before v1.1 are re-indexed once from their stored text ("Updating search
   index").
-- **Memory: about 1 GB at peak.** Indexing a 50-page PDF and then asking a question
-  peaked at 1.04 to 1.10 GB across Chromium's processes (the tab itself: 0.75 to 0.89 GB),
-  measured with Chromium's own memory tracing. The ranking model loaded for the question
-  adds about 250 MB.
+- **Memory: about 1 GB at peak.** Indexing a 50-page PDF peaks at about 0.75 GB in the tab
+  (0.97 GB across Chromium's processes), measured with Chromium's own memory tracing; asking
+  questions adds 0.05 to 0.15 GB (peaks 1.05 to 1.08 GB in all). The ranking model is
+  released after every question (reloading it from the browser cache takes about 40 ms).
+
 
 ## Roadmap
 

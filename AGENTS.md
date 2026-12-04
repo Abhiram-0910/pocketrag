@@ -6,7 +6,7 @@ Claude reads this at the START of every new session to understand what happened 
 ---
 
 ## Project State
-**Last updated:** 2026-12-04 (v1.5.0, Session 47; the summary below predates v1.1 — see Sessions 43-46)
+**Last updated:** 2026-12-04 (v1.5.1, Session 48; the summary below predates v1.1 — see Sessions 43-46)
 **Current branch:** master (through Session 28's BYOK-Gemini model-default fix —
 see below)
 **Remote:** `github.com/Abhiram-0910/pocketrag` (private) — pushed through this
@@ -193,9 +193,13 @@ provider error text; the UI shows it verbatim with a per-code action (Step B). 6
   stored `status: 'interrupted'` with `interruption`, and `historyForRequest` skips it.
 - **Web-search answers never stream** (Search Suggestions must be shown with the result).
   Streaming them needs a compliance argument first.
-- **Watch CPU on the Free plan.** Per-event work stays one JSON.parse + coalesced writes per
-  upstream read. Measure with the GraphQL Analytics API (`workersInvocationsAdaptive`,
-  `cpuTime` in µs) — `wrangler tail` gave nothing in Session 45.
+- **Watch CPU on the Free plan.** Per-event work stays one JSON.parse; our deltas go out at
+  most once per `FLUSH_MS` (50 ms) window (v1.5.1, `stream.ts`), decoded inline (no
+  TextDecoderStream), into workerd's native `IdentityTransformStream`. Benchmark with
+  `cd worker && npx vitest run --config bench/vitest.config.ts` (virtual clock, no real sleeps:
+  WSL2 bills every wakeup to the thread). Measure live with the GraphQL Analytics API
+  (`workersInvocationsAdaptive`, `cpuTime` in µs) — `wrangler tail` gave nothing in Session 45.
+  The plan isn't readable with the wrangler OAuth token (no billing scope); assume Free.
 
 ## Standing Rules — figures and click-to-verify (v1.4, Phase 7d)
 
@@ -229,6 +233,14 @@ provider error text; the UI shows it verbatim with a per-code action (Step B). 6
   `deviceOnly.test.ts` and privacyFacts' count of the guard fail otherwise.
 - **A new `EgressPurpose` or setting key updates the privacy page** — `privacyFacts.ts`
   (`LOCAL_STORAGE_KEYS`) and `Receipts.tsx`'s `PURPOSE_LABEL`; privacyFacts.test.ts checks.
+- **Search compares `searchForm` text (v1.5.1, `mathText.ts`)** — embeddings (passage and
+  query), BM25, the worked-example match and chunk token counts. Changing `searchForm` means
+  bumping the `+sfN` suffix of `EMBEDDING_MODEL_KEY` (stored documents re-embed once from their
+  text) and re-running `npm run eval` (retrieval + highlight). Never show searchForm text.
+- **The reranker is released after every rerank and scored `RERANK_BATCH` (5) pairs at a
+  time**; the eval batches the same way (int8 activations are quantized per batch, so the
+  batch size changes scores slightly). Keep the reranker's tokenizer loaded: reloading it
+  repeats transformers.js's revision-less probe to huggingface.co.
 - **Never roll Pages back below v1.1 alone.** v1.0.x compares its MiniLM query vectors
   with the e5 vectors re-indexed documents now carry. Roll the Worker back alone, or go no
   further back than v1.1 (`ca72b358`).
@@ -4731,6 +4743,102 @@ the non-streaming reader by removing `stream` in flight, not through web search.
 
 **Unverified:** Safari/WebKit (Blob storage and the quota path), a real screen reader, real
 users' maths PDFs, the answer eval.
+
+---
+
+### Session 48 — 2026-12-04 (Claude Code) — Phase 9 (v1.5.1): stream CPU, reranker memory, search form
+**Goal:** find the Cloudflare plan; profile and cut the 27 ms CPU of a long streamed answer;
+free the reranker and re-measure memory; restore English recall after the maths rebuild with
+question-side notation normalization; one shared call; deploy; tag `v1.5.1`.
+
+**Plan:** not readable. The wrangler OAuth token has account (read), workers/KV/routes/scripts
+(write) and tail (read), no billing scope: `/accounts/{id}/subscriptions` and
+`/user/subscriptions` → 10000 Authentication error. Readable: account type `standard`, Worker
+settings `usage_model: "standard"` (Free and Paid both report it), observability on, sampling 1.
+Assumed Free.
+
+**A. CPU** (`75702b4`). `worker/bench/cpu.bench.ts` drives the whole `worker.fetch` (body,
+validation, KV, prompt, pump, citation check) on a 10,000-character Gemini/OpenAI answer, one
+upstream read per event, pacing by a virtual clock (`Date.now` per read) and timing by
+`performance.now()`: under WSL2 every real wakeup is billed to the thread (60 bare timers =
+7-16 ms) and the thread clock ticks in 4 ms. Where the time went (Node, warm, per request):
+validation + KV + prompt 0.2-0.3 ms; parse + adapter ~1 µs/event; encode ~0.5-0.9 µs/event;
+citation check 0.01-0.03 ms; the rest per upstream read — stream hops and one write per read.
+Changes: deltas coalesced (first text at once, then one per 50 ms window or 4,096 chars, a
+timer for pauses; wire unchanged), inline `TextDecoder`, workerd `IdentityTransformStream`
+(checked in real workerd via `wrangler dev`: 40 reads at 20 ms → 18 deltas, done intact).
+Bench medians before → after (21 runs): Gemini 60 ev 1.63 → 1.51, 200 1.95 → 1.74, 400 3.09 →
+2.85, 1,000 6.83 → 4.55 ms (writes 1,002 → 253); OpenAI 1,000 7.01 → 3.00 ms. First (cold)
+runs 6-8 ms. **Live (one shared call): 27.2 → 13.2 ms CPU**, 9.3 s wall, success, version
+`2f683727`. Target (<10 ms) not met live; the floor is the fixed request cost (non-streaming
+4.85 ms live in v1.5.0) plus cold code on a fresh isolate — the live call sent only 18 deltas,
+so event count no longer drives it. Options in TODO (smaller bundle; non-streaming shared
+method answers). Stopped there as asked.
+
+**B. Memory** (`9bbb8dd`). Reranker ONNX session `dispose()`d after every rerank, 5 pairs per
+call, tokenizer kept (reloading it repeats the revision-less probe). Temporary worker timing
+logs (local build only, reverted): first load 2,403 ms, **reload from cache 38-44 ms**, scoring
+15 pairs 347-372 ms, release <3 ms; follow-up question end to end 849 ms vs 846 ms on v1.5.0;
+0 Hugging Face requests on follow-ups. Peak (CDP memory-infra, 50-page PDF, `/answer` mocked):
+**index only, no question: tab 752 MB, 966 MB browser-wide** — indexing sets the peak; Session
+47's "the reranker adds ~250 MB" was wrong (dumps were sparse at the end of indexing). With
+questions: 2 questions new 814/815 vs v1.5.0 796/799 MB tab; 6 questions 844 vs 897 MB tab,
+1,079 vs 1,118 MB total — within run-to-run noise. WASM memory doesn't shrink, so releasing
+the session doesn't lower the peak.
+
+**C. Retrieval after the rebuild** (`9bbb8dd`). `searchForm` (mathText.ts) on both sides:
+embeddings, BM25, source match, chunk token counts; `EMBEDDING_MODEL_KEY` `+sf1`. Eval
+(`eval/results/v151-before.json` = v1.5.0 logic with the batched reranker, `v151-after.json`):
+| English recall@1 (44 q) | plain doc | plain all | rebuilt doc | rebuilt all |
+|---|---|---|---|---|
+| v1.5.0 (`v15.json`) | 100 | 97.7 | 95.5 | 90.9 |
+| batched reranker only | 100 | 97.7 | 97.7 | 93.2 |
+| + searchForm (embed, BM25, match) | 100 | 97.7 | 97.7 | 93.2 |
+| + chunk tokens on searchForm | **100** | **97.7** | **100** | **95.5** |
+On the 7a question set (34 q): rebuilt doc 100 (7a 100), all 97.1 (7a 100) — one flip, f6
+("What could hurt profits?"), whose answer now competes with a finance table that reads
+"profit" correctly (the ligature repair). mh9 misses on plain text too. Recall@5 100% everywhere.
+Hindi recall@1 rose 64.7 → 70.6 (doc) and 47.1 → 52.9 (all) with searchForm (NFKC). Cross
+(n=5): doc r1/r3/r5 20/60/100, all 0/0/0 (README limitation updated). Batching moved cross doc
+r3 80 → 60 (one question; int8 activations are quantized per batch). **7a worked-example checks
+on rebuilt text:** exact 5/6 verbatim right passage (miss h9, Hindi), new numbers 6/8 on the 7a
+set (7/9 with maths-heavy; misses m11, h8), hard negatives 2/2, **0 false matches in the 60
+non-maths-heavy paraphrase/near/cross** questions (54 + 1 + 5; 7a reported 57) (one in the new maths-heavy set, all-documents scope: mh9 `a^2
++ b^2 = c^2` → verbatim on the wrong passage, same on plain text). Highlight eval 40/40 stored,
+40/40 search.
+
+**Gates:** tsc 0 (root) and 0 (worker); oxlint exit 0; frontend **448/448** (was 446); Worker
+**571/571** (was 569); build + size guard; JS `index-B6QD2tOW.js` → `index-DjrWNk9g.js`, CSS
+unchanged `index-cVBTQ3Lp.css`; `git diff 6158529 -- public/_headers` empty; step-b Chromium
+exit 0, 36 scenarios, 0 failures, 0 page errors (the reindex check's key regex now expects
+`+sf1`; first run failed only on that); step-c Chromium and Firefox exit 0, 17/17, 29/29
+matched, 0 unexpected, 0 page errors, 5 streamed answers.
+
+**Deployed:** Worker `c31c8dd2` → **`2f683727-43d6-4f77-ac7f-545bdae69425`** (gates: preflight
+200, invalid 400, fake key `/models` 502 `key_rejected`). Pages `acff4143` →
+**`c6a29446-8d00-421e-a415-b4b8bacbfcc0`** (Production, `9bbb8dd`): CSP byte-identical 446 B,
+five headers, no Set-Cookie, serves `index-DjrWNk9g.js`; smoke 0 Worker POSTs, 0 CSP, 0 page
+errors, no overflow 360/1280. **ONE shared call** (streamed method mode, ₹25,000 at 6% for 4
+years): 200 `text/event-stream`, headers 10.8 s (Gemini's time to first byte), done 12.3 s; egress
+row `ok` · 10.2 s; 20 events, 18 deltas, 1,026 characters (mean 57 per delta), done, no error;
+answer 1,020 characters matching the stream, cites (Doc 1, page 1), arithmetic right
+(₹31,561.92 / ₹6,561.92); 13.2 ms CPU.
+
+**Rollback** (Worker alone is safe: the client reads any delta size; Pages alone is safe too):
+```bash
+cd worker && npx wrangler rollback c31c8dd2-b5de-4ad1-ae09-82299d64234e --message "Revert v1.5.1 stream"
+npx wrangler whoami >/dev/null
+TOKEN=$(grep -oP '^oauth_token = "\K[^"]+' ~/.config/.wrangler/config/default.toml)
+curl -s -X POST -H "Authorization: Bearer $TOKEN" \
+  https://api.cloudflare.com/client/v4/accounts/da55acd99cee5a43df7d397dd80af4e3/pages/projects/pocketrag/deployments/acff4143-8d0b-4ba1-9ab6-782684bb2828/rollback
+```
+(Pages back to v1.5.0 leaves `+sf1` documents, which v1.5.0 re-embeds once from stored text.)
+
+**Deviations:** CPU target missed live (reported, not chased). The benchmark can't see
+workerd's own stream internals; the IdentityTransformStream effect is only in the live number.
+Playwright 1.65.2 installed `--no-save` and removed after.
+
+**Unverified:** Safari, a screen reader, the CPU median over many live calls (one call allowed).
 
 ---
 

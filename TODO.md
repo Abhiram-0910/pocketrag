@@ -7,6 +7,17 @@ Read this at the start of every session to know what to work on next.
 
 ## 🔴 Current Sprint
 
+### v1.5.1 — stream CPU, reranker memory, search form (Phase 9)
+- [x] Plan: not readable with the wrangler OAuth token (no billing scope); `usage_model`
+      "standard". Assumed Free.
+- [x] Coalesced deltas (50 ms / 4,096 chars), inline decode, IdentityTransformStream;
+      `worker/bench`. Live CPU 27.2 → 13.2 ms (one call).
+- [x] Reranker released after each rerank, 5 pairs per call; reload 38-44 ms from cache.
+- [x] `searchForm` on both sides (embeddings, BM25, source match, chunk token counts);
+      rebuilt English recall@1 doc 97.7 → 100, all 93.2 → 95.5 (plain 100 / 97.7).
+- [ ] f6 ("What could hurt profits?") ranks the finance table first now that "profit" reads
+      correctly there (rank 2 → all-documents recall@1 95.5%). Revisit with real reports.
+
 ### v1.5 — maths fidelity, kept PDF, This device only (Phase 8)
 - [x] Text rebuilt from pdf.js geometry (`mathText.ts`): `^`/`_` scripts, `(num)/(den)` for
       barred fractions, ligatures rejoined; fidelity maths 97.7 → 99.9%, maths-heavy 93.0 →
@@ -28,12 +39,16 @@ Read this at the start of every session to know what to work on next.
 - [ ] Notes-tab files aren't kept (memory only). Keep them too if users ask (same store).
 - [ ] Per-page OCR loses the page's highlight (OCR text has no item layout).
 - [ ] Safari/WebKit: IndexedDB Blob storage and the quota path are unverified there.
-- [ ] **Peak memory ~1.04–1.10 GB browser-wide** (renderer 754–888 MB) indexing a 50-page PDF
-      and answering (CDP memory-infra, Session 47). The question step adds ~250 MB (reranker
-      session). Try releasing the reranker session after use, or loading it only when needed.
-- [ ] **A long streamed method-mode answer used 27.2 ms CPU** (12.8 s wall) on the Free plan's
-      nominal 10 ms; Cloudflare let it finish. If 1102 errors show up: coarser stream
-      coalescing, an output cap, or Workers Paid.
+- [ ] **Peak memory ~1 GB browser-wide, set by indexing** (v1.5.1 correction: the tab reaches
+      752 MB on a 50-page PDF with no question asked; questions add 50-145 MB). The reranker
+      is now released after each question (no measurable peak change; WASM memory doesn't
+      shrink). Next: look at the e5 session and pdf.js parse during indexing (embed in
+      smaller groups, release the page proxies sooner).
+- [ ] **Streamed answer CPU 13.2 ms live (v1.5.1; 27.2 ms in v1.5.0)**, over the Free plan's
+      nominal 10 ms; Cloudflare let it finish. Warm benchmark medians are 1.2-4.6 ms; the rest
+      is cold code on fresh isolates. Options, each to be measured first: a smaller Worker
+      bundle (62.8 KB today), or the shared tier non-streaming for method-mode answers
+      (non-streaming measured 4.85 ms, at the cost of no text until the end).
 - [ ] A worked example split across chunks: a four-part question got Example 2's start only
       ("the text cuts off"). Extend `followMethod`-style page expansion to verbatim/explain
       questions, or chunk on example boundaries.
