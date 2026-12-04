@@ -1,6 +1,6 @@
 // v1.3 streaming: an incremental SSE parser, one small adapter per streaming provider, and
 // the pump that turns a provider's stream into ours. Minimal work per event (one JSON.parse
-// of the provider's event, one JSON.stringify of ours) — the Worker plan is assumed Free,
+// of the provider's event; one JSON.stringify of ours per 50 ms window) — the Worker plan is assumed Free,
 // with 10 ms of CPU per request (measured in AGENTS.md, Session 45).
 //
 // Our events (text/event-stream):
@@ -121,6 +121,14 @@ export interface PumpHooks {
   onFailure(reason: string): { error: string; code: string }
 }
 
+// v1.5.1 coalescing: text goes out as one delta per FLUSH_MS window (or sooner at
+// FLUSH_CHARS), not one per upstream read — each delta costs a stringify, an encode and a
+// stream write, and per-read stream work was most of the pump's CPU (worker/bench). The
+// first text is never held (no flush yet); a timer sends what's pending if the provider
+// pauses, so text waits at most FLUSH_MS. Wire format unchanged: deltas just carry more.
+export const FLUSH_MS = 50
+const FLUSH_CHARS = 4096
+
 /**
  * Reads the provider's SSE body and writes ours. Ends with exactly one `done` or `error`.
  * If the client goes away (a write fails — Stop, or a closed tab), the provider stream is
@@ -133,20 +141,34 @@ export async function pump(
   meta: unknown,
   hooks: PumpHooks,
 ): Promise<void> {
-  const reader = upstream.pipeThrough(new TextDecoderStream()).getReader()
+  // Decoded inline rather than through a TextDecoderStream: one stream hop less per read.
+  const reader = upstream.getReader()
+  const decoder = new TextDecoder()
   let text = ''
   let outcome: { done: true } | { failure: string } | null = null
   let clientGone = false
-  // Text parsed from one upstream read goes out as ONE delta event: a provider that sends a
-  // token per event (OpenAI) would otherwise cost a stringify + encode + write per token.
   let pendingText = ''
-  const write = async (chunk: Uint8Array) => {
-    if (clientGone) return
-    try {
-      await writer.write(chunk)
-    } catch {
-      clientGone = true
-    }
+  let lastFlush = -Infinity
+  let timer: ReturnType<typeof setTimeout> | undefined
+  // Writes are chained so the read loop and the pause timer keep their order.
+  let chain: Promise<void> = Promise.resolve()
+  const send = (chunk: Uint8Array) =>
+    (chain = chain.then(async () => {
+      if (clientGone) return
+      try {
+        await writer.write(chunk)
+      } catch {
+        clientGone = true
+      }
+    }))
+  const flush = () => {
+    if (timer !== undefined) clearTimeout(timer)
+    timer = undefined
+    if (!pendingText) return chain
+    const t = pendingText
+    pendingText = ''
+    lastFlush = Date.now()
+    return send(encodeEvent('delta', { t }))
   }
   const parser = createSseParser((event) => {
     if (outcome) return
@@ -161,28 +183,28 @@ export async function pump(
     }
   })
 
-  await write(encodeEvent('meta', meta))
+  await send(encodeEvent('meta', meta))
   try {
     while (!outcome && !clientGone) {
       const { value, done } = await reader.read()
       if (done) break
-      parser.push(value)
-      if (pendingText) {
-        const t = pendingText
-        pendingText = ''
-        await write(encodeEvent('delta', { t }))
-      }
+      parser.push(decoder.decode(value, { stream: true }))
+      if (!pendingText) continue
+      const waited = Date.now() - lastFlush
+      if (waited >= FLUSH_MS || pendingText.length >= FLUSH_CHARS) await flush()
+      else timer ??= setTimeout(() => void flush(), FLUSH_MS - waited)
     }
   } catch {
     outcome ??= { failure: 'upstream read failed' }
   }
+  await flush()
   if (clientGone) {
     await reader.cancel().catch(() => {})
     return
   }
   if (!outcome) outcome = { failure: 'stream ended early' }
   else await reader.cancel().catch(() => {})
-  if ('done' in outcome && text.trim()) await write(encodeEvent('done', hooks.onComplete(text)))
-  else await write(encodeEvent('error', hooks.onFailure('failure' in outcome ? outcome.failure : 'empty answer')))
+  if ('done' in outcome && text.trim()) await send(encodeEvent('done', hooks.onComplete(text)))
+  else await send(encodeEvent('error', hooks.onFailure('failure' in outcome ? outcome.failure : 'empty answer')))
   await writer.close().catch(() => {})
 }

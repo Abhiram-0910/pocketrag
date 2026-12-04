@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ADAPTERS, createSseParser, pump, type SseEvent, type StreamingProvider } from './stream'
 import { ANSWER, SSE, chunked } from './fixtures/sseStreams'
 
@@ -95,5 +95,71 @@ describe('pump: the client goes away (Stop)', () => {
     await done
     expect(cancelled).toBe(true)
     expect(failures).toEqual([])
+  })
+})
+
+describe('pump: coalescing (v1.5.1)', () => {
+  const g = (text: string, finishReason?: string) =>
+    new TextEncoder().encode(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text }] }, ...(finishReason ? { finishReason } : {}) }] })}\n\n`)
+  const hooks = { onComplete: (text: string) => ({ text }), onFailure: () => ({ error: '', code: '' }) }
+  const deltas = async (readable: ReadableStream<Uint8Array>) =>
+    parseAll(await new Response(readable).text()).filter((e) => e.event === 'delta').map((e) => JSON.parse(e.data).t as string)
+
+  it('sends the first text at once and one delta per 50 ms window after it', async () => {
+    let clock = 1_000
+    const spy = vi.spyOn(Date, 'now').mockImplementation(() => clock)
+    const words = Array.from({ length: 10 }, (_, i) => `w${i} `)
+    let i = 0
+    // Reads 1-4 arrive within one window (10 ms apart); read 5 comes 60 ms later.
+    const upstream = new ReadableStream<Uint8Array>({
+      pull(c) {
+        if (i === words.length) return c.close()
+        clock += i === 5 ? 60 : 10
+        c.enqueue(g(words[i], i === words.length - 1 ? 'STOP' : undefined))
+        i++
+      },
+    }, { highWaterMark: 0 }) // pulled only when the pump reads, so the clock moves per read
+    const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>()
+    const done = pump(upstream, ADAPTERS.gemini, writable.getWriter(), {}, hooks)
+    const out = await deltas(readable)
+    await done
+    spy.mockRestore()
+    expect(out.join('')).toBe(words.join(''))
+    expect(out[0]).toBe('w0 ')
+    expect(out.length).toBeLessThan(words.length)
+    // Read 5 closes the window, so its text goes out with what was held.
+    expect(out).toEqual(['w0 ', 'w1 w2 w3 w4 w5 ', 'w6 w7 w8 w9 '])
+  })
+
+  it('a pause after held text: the timer sends it without waiting for the next read', async () => {
+    const spy = vi.spyOn(Date, 'now').mockReturnValue(5_000)
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    let i = 0
+    const upstream = new ReadableStream<Uint8Array>({
+      async pull(c) {
+        if (i === 0) c.enqueue(g('first '))
+        else if (i === 1) c.enqueue(g('held '))
+        else if (i === 2) await gate
+        else if (i === 3) c.enqueue(g('end', 'STOP'))
+        else c.close()
+        i++
+      },
+    })
+    const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>()
+    const done = pump(upstream, ADAPTERS.gemini, writable.getWriter(), {}, hooks)
+    const reader = readable.getReader()
+    const dec = new TextDecoder()
+    let seen = ''
+    while (!seen.includes('held ')) seen += dec.decode((await reader.read()).value)
+    release()
+    while (!seen.includes('event: done')) {
+      const { value, done: end } = await reader.read()
+      if (end) break
+      seen += dec.decode(value)
+    }
+    await done
+    spy.mockRestore()
+    expect(parseAll(seen).filter((e) => e.event === 'delta').map((e) => JSON.parse(e.data).t)).toEqual(['first ', 'held ', 'end'])
   })
 })

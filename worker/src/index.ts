@@ -440,7 +440,11 @@ async function handleAnswer(
     } catch (err) {
       return failAnswer(err, 'stream')
     }
-    const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>()
+    // v1.5.1: workerd's native byte pass-through (Cloudflare's documented replacement for an
+    // identity TransformStream, which is JS-backed under our compatibility date); Node, in
+    // tests, has no IdentityTransformStream. Its effect only shows live (analytics CPU).
+    const { readable, writable } =
+      typeof IdentityTransformStream === 'function' ? new IdentityTransformStream() : new TransformStream<Uint8Array, Uint8Array>()
     ctx.waitUntil(
       pump(upstream.body!, ADAPTERS[streamingProvider], writable.getWriter(), { provider, model }, {
         // The citation check needs the whole answer, so its verdict arrives with `done`.
