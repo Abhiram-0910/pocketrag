@@ -1,3 +1,5 @@
+import { searchForm } from './mathText'
+
 export interface BM25Document {
   id: string
   text: string
@@ -18,8 +20,9 @@ const B = 0.75
 // would split at every vowel sign.
 const WORD_PATTERN = /[\p{L}\p{N}\p{M}]+/gu
 
+// searchForm (v1.5.1): typed "x²", "½" and rebuilt "x^2", "1/2" give the same terms.
 function tokenize(text: string): string[] {
-  return text.toLowerCase().match(WORD_PATTERN) ?? []
+  return searchForm(text).toLowerCase().match(WORD_PATTERN) ?? []
 }
 
 /**

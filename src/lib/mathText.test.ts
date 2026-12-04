@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { operatorBoxes, type FigureOps } from './figures'
-import { charFidelity, isLowConfidence, layoutRange, layoutRangeText, rebuildPageText, type LayoutItem } from './mathText'
+import { charFidelity, isLowConfidence, layoutRange, layoutRangeText, rebuildPageText, searchForm, type LayoutItem } from './mathText'
 
 const item = (str: string, x: number, y: number, size = 12, width = str.length * size * 0.5): LayoutItem => ({
   str,
@@ -95,5 +95,26 @@ describe('isLowConfidence and charFidelity', () => {
     expect(charFidelity('a  b\nc', 'a b c')).toBe(1)
     expect(charFidelity('(1.08) 3', '(1.08)^3')).toBeCloseTo(1 - 1 / 8)
     expect(charFidelity('', 'abc')).toBe(0)
+  })
+})
+
+describe('searchForm (v1.5.1)', () => {
+  it('maps rebuilt notation and plain typing to one form', () => {
+    expect(searchForm('A = P(1 + (r)/(100))^n')).toBe(searchForm('A = P(1 + r/100)^n'))
+    expect(searchForm('2x² − 7x + 3 = 0')).toBe('2x^2 - 7x + 3 = 0')
+    expect(searchForm('x = ½')).toBe('x = 1/2')
+    expect(searchForm('12000 × 1.08')).toBe(searchForm('12000*1.08'))
+    expect(searchForm('12000 x 1.08')).toBe('12000 × 1.08')
+    expect(searchForm('C₆H₁₂O₆')).toBe('C6H12O6')
+    expect(searchForm('C_6H_12O_6')).toBe('C6H12O6')
+    expect(searchForm('proﬁt')).toBe('profit')
+  })
+
+  it('leaves variables, multi-token fractions and plain prose alone, and is idempotent', () => {
+    expect(searchForm('2x + 3')).toBe('2x + 3')
+    expect(searchForm('(7 ± 5)/(4)')).toBe('(7 ± 5)/4')
+    expect(searchForm('What powers  the cell?')).toBe('What powers the cell?')
+    const once = searchForm('A = 12000 × (1 + (8)/(100))^3, x² = ½')
+    expect(searchForm(once)).toBe(once)
   })
 })

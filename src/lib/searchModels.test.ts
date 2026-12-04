@@ -4,7 +4,7 @@ import { EMBEDDING_MODEL, EMBEDDING_MODEL_KEY, RERANK_MODEL, shouldRerank } from
 describe('search models', () => {
   it('pins both models to a full Hugging Face commit, not a branch', () => {
     for (const model of [EMBEDDING_MODEL, RERANK_MODEL]) expect(model.revision).toMatch(/^[0-9a-f]{40}$/)
-    expect(EMBEDDING_MODEL_KEY).toBe(`${EMBEDDING_MODEL.id}@${EMBEDDING_MODEL.revision}`)
+    expect(EMBEDDING_MODEL_KEY).toBe(`${EMBEDDING_MODEL.id}@${EMBEDDING_MODEL.revision}+sf1`)
   })
 
   it('reranks English questions only (the reranker is English-only)', () => {

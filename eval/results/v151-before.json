@@ -1,0 +1,4792 @@
+{
+  "label": "v151-before",
+  "models": [
+    {
+      "embedder": "e5",
+      "id": "Xenova/multilingual-e5-small",
+      "revision": "761b726dd34fb83930e26aab4e9ac3899aa1fa78",
+      "downloadMB": 135.4,
+      "cachedLoadMs": 1147,
+      "rssDeltaMB": 273
+    }
+  ],
+  "extractionChars": {
+    "space:maths-notes": [
+      1136,
+      724,
+      819
+    ],
+    "space:finance-report": [
+      937,
+      577
+    ],
+    "space:biology-notes": [
+      927,
+      920
+    ],
+    "space:hindi-notes": [
+      2122,
+      2011
+    ],
+    "space:spanish-notes": [
+      1296,
+      1312
+    ],
+    "space:maths-heavy": [
+      857,
+      889
+    ],
+    "space:scanned-lab": [
+      0
+    ],
+    "rebuild:maths-notes": [
+      1158,
+      744,
+      817
+    ],
+    "rebuild:finance-report": [
+      931,
+      575
+    ],
+    "rebuild:biology-notes": [
+      923,
+      914
+    ],
+    "rebuild:hindi-notes": [
+      2122,
+      2011
+    ],
+    "rebuild:spanish-notes": [
+      1296,
+      1314
+    ],
+    "rebuild:maths-heavy": [
+      874,
+      880
+    ],
+    "rebuild:scanned-lab": [
+      0
+    ]
+  },
+  "results": [
+    {
+      "embedder": "e5",
+      "extraction": "space",
+      "rerank": "policy",
+      "scope": "doc",
+      "chunkCount": 34,
+      "unlabelledPassages": [
+        "scan-pendulum",
+        "scan-titration"
+      ],
+      "byGroup": {
+        "en": {
+          "n": 44,
+          "r1": 100,
+          "r3": 100,
+          "r5": 100,
+          "mrr": 1
+        },
+        "hi": {
+          "n": 17,
+          "r1": 64.7,
+          "r3": 100,
+          "r5": 100,
+          "mrr": 0.775
+        },
+        "es": {
+          "n": 18,
+          "r1": 100,
+          "r3": 100,
+          "r5": 100,
+          "mrr": 1
+        },
+        "cross": {
+          "n": 5,
+          "r1": 20,
+          "r3": 60,
+          "r5": 100,
+          "mrr": 0.467
+        },
+        "scanned": {
+          "n": 2,
+          "r1": 0,
+          "r3": 0,
+          "r5": 0,
+          "mrr": 0
+        }
+      },
+      "misses": [
+        "h2:3",
+        "h7:2",
+        "h11:3",
+        "h12:3",
+        "p12:3",
+        "p14:3",
+        "x1:2",
+        "x2:4",
+        "x3:4",
+        "x5:3",
+        "sc1:-",
+        "sc2:-"
+      ]
+    },
+    {
+      "embedder": "e5",
+      "extraction": "space",
+      "rerank": "policy",
+      "scope": "all",
+      "chunkCount": 34,
+      "unlabelledPassages": [
+        "scan-pendulum",
+        "scan-titration"
+      ],
+      "byGroup": {
+        "en": {
+          "n": 44,
+          "r1": 97.7,
+          "r3": 100,
+          "r5": 100,
+          "mrr": 0.985
+        },
+        "hi": {
+          "n": 17,
+          "r1": 47.1,
+          "r3": 100,
+          "r5": 100,
+          "mrr": 0.686
+        },
+        "es": {
+          "n": 18,
+          "r1": 100,
+          "r3": 100,
+          "r5": 100,
+          "mrr": 1
+        },
+        "cross": {
+          "n": 5,
+          "r1": 0,
+          "r3": 0,
+          "r5": 0,
+          "mrr": 0.029
+        },
+        "scanned": {
+          "n": 2,
+          "r1": 0,
+          "r3": 0,
+          "r5": 0,
+          "mrr": 0
+        }
+      },
+      "misses": [
+        "h1:2",
+        "h2:3",
+        "h7:2",
+        "h8:3",
+        "h9:2",
+        "h11:3",
+        "h12:3",
+        "p12:3",
+        "p14:2",
+        "x1:-",
+        "x2:-",
+        "x3:-",
+        "x4:-",
+        "x5:7",
+        "mh9:3",
+        "sc1:-",
+        "sc2:-"
+      ]
+    },
+    {
+      "embedder": "e5",
+      "extraction": "rebuild",
+      "rerank": "policy",
+      "scope": "doc",
+      "chunkCount": 34,
+      "unlabelledPassages": [
+        "scan-pendulum",
+        "scan-titration"
+      ],
+      "byGroup": {
+        "en": {
+          "n": 44,
+          "r1": 97.7,
+          "r3": 100,
+          "r5": 100,
+          "mrr": 0.989
+        },
+        "hi": {
+          "n": 17,
+          "r1": 64.7,
+          "r3": 100,
+          "r5": 100,
+          "mrr": 0.775
+        },
+        "es": {
+          "n": 18,
+          "r1": 100,
+          "r3": 100,
+          "r5": 100,
+          "mrr": 1
+        },
+        "cross": {
+          "n": 5,
+          "r1": 20,
+          "r3": 60,
+          "r5": 100,
+          "mrr": 0.5
+        },
+        "scanned": {
+          "n": 2,
+          "r1": 0,
+          "r3": 0,
+          "r5": 0,
+          "mrr": 0
+        }
+      },
+      "misses": [
+        "h2:3",
+        "h7:2",
+        "h11:3",
+        "h12:3",
+        "p12:3",
+        "p14:3",
+        "x1:2",
+        "x2:4",
+        "x3:4",
+        "x5:2",
+        "mh6:2",
+        "sc1:-",
+        "sc2:-"
+      ]
+    },
+    {
+      "embedder": "e5",
+      "extraction": "rebuild",
+      "rerank": "policy",
+      "scope": "all",
+      "chunkCount": 34,
+      "unlabelledPassages": [
+        "scan-pendulum",
+        "scan-titration"
+      ],
+      "byGroup": {
+        "en": {
+          "n": 44,
+          "r1": 93.2,
+          "r3": 97.7,
+          "r5": 100,
+          "mrr": 0.96
+        },
+        "hi": {
+          "n": 17,
+          "r1": 47.1,
+          "r3": 100,
+          "r5": 100,
+          "mrr": 0.686
+        },
+        "es": {
+          "n": 18,
+          "r1": 100,
+          "r3": 100,
+          "r5": 100,
+          "mrr": 1
+        },
+        "cross": {
+          "n": 5,
+          "r1": 0,
+          "r3": 0,
+          "r5": 0,
+          "mrr": 0.022
+        },
+        "scanned": {
+          "n": 2,
+          "r1": 0,
+          "r3": 0,
+          "r5": 0,
+          "mrr": 0
+        }
+      },
+      "misses": [
+        "f6:2",
+        "h1:2",
+        "h2:3",
+        "h7:2",
+        "h8:3",
+        "h9:2",
+        "h11:3",
+        "h12:3",
+        "p12:3",
+        "p14:2",
+        "x1:-",
+        "x2:-",
+        "x3:-",
+        "x4:-",
+        "x5:9",
+        "mh6:4",
+        "mh9:2",
+        "sc1:-",
+        "sc2:-"
+      ]
+    }
+  ],
+  "sourceMatch": [
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "m1",
+      "kind": "exact",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage",
+      "top3": [
+        "ci w1 n1 c0.92 verbatim",
+        "si+pct w0.59 n0.33 c0.87 -",
+        "ci+quad w0.34 n0.67 c0.87 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "m2",
+      "kind": "near",
+      "match": "none",
+      "expected": "verbatim:right-passage | none",
+      "top3": [
+        "ci w0.8 n1 c0.92 -",
+        "si+pct w0.51 n0.33 c0.87 -",
+        "ci+quad w0.3 n0.67 c0.88 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "m3",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "ci w1 n0.33 c0.89 method",
+        "si+pct w0.59 n0.67 c0.87 -",
+        "ci+quad w0.34 n0.33 c0.86 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "m4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "ci w0.18 n1 c0.89 -",
+        "ci+quad w0.11 n1 c0.85 -",
+        "si+pct w0.18 n1 c0.86 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "m5",
+      "kind": "exact",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage",
+      "top3": [
+        "quad w0.44 n1 c0.88 -",
+        "ci+quad w1 n1 c0.87 verbatim",
+        "ci w0 n0.5 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "m6",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "quad w0.44 n0.5 c0.82 -",
+        "ci+quad w1 n0.5 c0.82 method",
+        "ci w0 n0.5 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "m7",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "quad w0.38 n1 c0.88 -",
+        "ci+quad w0.29 n1 c0.83 -",
+        "trap w0.18 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "m8",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "si+pct w1 n0.33 c0.88 method",
+        "ci w0.73 n0.33 c0.87 -",
+        "ci+quad w0.21 n0.67 c0.85 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "m9",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "si+pct w0.85 n0.5 c0.85 method",
+        "pct w0.31 n0 c0.86 -",
+        "ci w0.15 n0 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "m10",
+      "kind": "exact",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage",
+      "top3": [
+        "speed+trap w1 n1 c0.89 verbatim",
+        "quad w0.15 n0 c0.79 -",
+        "ci w0.26 n0 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "m11",
+      "kind": "numbers",
+      "match": "none",
+      "expected": "method:right-passage",
+      "top3": [
+        "speed+trap w0.78 n0.33 c0.86 -",
+        "quad w0.14 n0 c0.79 -",
+        "trap w0.2 n0 c0.78 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "m12",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "trap w1 n0 c0.9 method",
+        "speed+trap w1 n0.33 c0.84 method",
+        "quad w0.27 n0.33 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "m13",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "trap w0.48 n1 c0.87 -",
+        "speed+trap w0.49 n1 c0.81 -",
+        "quad w0.18 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "m14",
+      "kind": "exact",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage",
+      "top3": [
+        "si+pct w1 n1 c0.88 verbatim",
+        "ci w0.73 n0.33 c0.85 -",
+        "ci+quad w0.21 n0.33 c0.84 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "n1",
+      "kind": "negative",
+      "match": "method:right-passage",
+      "expected": "method:right-passage | none",
+      "top3": [
+        "ci w0.86 n0.33 c0.86 method",
+        "si+pct w0.89 n1 c0.87 -",
+        "ci+quad w0.33 n0.33 c0.85 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "n2",
+      "kind": "negative",
+      "match": "method:right-passage",
+      "expected": "method:right-passage | none",
+      "top3": [
+        "si+pct w1 n0.33 c0.87 method",
+        "ci w0.73 n1 c0.88 -",
+        "ci+quad w0.21 n0.67 c0.86 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "f1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "table+margin w0.77 n1 c0.81 -",
+        "risks+dividend+headcount w0.32 n1 c0.8 -",
+        "margin+outlook w0.09 n0 c0.78 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "f2",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "table+margin w0.51 n1 c0.8 -",
+        "margin+outlook w0.22 n1 c0.77 -",
+        "risks+dividend+headcount w0.22 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "f3",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "table+margin w0.43 n1 c0.82 -",
+        "margin+outlook w0.14 n1 c0.8 -",
+        "risks+dividend+headcount w0.29 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "f4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "risks+dividend+headcount w0.38 n1 c0.81 -",
+        "table+margin w0.1 n1 c0.75 -",
+        "margin+outlook w0 n1 c0.75 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "f5",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "margin+outlook w0.3 n1 c0.86 -",
+        "table+margin w0.38 n1 c0.81 -",
+        "risks+dividend+headcount w0.14 n1 c0.83 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "f6",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "risks+dividend+headcount w0 n1 c0.78 -",
+        "margin+outlook w0 n1 c0.76 -",
+        "table+margin w0 n1 c0.75 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "f7",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "risks+dividend+headcount w0.41 n1 c0.8 -",
+        "table+margin w0.18 n1 c0.75 -",
+        "margin+outlook w0 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "b1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mito+osmo w0.41 n1 c0.88 -",
+        "dna+nerve w0 n1 c0.82 -",
+        "photo-en w0 n1 c0.83 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "b2",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mito+osmo w0.38 n1 c0.83 -",
+        "enz w0.24 n1 c0.79 -",
+        "photo-en w0.24 n1 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "b3",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "enz w0.53 n1 c0.88 -",
+        "mito+osmo w0.21 n1 c0.84 -",
+        "photo-en w0.21 n1 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "b4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "dna+nerve w0.27 n1 c0.85 -",
+        "mito+osmo w0.39 n1 c0.8 -",
+        "enz w0 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "b5",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "dna+nerve w0.26 n1 c0.82 -",
+        "mito+osmo w0.31 n1 c0.78 -",
+        "enz w0.31 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "b6",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "photo-en w0.1 n1 c0.85 -",
+        "dna+nerve w0.23 n1 c0.8 -",
+        "mito+osmo w0 n1 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "h1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-water w0 n1 c0.82 -",
+        "hi-photo w0 n1 c0.8 -",
+        "hi-si w0 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "h2",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-soil w0.17 n1 c0.77 -",
+        "hi-photo w0.08 n1 c0.8 -",
+        "hi-water w0.08 n1 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "h3",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-photo w0 n1 c0.8 -",
+        "hi-monsoon+hi-digest w0 n1 c0.8 -",
+        "hi-water w0 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "h4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-photo w0.11 n1 c0.8 -",
+        "hi-const w0.11 n1 c0.76 -",
+        "hi-gravity w0 n1 c0.78 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "h5",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-const w0.09 n1 c0.79 -",
+        "hi-digest+hi-soil w0.09 n0 c0.76 -",
+        "hi-gravity w0.09 n0 c0.74 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "h6",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-const w0.19 n1 c0.78 -",
+        "hi-photo w0.07 n1 c0.76 -",
+        "hi-digest+hi-soil w0.07 n1 c0.75 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "h7",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-water w0.05 n1 c0.78 -",
+        "hi-gravity w0.05 n1 c0.78 -",
+        "hi-photo w0.05 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "h8",
+      "kind": "numbers",
+      "match": "none",
+      "expected": "method:right-passage",
+      "top3": [
+        "hi-si w0.22 n0.67 c0.82 -",
+        "hi-monsoon w0.04 n0.33 c0.83 -",
+        "hi-gravity w0.12 n0 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "h9",
+      "kind": "exact",
+      "match": "none",
+      "expected": "verbatim:right-passage",
+      "top3": [
+        "hi-si w0.22 n1 c0.82 -",
+        "hi-gravity w0.12 n0 c0.79 -",
+        "hi-const w0.12 n0 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "h10",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-monsoon+hi-digest w0.05 n1 c0.75 -",
+        "hi-soil w0.05 n1 c0.73 -",
+        "hi-water w0.05 n1 c0.75 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "h11",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-photo w0.13 n1 c0.8 -",
+        "hi-const w0.13 n1 c0.79 -",
+        "hi-digest+hi-soil w0.13 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "h12",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-photo w0.2 n1 c0.78 -",
+        "hi-monsoon+hi-digest w0.1 n1 c0.79 -",
+        "hi-digest+hi-soil w0.1 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "h13",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-digest+hi-soil w0.1 n1 c0.78 -",
+        "hi-photo w0.1 n1 c0.78 -",
+        "hi-soil w0.1 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "s1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-agua+es-foto w0.7 n1 c0.85 -",
+        "es-volcan+es-corazon w0.27 n1 c0.81 -",
+        "es-foto+es-rev+es-cervantes w0.27 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "s2",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-agua+es-foto w0.65 n1 c0.86 -",
+        "es-foto+es-rev+es-cervantes w0.4 n1 c0.79 -",
+        "es-volcan+es-corazon w0.31 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "s3",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-agua+es-foto w0.41 n1 c0.84 -",
+        "es-foto+es-rev+es-cervantes w0.31 n1 c0.81 -",
+        "es-volcan+es-corazon w0.07 n1 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "s4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-agua+es-foto w0.48 n1 c0.89 -",
+        "es-foto+es-rev+es-cervantes w0.35 n1 c0.79 -",
+        "es-volcan+es-corazon w0.17 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "s5",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-foto+es-rev+es-cervantes w0.73 n1 c0.84 -",
+        "es-cervantes w0.34 n1 c0.76 -",
+        "es-corazon+es-dieta w0.18 n1 c0.72 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "s6",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-foto+es-rev+es-cervantes w0.61 n1 c0.84 -",
+        "es-agua+es-foto w0.2 n1 c0.72 -",
+        "es-cervantes w0.12 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "s7",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "es-interes w1 n0.67 c0.9 method",
+        "es-agua+es-foto w0.15 n0 c0.78 -",
+        "es-volcan+es-corazon w0.09 n0 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "s8",
+      "kind": "exact",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage",
+      "top3": [
+        "es-interes w1 n1 c0.91 verbatim",
+        "es-agua+es-foto w0.15 n0 c0.79 -",
+        "es-volcan+es-corazon w0.09 n0.33 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "s9",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-volcan+es-corazon w0.39 n1 c0.85 -",
+        "es-interes w0.25 n1 c0.82 -",
+        "es-agua+es-foto w0.14 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "s10",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-volcan+es-corazon w0.81 n1 c0.83 -",
+        "es-agua+es-foto w0.39 n1 c0.8 -",
+        "es-interes w0.33 n1 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "s11",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-corazon+es-dieta w0.59 n1 c0.85 -",
+        "es-volcan+es-corazon w0.59 n1 c0.84 -",
+        "es-foto+es-rev+es-cervantes w0.15 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "s12",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-corazon+es-dieta w0.36 n1 c0.88 -",
+        "es-foto+es-rev+es-cervantes w0.24 n1 c0.78 -",
+        "es-volcan+es-corazon w0.12 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "s13",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-foto+es-rev+es-cervantes w0.78 n1 c0.84 -",
+        "es-cervantes w0.29 n1 c0.83 -",
+        "es-volcan+es-corazon w0.25 n1 c0.75 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "p1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mito+osmo w0.51 n1 c0.84 -",
+        "dna+nerve w0.22 n1 c0.83 -",
+        "photo-en w0.2 n1 c0.83 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "p2",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mito+osmo w0.33 n1 c0.82 -",
+        "photo-en w0.16 n1 c0.81 -",
+        "dna+nerve w0.24 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "p3",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "risks+dividend+headcount w0.22 n1 c0.82 -",
+        "table+margin w0.05 n1 c0.77 -",
+        "margin+outlook w0.05 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "p4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "risks+dividend+headcount w0.2 n1 c0.79 -",
+        "margin+outlook w0.13 n1 c0.79 -",
+        "table+margin w0.28 n1 c0.76 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "p5",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "speed+trap w0.6 n1 c0.84 -",
+        "pct w0.04 n1 c0.76 -",
+        "quad w0.15 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "p6",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-agua+es-foto w0.15 n1 c0.85 -",
+        "es-corazon+es-dieta w0.15 n1 c0.78 -",
+        "es-volcan+es-corazon w0.15 n1 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "p7",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-volcan+es-corazon w0.31 n1 c0.84 -",
+        "es-corazon+es-dieta w0.31 n1 c0.82 -",
+        "es-foto+es-rev+es-cervantes w0.12 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "p8",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-corazon+es-dieta w0.43 n1 c0.85 -",
+        "es-volcan+es-corazon w0.23 n1 c0.79 -",
+        "es-agua+es-foto w0.15 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "p9",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-foto+es-rev+es-cervantes w0.37 n1 c0.84 -",
+        "es-cervantes w0.23 n1 c0.87 -",
+        "es-volcan+es-corazon w0.19 n1 c0.76 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "p10",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-foto+es-rev+es-cervantes w0.14 n0 c0.84 -",
+        "es-interes w0.14 n0 c0.76 -",
+        "es-cervantes w0.05 n0 c0.78 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "p11",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-photo w0.14 n1 c0.84 -",
+        "hi-const w0.14 n1 c0.8 -",
+        "hi-digest+hi-soil w0.07 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "p12",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-water w0.09 n1 c0.77 -",
+        "hi-gravity w0.09 n1 c0.76 -",
+        "hi-monsoon+hi-digest w0.09 n1 c0.76 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "p13",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-digest+hi-soil w0.1 n1 c0.81 -",
+        "hi-water w0.1 n1 c0.81 -",
+        "hi-photo w0.1 n1 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "p14",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-soil w0.1 n1 c0.77 -",
+        "hi-digest+hi-soil w0.1 n1 c0.76 -",
+        "hi-gravity w0.1 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "x1",
+      "kind": "cross",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-const w0 n1 c0.73 -",
+        "hi-monsoon+hi-digest w0 n1 c0.72 -",
+        "hi-photo w0 n1 c0.74 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "x2",
+      "kind": "cross",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-water w0 n1 c0.7 -",
+        "hi-photo w0 n1 c0.7 -",
+        "hi-digest+hi-soil w0 n1 c0.69 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "x3",
+      "kind": "cross",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-water w0 n1 c0.71 -",
+        "hi-monsoon+hi-digest w0 n1 c0.74 -",
+        "hi-const w0 n1 c0.71 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "x4",
+      "kind": "cross",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-foto+es-rev+es-cervantes w0 n1 c0.76 -",
+        "es-cervantes w0 n1 c0.7 -",
+        "es-corazon+es-dieta w0 n1 c0.66 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "x5",
+      "kind": "cross",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-cervantes w0 n1 c0.73 -",
+        "es-agua+es-foto w0 n1 c0.74 -",
+        "es-volcan+es-corazon w0.04 n1 c0.78 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "mh1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-kin+mh-pyth w0.44 n1 c0.88 -",
+        "mh-chem+mh-ohm w0.15 n1 c0.8 -",
+        "mh-coef+mh-chem w0.15 n1 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "mh2",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "mh-kin+mh-pyth w0.86 n0 c0.88 method",
+        "mh-coef+mh-chem w0.47 n0 c0.83 -",
+        "mh-chem+mh-ohm w0.17 n0 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "mh3",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-kin+mh-pyth w0.47 n1 c0.82 -",
+        "mh-chem+mh-ohm w0.2 n1 c0.79 -",
+        "mh-decay w0.1 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "mh4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-decay w0.51 n1 c0.84 -",
+        "mh-coef+mh-chem w0.18 n1 c0.77 -",
+        "mh-kin+mh-pyth w0.18 n1 c0.75 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "mh5",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-coef+mh-chem w0.37 n1 c0.84 -",
+        "mh-decay w0.23 n1 c0.78 -",
+        "mh-chem+mh-ohm w0.23 n1 c0.78 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "mh6",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-coef+mh-chem w0.28 n1 c0.82 -",
+        "mh-chem+mh-ohm w0.14 n1 c0.81 -",
+        "mh-decay w0.28 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "mh7",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-chem+mh-ohm w0.6 n1 c0.85 -",
+        "mh-coef+mh-chem w0 n1 c0.77 -",
+        "mh-decay w0.09 n1 c0.78 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "mh8",
+      "kind": "near",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage | none",
+      "top3": [
+        "mh-decay w1 n1 c0.87 verbatim",
+        "mh-coef+mh-chem w0.32 n0 c0.82 -",
+        "mh-kin+mh-pyth w0.14 n0 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "mh9",
+      "kind": "near",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage | none",
+      "top3": [
+        "mh-kin+mh-pyth w1 n1 c0.83 verbatim",
+        "mh-coef+mh-chem w0.58 n1 c0.82 -",
+        "mh-chem+mh-ohm w0 n1 c0.83 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "mh10",
+      "kind": "near",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage | none",
+      "top3": [
+        "mh-coef+mh-chem w1 n1 c0.8 verbatim",
+        "mh-chem+mh-ohm w0.71 n0.5 c0.85 -",
+        "mh-decay w0.29 n0 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "sc1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": []
+    },
+    {
+      "extraction": "space",
+      "scope": "doc",
+      "id": "sc2",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": []
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "m1",
+      "kind": "exact",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage",
+      "top3": [
+        "ci w1 n1 c0.92 verbatim",
+        "si+pct w0.59 n0.33 c0.87 -",
+        "ci+quad w0.37 n0.67 c0.87 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "m2",
+      "kind": "near",
+      "match": "none",
+      "expected": "verbatim:right-passage | none",
+      "top3": [
+        "ci w0.81 n1 c0.92 -",
+        "si+pct w0.52 n0.33 c0.87 -",
+        "ci+quad w0.32 n0.67 c0.88 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "m3",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "ci w1 n0.33 c0.89 method",
+        "si+pct w0.59 n0.67 c0.87 -",
+        "ci+quad w0.37 n0.33 c0.86 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "m4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "ci w0.21 n1 c0.89 -",
+        "ci+quad w0.13 n1 c0.85 -",
+        "si+pct w0.18 n1 c0.86 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "m5",
+      "kind": "exact",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage",
+      "top3": [
+        "quad w0.42 n1 c0.88 -",
+        "ci+quad w1 n1 c0.87 verbatim",
+        "mh-decay w0.42 n0.75 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "m6",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "quad w0.42 n0.5 c0.82 -",
+        "ci+quad w1 n0.5 c0.82 method",
+        "ci w0 n0.5 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "m7",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "quad w0.41 n1 c0.88 -",
+        "ci+quad w0.33 n1 c0.83 -",
+        "trap w0.18 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "m8",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "si+pct w1 n0.33 c0.88 method",
+        "ci w0.76 n0.33 c0.87 -",
+        "ci+quad w0.26 n0.67 c0.85 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "m9",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "si+pct w0.85 n0.5 c0.85 method",
+        "pct w0.36 n0 c0.86 -",
+        "risks+dividend+headcount w0.33 n0 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "m10",
+      "kind": "exact",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage",
+      "top3": [
+        "speed+trap w1 n1 c0.89 verbatim",
+        "mh-kin+mh-pyth w0.3 n0 c0.82 -",
+        "mh-decay w0.08 n0 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "m11",
+      "kind": "numbers",
+      "match": "none",
+      "expected": "method:right-passage",
+      "top3": [
+        "speed+trap w0.79 n0.33 c0.86 -",
+        "mh-kin+mh-pyth w0.21 n0.33 c0.82 -",
+        "quad w0.15 n0 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "m12",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "trap w1 n0 c0.9 method",
+        "speed+trap w1 n0.33 c0.84 method",
+        "mh-kin+mh-pyth w0.3 n0.33 c0.76 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "m13",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "trap w0.54 n1 c0.87 -",
+        "mh-chem+mh-ohm w0.29 n1 c0.8 -",
+        "speed+trap w0.52 n1 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "m14",
+      "kind": "exact",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage",
+      "top3": [
+        "si+pct w1 n1 c0.88 verbatim",
+        "ci w0.76 n0.33 c0.85 -",
+        "ci+quad w0.26 n0.33 c0.84 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "n1",
+      "kind": "negative",
+      "match": "method:right-passage",
+      "expected": "method:right-passage | none",
+      "top3": [
+        "ci w0.9 n0.33 c0.86 method",
+        "si+pct w0.87 n1 c0.87 -",
+        "ci+quad w0.39 n0.33 c0.85 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "n2",
+      "kind": "negative",
+      "match": "method:right-passage",
+      "expected": "method:right-passage | none",
+      "top3": [
+        "si+pct w1 n0.33 c0.87 method",
+        "ci w0.76 n1 c0.88 -",
+        "ci+quad w0.26 n0.67 c0.86 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "f1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "table+margin w0.79 n1 c0.81 -",
+        "risks+dividend+headcount w0.29 n1 c0.8 -",
+        "ci+quad w0.06 n1 c0.75 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "f2",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "table+margin w0.54 n1 c0.8 -",
+        "risks+dividend+headcount w0.18 n1 c0.77 -",
+        "margin+outlook w0.28 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "f3",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "table+margin w0.47 n1 c0.82 -",
+        "risks+dividend+headcount w0.38 n1 c0.79 -",
+        "ci w0.09 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "f4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "risks+dividend+headcount w0.39 n1 c0.81 -",
+        "quad w0.06 n1 c0.73 -",
+        "dna+nerve w0.06 n1 c0.72 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "f5",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "margin+outlook w0.33 n1 c0.86 -",
+        "table+margin w0.42 n1 c0.81 -",
+        "ci w0.05 n1 c0.78 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "f6",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "risks+dividend+headcount w0 n1 c0.78 -",
+        "margin+outlook w0 n1 c0.76 -",
+        "hi-const w0 n1 c0.74 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "f7",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "risks+dividend+headcount w0.42 n1 c0.8 -",
+        "ci w0.14 n1 c0.72 -",
+        "table+margin w0.16 n1 c0.75 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "b1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mito+osmo w0.45 n1 c0.88 -",
+        "dna+nerve w0 n1 c0.82 -",
+        "photo-en w0 n1 c0.83 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "b2",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mito+osmo w0.42 n1 c0.83 -",
+        "enz w0.26 n1 c0.79 -",
+        "photo-en w0.26 n1 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "b3",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "enz w0.55 n1 c0.88 -",
+        "mito+osmo w0.23 n1 c0.84 -",
+        "photo-en w0.23 n1 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "b4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "dna+nerve w0.31 n1 c0.85 -",
+        "mito+osmo w0.37 n1 c0.8 -",
+        "mh-decay w0.05 n1 c0.76 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "b5",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "dna+nerve w0.26 n1 c0.82 -",
+        "trap w0.28 n1 c0.8 -",
+        "quad w0.21 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "b6",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "photo-en w0.13 n1 c0.85 -",
+        "dna+nerve w0.28 n1 c0.8 -",
+        "mh-coef+mh-chem w0 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "h1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-agua+es-foto w0 n1 c0.82 -",
+        "hi-water w0 n1 c0.82 -",
+        "hi-photo w0 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "h2",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-soil w0.2 n1 c0.77 -",
+        "hi-photo w0.11 n1 c0.8 -",
+        "hi-water w0.11 n1 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "h3",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-photo w0 n1 c0.8 -",
+        "hi-monsoon+hi-digest w0 n1 c0.8 -",
+        "hi-water w0 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "h4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-photo w0.12 n1 c0.8 -",
+        "hi-const w0.12 n1 c0.76 -",
+        "es-agua+es-foto w0 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "h5",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-const w0.12 n1 c0.79 -",
+        "hi-digest+hi-soil w0.12 n0 c0.76 -",
+        "hi-soil w0.12 n0 c0.75 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "h6",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-const w0.23 n1 c0.78 -",
+        "hi-photo w0.09 n1 c0.76 -",
+        "hi-digest+hi-soil w0.09 n1 c0.75 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "h7",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-water w0.07 n1 c0.78 -",
+        "hi-gravity w0.07 n1 c0.78 -",
+        "hi-photo w0.07 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "h8",
+      "kind": "numbers",
+      "match": "none",
+      "expected": "method:right-passage",
+      "top3": [
+        "ci+quad w0 n0.67 c0.85 -",
+        "si+pct w0 n0.67 c0.87 -",
+        "hi-si w0.26 n0.67 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "h9",
+      "kind": "exact",
+      "match": "none",
+      "expected": "verbatim:right-passage",
+      "top3": [
+        "ci w0 n0.33 c0.87 -",
+        "hi-si w0.26 n1 c0.82 -",
+        "si+pct w0 n0.33 c0.88 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "h10",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-monsoon+hi-digest w0.08 n1 c0.75 -",
+        "hi-soil w0.08 n1 c0.73 -",
+        "hi-water w0.08 n1 c0.75 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "h11",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-photo w0.17 n1 c0.8 -",
+        "hi-const w0.17 n1 c0.79 -",
+        "hi-digest+hi-soil w0.17 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "h12",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-photo w0.24 n1 c0.78 -",
+        "hi-monsoon+hi-digest w0.13 n1 c0.79 -",
+        "hi-digest+hi-soil w0.13 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "h13",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-digest+hi-soil w0.14 n1 c0.78 -",
+        "hi-photo w0.14 n1 c0.78 -",
+        "hi-soil w0.14 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "s1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-agua+es-foto w0.74 n1 c0.85 -",
+        "es-volcan+es-corazon w0.32 n1 c0.81 -",
+        "es-foto+es-rev+es-cervantes w0.32 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "s2",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-agua+es-foto w0.71 n1 c0.86 -",
+        "es-foto+es-rev+es-cervantes w0.48 n1 c0.79 -",
+        "es-volcan+es-corazon w0.38 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "s3",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-agua+es-foto w0.47 n1 c0.84 -",
+        "es-foto+es-rev+es-cervantes w0.36 n1 c0.81 -",
+        "es-volcan+es-corazon w0.08 n1 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "s4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-agua+es-foto w0.55 n1 c0.89 -",
+        "es-foto+es-rev+es-cervantes w0.43 n1 c0.79 -",
+        "es-volcan+es-corazon w0.22 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "s5",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-foto+es-rev+es-cervantes w0.77 n1 c0.84 -",
+        "es-cervantes w0.39 n1 c0.76 -",
+        "es-interes w0.11 n1 c0.72 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "s6",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-foto+es-rev+es-cervantes w0.67 n1 c0.84 -",
+        "es-cervantes w0.17 n1 c0.77 -",
+        "es-agua+es-foto w0.26 n1 c0.72 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "s7",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "es-interes w1 n0.67 c0.9 method",
+        "si+pct w0.08 n1 c0.86 -",
+        "hi-si w0 n0.67 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "s8",
+      "kind": "exact",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage",
+      "top3": [
+        "es-interes w1 n1 c0.91 verbatim",
+        "si+pct w0.08 n0.33 c0.86 -",
+        "hi-si w0 n0.67 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "s9",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-volcan+es-corazon w0.45 n1 c0.85 -",
+        "es-interes w0.31 n1 c0.82 -",
+        "es-agua+es-foto w0.18 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "s10",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-volcan+es-corazon w0.84 n1 c0.83 -",
+        "es-agua+es-foto w0.45 n1 c0.8 -",
+        "es-interes w0.37 n1 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "s11",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-corazon+es-dieta w0.64 n1 c0.85 -",
+        "es-volcan+es-corazon w0.64 n1 c0.84 -",
+        "es-interes w0.2 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "s12",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-corazon+es-dieta w0.41 n1 c0.88 -",
+        "es-foto+es-rev+es-cervantes w0.27 n1 c0.78 -",
+        "es-volcan+es-corazon w0.16 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "s13",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-foto+es-rev+es-cervantes w0.82 n1 c0.84 -",
+        "es-cervantes w0.33 n1 c0.83 -",
+        "es-volcan+es-corazon w0.29 n1 c0.75 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "p1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mito+osmo w0.55 n1 c0.84 -",
+        "mh-chem+mh-ohm w0.34 n1 c0.8 -",
+        "dna+nerve w0.29 n1 c0.83 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "p2",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mito+osmo w0.36 n1 c0.82 -",
+        "photo-en w0.15 n1 c0.81 -",
+        "dna+nerve w0.25 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "p3",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "risks+dividend+headcount w0.28 n1 c0.82 -",
+        "ci w0.06 n1 c0.77 -",
+        "table+margin w0.06 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "p4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "risks+dividend+headcount w0.17 n1 c0.79 -",
+        "pct w0.05 n1 c0.76 -",
+        "margin+outlook w0.1 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "p5",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "speed+trap w0.61 n1 c0.84 -",
+        "mh-kin+mh-pyth w0.34 n1 c0.84 -",
+        "dna+nerve w0.17 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "p6",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-agua+es-foto w0.21 n1 c0.85 -",
+        "es-volcan+es-corazon w0.21 n1 c0.81 -",
+        "es-interes w0.21 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "p7",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-volcan+es-corazon w0.38 n1 c0.84 -",
+        "es-corazon+es-dieta w0.38 n1 c0.82 -",
+        "es-foto+es-rev+es-cervantes w0.16 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "p8",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-corazon+es-dieta w0.49 n1 c0.85 -",
+        "es-volcan+es-corazon w0.29 n1 c0.79 -",
+        "es-agua+es-foto w0.2 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "p9",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-foto+es-rev+es-cervantes w0.41 n1 c0.84 -",
+        "es-cervantes w0.28 n1 c0.87 -",
+        "es-volcan+es-corazon w0.2 n1 c0.76 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "p10",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-foto+es-rev+es-cervantes w0.18 n0 c0.84 -",
+        "es-cervantes w0.08 n0 c0.78 -",
+        "es-interes w0.18 n0 c0.76 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "p11",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-photo w0.18 n1 c0.84 -",
+        "hi-const w0.18 n1 c0.8 -",
+        "hi-monsoon w0.1 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "p12",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-water w0.13 n1 c0.77 -",
+        "hi-gravity w0.13 n1 c0.76 -",
+        "hi-monsoon+hi-digest w0.13 n1 c0.76 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "p13",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-digest+hi-soil w0.14 n1 c0.81 -",
+        "hi-water w0.14 n1 c0.81 -",
+        "hi-photo w0.14 n1 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "p14",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-photo w0.14 n1 c0.77 -",
+        "hi-gravity w0.14 n1 c0.77 -",
+        "hi-soil w0.14 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "x1",
+      "kind": "cross",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "trap w0.06 n1 c0.7 -",
+        "speed+trap w0.06 n1 c0.72 -",
+        "enz w0.06 n1 c0.71 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "x2",
+      "kind": "cross",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "speed+trap w0.1 n1 c0.66 -",
+        "quad w0.04 n1 c0.68 -",
+        "mh-decay w0.1 n1 c0.67 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "x3",
+      "kind": "cross",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "trap w0.06 n1 c0.72 -",
+        "speed+trap w0.15 n1 c0.73 -",
+        "si+pct w0.15 n1 c0.73 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "x4",
+      "kind": "cross",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "quad w0.08 n1 c0.69 -",
+        "trap w0.08 n1 c0.69 -",
+        "speed+trap w0.08 n1 c0.69 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "x5",
+      "kind": "cross",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "speed+trap w0.12 n1 c0.79 -",
+        "mh-coef+mh-chem w0.12 n1 c0.78 -",
+        "mh-decay w0.03 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "mh1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-kin+mh-pyth w0.5 n1 c0.88 -",
+        "mh-chem+mh-ohm w0.16 n1 c0.8 -",
+        "mh-coef+mh-chem w0.16 n1 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "mh2",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "mh-kin+mh-pyth w0.93 n0 c0.88 method",
+        "speed+trap w0.39 n0 c0.83 -",
+        "mh-coef+mh-chem w0.49 n0 c0.83 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "mh3",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-kin+mh-pyth w0.51 n1 c0.82 -",
+        "trap w0.22 n1 c0.83 -",
+        "quad w0.16 n1 c0.84 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "mh4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-decay w0.59 n1 c0.84 -",
+        "ci w0.32 n1 c0.77 -",
+        "trap w0.32 n1 c0.78 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "mh5",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-coef+mh-chem w0.38 n1 c0.84 -",
+        "quad w0.06 n1 c0.78 -",
+        "mh-decay w0.21 n1 c0.78 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "mh6",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-coef+mh-chem w0.28 n1 c0.82 -",
+        "photo-en w0.28 n1 c0.85 -",
+        "dna+nerve w0.28 n1 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "mh7",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-chem+mh-ohm w0.61 n1 c0.85 -",
+        "trap w0.12 n1 c0.78 -",
+        "quad w0.1 n1 c0.78 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "mh8",
+      "kind": "near",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage | none",
+      "top3": [
+        "mh-decay w1 n1 c0.87 verbatim",
+        "mh-coef+mh-chem w0.31 n0 c0.82 -",
+        "quad w0 n1 c0.83 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "mh9",
+      "kind": "near",
+      "match": "verbatim:WRONG-passage",
+      "expected": "verbatim:right-passage | none",
+      "top3": [
+        "quad w1 n1 c0.89 verbatim",
+        "ci+quad w1 n1 c0.84 verbatim",
+        "mh-kin+mh-pyth w1 n1 c0.83 verbatim"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "mh10",
+      "kind": "near",
+      "match": "none",
+      "expected": "verbatim:right-passage | none",
+      "top3": [
+        "mh-chem+mh-ohm w0.73 n0.5 c0.85 -",
+        "quad w0.27 n0.5 c0.82 -",
+        "mh-decay w0.27 n0 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "sc1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-kin+mh-pyth w0.15 n1 c0.75 -",
+        "mh-decay w0.15 n1 c0.75 -",
+        "mh-coef+mh-chem w0.15 n1 c0.71 -"
+      ]
+    },
+    {
+      "extraction": "space",
+      "scope": "all",
+      "id": "sc2",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-chem+mh-ohm w0.26 n1 c0.77 -",
+        "mito+osmo w0.26 n1 c0.76 -",
+        "photo-en w0.26 n1 c0.75 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "m1",
+      "kind": "exact",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage",
+      "top3": [
+        "ci w1 n1 c0.92 verbatim",
+        "si+pct w0.59 n0.33 c0.86 -",
+        "ci+quad w0.34 n0.67 c0.88 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "m2",
+      "kind": "near",
+      "match": "none",
+      "expected": "verbatim:right-passage | none",
+      "top3": [
+        "ci w0.79 n1 c0.92 -",
+        "si+pct w0.51 n0.33 c0.87 -",
+        "ci+quad w0.29 n0.67 c0.88 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "m3",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "ci w1 n0.33 c0.89 method",
+        "si+pct w0.59 n0.67 c0.87 -",
+        "ci+quad w0.34 n0.33 c0.86 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "m4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "ci w0.18 n1 c0.89 -",
+        "ci+quad w0.11 n1 c0.85 -",
+        "si+pct w0.17 n1 c0.86 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "m5",
+      "kind": "exact",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage",
+      "top3": [
+        "ci+quad w1 n1 c0.87 verbatim",
+        "quad w0.44 n1 c0.88 -",
+        "ci w0 n0.5 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "m6",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "ci+quad w1 n0.5 c0.83 method",
+        "quad w0.44 n0.5 c0.82 -",
+        "ci w0 n0.5 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "m7",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "quad w0.39 n1 c0.89 -",
+        "ci+quad w0.21 n1 c0.82 -",
+        "trap w0.18 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "m8",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "si+pct w1 n0.33 c0.88 method",
+        "ci w0.72 n0.33 c0.88 -",
+        "ci+quad w0.21 n0.67 c0.85 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "m9",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "pct w0.78 n0 c0.89 -",
+        "si+pct w0.83 n0.5 c0.86 method",
+        "ci w0.16 n0 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "m10",
+      "kind": "exact",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage",
+      "top3": [
+        "speed+trap w1 n1 c0.89 verbatim",
+        "ci w0.26 n0 c0.76 -",
+        "quad w0.15 n0 c0.78 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "m11",
+      "kind": "numbers",
+      "match": "none",
+      "expected": "method:right-passage",
+      "top3": [
+        "speed+trap w0.78 n0.33 c0.86 -",
+        "quad w0.14 n0 c0.79 -",
+        "trap w0.2 n0 c0.78 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "m12",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "trap w1 n0 c0.91 method",
+        "speed+trap w1 n0.33 c0.84 method",
+        "quad w0.26 n0.33 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "m13",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "trap w0.49 n1 c0.87 -",
+        "speed+trap w0.55 n1 c0.82 -",
+        "quad w0.26 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "m14",
+      "kind": "exact",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage",
+      "top3": [
+        "si+pct w1 n1 c0.88 verbatim",
+        "ci w0.72 n0.33 c0.86 -",
+        "ci+quad w0.21 n0.33 c0.84 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "n1",
+      "kind": "negative",
+      "match": "method:right-passage",
+      "expected": "method:right-passage | none",
+      "top3": [
+        "ci w0.86 n0.33 c0.87 method",
+        "si+pct w0.89 n1 c0.87 -",
+        "ci+quad w0.33 n0.33 c0.85 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "n2",
+      "kind": "negative",
+      "match": "method:right-passage",
+      "expected": "method:right-passage | none",
+      "top3": [
+        "si+pct w1 n0.33 c0.87 method",
+        "ci w0.72 n1 c0.88 -",
+        "ci+quad w0.21 n0.67 c0.87 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "f1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "table+margin w0.77 n1 c0.82 -",
+        "risks+dividend+headcount w0.32 n1 c0.81 -",
+        "outlook w0.09 n0 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "f2",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "table+margin w0.51 n1 c0.81 -",
+        "risks+dividend+headcount w0.22 n1 c0.78 -",
+        "outlook w0.22 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "f3",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "table+margin w0.43 n1 c0.83 -",
+        "outlook w0.14 n1 c0.8 -",
+        "risks+dividend+headcount w0.29 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "f4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "risks+dividend+headcount w0.38 n1 c0.81 -",
+        "table+margin w0.1 n1 c0.76 -",
+        "outlook w0 n1 c0.74 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "f5",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "outlook w0.3 n1 c0.86 -",
+        "table+margin w0.38 n1 c0.82 -",
+        "risks+dividend+headcount w0.14 n1 c0.83 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "f6",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "risks+dividend+headcount w0 n1 c0.78 -",
+        "table+margin w0 n1 c0.77 -",
+        "outlook w0 n1 c0.75 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "f7",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "risks+dividend+headcount w0.41 n1 c0.81 -",
+        "table+margin w0.18 n1 c0.76 -",
+        "outlook w0 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "b1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mito+osmo+enz w0.41 n1 c0.88 -",
+        "dna+nerve w0 n1 c0.83 -",
+        "photo-en w0 n1 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "b2",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mito+osmo+enz w0.38 n1 c0.83 -",
+        "enz w0.24 n1 c0.79 -",
+        "photo-en w0.24 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "b3",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "enz w0.53 n1 c0.89 -",
+        "mito+osmo+enz w0.21 n1 c0.84 -",
+        "photo-en w0.21 n1 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "b4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "dna+nerve w0.27 n1 c0.85 -",
+        "mito+osmo+enz w0.39 n1 c0.8 -",
+        "photo-en w0.07 n1 c0.76 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "b5",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "dna+nerve w0.41 n1 c0.84 -",
+        "mito+osmo+enz w0.33 n1 c0.78 -",
+        "photo-en w0.23 n1 c0.78 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "b6",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "photo-en w0.1 n1 c0.85 -",
+        "dna+nerve w0.23 n1 c0.81 -",
+        "mito+osmo+enz w0 n1 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "h1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-water w0 n1 c0.82 -",
+        "hi-photo w0 n1 c0.8 -",
+        "hi-si w0 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "h2",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-soil w0.17 n1 c0.77 -",
+        "hi-photo w0.08 n1 c0.8 -",
+        "hi-water w0.08 n1 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "h3",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-photo w0 n1 c0.8 -",
+        "hi-monsoon+hi-digest w0 n1 c0.8 -",
+        "hi-water w0 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "h4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-photo w0.11 n1 c0.8 -",
+        "hi-const w0.11 n1 c0.76 -",
+        "hi-gravity w0 n1 c0.78 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "h5",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-const w0.09 n1 c0.79 -",
+        "hi-digest+hi-soil w0.09 n0 c0.76 -",
+        "hi-gravity w0.09 n0 c0.74 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "h6",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-const w0.19 n1 c0.78 -",
+        "hi-photo w0.07 n1 c0.76 -",
+        "hi-digest+hi-soil w0.07 n1 c0.75 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "h7",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-water w0.05 n1 c0.78 -",
+        "hi-gravity w0.05 n1 c0.78 -",
+        "hi-photo w0.05 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "h8",
+      "kind": "numbers",
+      "match": "none",
+      "expected": "method:right-passage",
+      "top3": [
+        "hi-si w0.22 n0.67 c0.82 -",
+        "hi-monsoon w0.04 n0.33 c0.83 -",
+        "hi-gravity w0.12 n0 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "h9",
+      "kind": "exact",
+      "match": "none",
+      "expected": "verbatim:right-passage",
+      "top3": [
+        "hi-si w0.22 n1 c0.82 -",
+        "hi-gravity w0.12 n0 c0.79 -",
+        "hi-const w0.12 n0 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "h10",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-monsoon+hi-digest w0.05 n1 c0.75 -",
+        "hi-soil w0.05 n1 c0.73 -",
+        "hi-water w0.05 n1 c0.75 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "h11",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-photo w0.13 n1 c0.8 -",
+        "hi-const w0.13 n1 c0.79 -",
+        "hi-digest+hi-soil w0.13 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "h12",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-photo w0.2 n1 c0.78 -",
+        "hi-monsoon+hi-digest w0.1 n1 c0.79 -",
+        "hi-digest+hi-soil w0.1 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "h13",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-digest+hi-soil w0.1 n1 c0.78 -",
+        "hi-photo w0.1 n1 c0.78 -",
+        "hi-soil w0.1 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "s1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-agua+es-foto w0.7 n1 c0.85 -",
+        "es-volcan+es-corazon w0.27 n1 c0.82 -",
+        "es-foto+es-rev+es-cervantes w0.27 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "s2",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-agua+es-foto w0.65 n1 c0.86 -",
+        "es-volcan+es-corazon w0.31 n1 c0.81 -",
+        "es-foto+es-rev+es-cervantes w0.41 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "s3",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-agua+es-foto w0.41 n1 c0.84 -",
+        "es-foto+es-rev+es-cervantes w0.31 n1 c0.81 -",
+        "es-volcan+es-corazon w0.07 n1 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "s4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-agua+es-foto w0.48 n1 c0.89 -",
+        "es-foto+es-rev+es-cervantes w0.35 n1 c0.79 -",
+        "es-volcan+es-corazon w0.17 n1 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "s5",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-foto+es-rev+es-cervantes w0.73 n1 c0.84 -",
+        "es-cervantes w0.34 n1 c0.76 -",
+        "es-volcan+es-corazon w0.18 n1 c0.73 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "s6",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-foto+es-rev+es-cervantes w0.61 n1 c0.84 -",
+        "es-agua+es-foto w0.2 n1 c0.72 -",
+        "es-cervantes w0.12 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "s7",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "es-interes w1 n0.67 c0.91 method",
+        "es-volcan+es-corazon w0.09 n0 c0.83 -",
+        "es-agua+es-foto w0.15 n0 c0.78 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "s8",
+      "kind": "exact",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage",
+      "top3": [
+        "es-interes w1 n1 c0.92 verbatim",
+        "es-volcan+es-corazon w0.09 n0.67 c0.83 -",
+        "es-agua+es-foto w0.15 n0 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "s9",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-volcan+es-corazon w0.4 n1 c0.86 -",
+        "es-interes w0.18 n1 c0.81 -",
+        "es-agua+es-foto w0.14 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "s10",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-volcan+es-corazon w0.82 n1 c0.84 -",
+        "es-agua+es-foto w0.37 n1 c0.8 -",
+        "es-foto+es-rev+es-cervantes w0.35 n1 c0.78 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "s11",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-corazon+es-dieta w0.62 n1 c0.85 -",
+        "es-volcan+es-corazon w0.3 n1 c0.83 -",
+        "es-foto+es-rev+es-cervantes w0.14 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "s12",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-corazon+es-dieta w0.36 n1 c0.89 -",
+        "es-foto+es-rev+es-cervantes w0.24 n1 c0.78 -",
+        "es-volcan+es-corazon w0.12 n1 c0.78 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "s13",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-foto+es-rev+es-cervantes w0.79 n1 c0.84 -",
+        "es-cervantes w0.29 n1 c0.83 -",
+        "es-volcan+es-corazon w0.26 n1 c0.76 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "p1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mito+osmo+enz w0.51 n1 c0.84 -",
+        "dna+nerve w0.22 n1 c0.83 -",
+        "photo-en w0.2 n1 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "p2",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mito+osmo+enz w0.33 n1 c0.82 -",
+        "photo-en w0.16 n1 c0.81 -",
+        "dna+nerve w0.24 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "p3",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "risks+dividend+headcount w0.22 n1 c0.83 -",
+        "table+margin w0.05 n1 c0.79 -",
+        "outlook w0.05 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "p4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "risks+dividend+headcount w0.2 n1 c0.79 -",
+        "outlook w0.13 n1 c0.79 -",
+        "table+margin w0.28 n1 c0.76 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "p5",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "speed+trap w0.6 n1 c0.85 -",
+        "pct w0.04 n1 c0.77 -",
+        "quad w0.15 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "p6",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-agua+es-foto w0.17 n1 c0.85 -",
+        "es-volcan+es-corazon w0.17 n1 c0.82 -",
+        "es-corazon+es-dieta w0.17 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "p7",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-volcan+es-corazon w0.31 n1 c0.84 -",
+        "es-corazon+es-dieta w0.31 n1 c0.83 -",
+        "es-foto+es-rev+es-cervantes w0.12 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "p8",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-corazon+es-dieta w0.43 n1 c0.87 -",
+        "es-volcan+es-corazon w0.23 n1 c0.79 -",
+        "es-agua+es-foto w0.15 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "p9",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-foto+es-rev+es-cervantes w0.37 n1 c0.84 -",
+        "es-cervantes w0.23 n1 c0.87 -",
+        "es-volcan+es-corazon w0.2 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "p10",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-foto+es-rev+es-cervantes w0.14 n0 c0.84 -",
+        "es-interes w0.14 n0 c0.76 -",
+        "es-cervantes w0.05 n0 c0.78 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "p11",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-photo w0.14 n1 c0.84 -",
+        "hi-const w0.14 n1 c0.8 -",
+        "hi-digest+hi-soil w0.07 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "p12",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-water w0.09 n1 c0.77 -",
+        "hi-gravity w0.09 n1 c0.76 -",
+        "hi-monsoon+hi-digest w0.09 n1 c0.76 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "p13",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-digest+hi-soil w0.1 n1 c0.81 -",
+        "hi-water w0.1 n1 c0.81 -",
+        "hi-photo w0.1 n1 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "p14",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-soil w0.1 n1 c0.77 -",
+        "hi-digest+hi-soil w0.1 n1 c0.76 -",
+        "hi-gravity w0.1 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "x1",
+      "kind": "cross",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-const w0 n1 c0.73 -",
+        "hi-monsoon+hi-digest w0 n1 c0.72 -",
+        "hi-photo w0 n1 c0.74 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "x2",
+      "kind": "cross",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-water w0 n1 c0.7 -",
+        "hi-photo w0 n1 c0.7 -",
+        "hi-digest+hi-soil w0 n1 c0.69 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "x3",
+      "kind": "cross",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-water w0 n1 c0.71 -",
+        "hi-monsoon+hi-digest w0 n1 c0.74 -",
+        "hi-const w0 n1 c0.71 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "x4",
+      "kind": "cross",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-foto+es-rev+es-cervantes w0 n1 c0.76 -",
+        "es-cervantes w0 n1 c0.7 -",
+        "es-corazon+es-dieta w0 n1 c0.65 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "x5",
+      "kind": "cross",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-cervantes w0 n1 c0.73 -",
+        "es-corazon+es-dieta w0.04 n1 c0.8 -",
+        "es-agua+es-foto w0 n1 c0.74 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "mh1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-kin+mh-pyth w0.44 n1 c0.87 -",
+        "mh-chem+mh-ohm w0.15 n1 c0.8 -",
+        "mh-coef w0.15 n1 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "mh2",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "mh-kin+mh-pyth w0.9 n0 c0.88 method",
+        "mh-coef w0.5 n0 c0.83 -",
+        "mh-chem+mh-ohm w0.17 n0 c0.83 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "mh3",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-kin+mh-pyth w0.5 n1 c0.84 -",
+        "mh-chem+mh-ohm w0.21 n1 c0.79 -",
+        "mh-decay w0.11 n1 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "mh4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-decay w0.51 n1 c0.84 -",
+        "mh-coef w0.18 n1 c0.78 -",
+        "mh-chem+mh-ohm w0.18 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "mh5",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-coef w0.76 n1 c0.88 -",
+        "mh-decay w0.26 n1 c0.8 -",
+        "mh-kin+mh-pyth w0.26 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "mh6",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-coef w0.28 n1 c0.82 -",
+        "mh-chem+mh-ohm w0.14 n1 c0.81 -",
+        "mh-decay w0.28 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "mh7",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-chem+mh-ohm w0.6 n1 c0.85 -",
+        "mh-decay w0.09 n1 c0.8 -",
+        "mh-coef w0 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "mh8",
+      "kind": "near",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage | none",
+      "top3": [
+        "mh-decay w1 n1 c0.86 verbatim",
+        "mh-coef w0.17 n0 c0.82 -",
+        "mh-kin+mh-pyth w0.17 n0 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "mh9",
+      "kind": "near",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage | none",
+      "top3": [
+        "mh-kin+mh-pyth w1 n1 c0.86 verbatim",
+        "mh-decay w0.23 n1 c0.85 -",
+        "mh-coef w0.57 n1 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "mh10",
+      "kind": "near",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage | none",
+      "top3": [
+        "mh-chem+mh-ohm w1 n1 c0.87 verbatim",
+        "mh-coef w1 n1 c0.81 verbatim",
+        "mh-decay w0.26 n0.5 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "sc1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": []
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "doc",
+      "id": "sc2",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": []
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "m1",
+      "kind": "exact",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage",
+      "top3": [
+        "ci w1 n1 c0.92 verbatim",
+        "si+pct w0.59 n0.33 c0.86 -",
+        "ci+quad w0.36 n0.67 c0.88 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "m2",
+      "kind": "near",
+      "match": "none",
+      "expected": "verbatim:right-passage | none",
+      "top3": [
+        "ci w0.81 n1 c0.92 -",
+        "si+pct w0.52 n0.33 c0.87 -",
+        "ci+quad w0.32 n0.67 c0.88 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "m3",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "ci w1 n0.33 c0.89 method",
+        "si+pct w0.59 n0.67 c0.87 -",
+        "ci+quad w0.36 n0.33 c0.86 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "m4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "ci w0.21 n1 c0.89 -",
+        "ci+quad w0.13 n1 c0.85 -",
+        "si+pct w0.17 n1 c0.86 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "m5",
+      "kind": "exact",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage",
+      "top3": [
+        "quad w0.44 n1 c0.88 -",
+        "ci+quad w1 n1 c0.87 verbatim",
+        "mh-decay w0.44 n0.75 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "m6",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "ci+quad w1 n0.5 c0.83 method",
+        "quad w0.44 n0.5 c0.82 -",
+        "ci w0 n0.5 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "m7",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "quad w0.42 n1 c0.89 -",
+        "ci+quad w0.23 n1 c0.82 -",
+        "trap w0.18 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "m8",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "si+pct w1 n0.33 c0.88 method",
+        "ci w0.76 n0.33 c0.88 -",
+        "ci+quad w0.25 n0.67 c0.85 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "m9",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "pct w0.79 n0 c0.89 -",
+        "si+pct w0.84 n0.5 c0.86 method",
+        "risks+dividend+headcount w0.32 n0 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "m10",
+      "kind": "exact",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage",
+      "top3": [
+        "speed+trap w1 n1 c0.89 verbatim",
+        "mh-kin+mh-pyth w0.31 n0 c0.83 -",
+        "mh-decay w0.12 n0 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "m11",
+      "kind": "numbers",
+      "match": "none",
+      "expected": "method:right-passage",
+      "top3": [
+        "speed+trap w0.79 n0.33 c0.86 -",
+        "mh-kin+mh-pyth w0.22 n0.33 c0.83 -",
+        "quad w0.14 n0 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "m12",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "trap w1 n0 c0.91 method",
+        "speed+trap w1 n0.33 c0.84 method",
+        "mh-decay w0.26 n0.33 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "m13",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "trap w0.54 n1 c0.87 -",
+        "mh-chem+mh-ohm w0.3 n1 c0.8 -",
+        "speed+trap w0.6 n1 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "m14",
+      "kind": "exact",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage",
+      "top3": [
+        "si+pct w1 n1 c0.88 verbatim",
+        "ci w0.76 n0.33 c0.86 -",
+        "ci+quad w0.25 n0.33 c0.84 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "n1",
+      "kind": "negative",
+      "match": "method:right-passage",
+      "expected": "method:right-passage | none",
+      "top3": [
+        "ci w0.9 n0.33 c0.87 method",
+        "si+pct w0.87 n1 c0.87 -",
+        "ci+quad w0.38 n0.33 c0.85 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "n2",
+      "kind": "negative",
+      "match": "method:right-passage",
+      "expected": "method:right-passage | none",
+      "top3": [
+        "si+pct w1 n0.33 c0.87 method",
+        "ci w0.76 n1 c0.88 -",
+        "ci+quad w0.25 n0.67 c0.87 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "f1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "table+margin w0.79 n1 c0.82 -",
+        "risks+dividend+headcount w0.29 n1 c0.81 -",
+        "ci+quad w0.06 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "f2",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "table+margin w0.54 n1 c0.81 -",
+        "outlook w0.28 n1 c0.77 -",
+        "risks+dividend+headcount w0.18 n1 c0.78 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "f3",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "table+margin w0.47 n1 c0.83 -",
+        "risks+dividend+headcount w0.38 n1 c0.79 -",
+        "ci w0.09 n1 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "f4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "risks+dividend+headcount w0.39 n1 c0.81 -",
+        "dna+nerve w0.06 n1 c0.72 -",
+        "quad w0.06 n1 c0.73 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "f5",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "outlook w0.33 n1 c0.86 -",
+        "table+margin w0.42 n1 c0.82 -",
+        "ci w0.05 n1 c0.78 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "f6",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "table+margin w0 n1 c0.77 -",
+        "risks+dividend+headcount w0 n1 c0.78 -",
+        "outlook w0 n1 c0.75 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "f7",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "risks+dividend+headcount w0.42 n1 c0.81 -",
+        "ci w0.14 n1 c0.72 -",
+        "table+margin w0.16 n1 c0.76 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "b1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mito+osmo+enz w0.45 n1 c0.88 -",
+        "dna+nerve w0 n1 c0.83 -",
+        "photo-en w0 n1 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "b2",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mito+osmo+enz w0.42 n1 c0.83 -",
+        "es-foto+es-rev+es-cervantes w0.06 n1 c0.77 -",
+        "enz w0.26 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "b3",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "enz w0.55 n1 c0.89 -",
+        "mito+osmo+enz w0.22 n1 c0.84 -",
+        "photo-en w0.22 n1 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "b4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "dna+nerve w0.31 n1 c0.85 -",
+        "mito+osmo+enz w0.37 n1 c0.8 -",
+        "mh-decay w0.05 n1 c0.78 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "b5",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "dna+nerve w0.43 n1 c0.84 -",
+        "quad w0.22 n1 c0.8 -",
+        "trap w0.29 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "b6",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "photo-en w0.13 n1 c0.85 -",
+        "dna+nerve w0.28 n1 c0.81 -",
+        "mh-coef w0 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "h1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-agua+es-foto w0 n1 c0.82 -",
+        "hi-water w0 n1 c0.82 -",
+        "hi-photo w0 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "h2",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-soil w0.2 n1 c0.77 -",
+        "hi-photo w0.11 n1 c0.8 -",
+        "hi-water w0.11 n1 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "h3",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-photo w0 n1 c0.8 -",
+        "hi-monsoon+hi-digest w0 n1 c0.8 -",
+        "hi-water w0 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "h4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-photo w0.12 n1 c0.8 -",
+        "hi-const w0.12 n1 c0.76 -",
+        "es-agua+es-foto w0 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "h5",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-const w0.12 n1 c0.79 -",
+        "hi-digest+hi-soil w0.12 n0 c0.76 -",
+        "hi-soil w0.12 n0 c0.75 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "h6",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-const w0.23 n1 c0.78 -",
+        "hi-photo w0.09 n1 c0.76 -",
+        "hi-digest+hi-soil w0.09 n1 c0.75 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "h7",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-water w0.07 n1 c0.78 -",
+        "hi-gravity w0.07 n1 c0.78 -",
+        "hi-photo w0.07 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "h8",
+      "kind": "numbers",
+      "match": "none",
+      "expected": "method:right-passage",
+      "top3": [
+        "ci+quad w0 n0.67 c0.84 -",
+        "si+pct w0 n0.67 c0.87 -",
+        "hi-si w0.26 n0.67 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "h9",
+      "kind": "exact",
+      "match": "none",
+      "expected": "verbatim:right-passage",
+      "top3": [
+        "ci w0 n0.33 c0.87 -",
+        "hi-si w0.26 n1 c0.82 -",
+        "si+pct w0 n0.33 c0.87 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "h10",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-monsoon+hi-digest w0.08 n1 c0.75 -",
+        "hi-soil w0.08 n1 c0.73 -",
+        "hi-water w0.08 n1 c0.75 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "h11",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-photo w0.17 n1 c0.8 -",
+        "hi-const w0.17 n1 c0.79 -",
+        "hi-digest+hi-soil w0.17 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "h12",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-photo w0.24 n1 c0.78 -",
+        "hi-monsoon+hi-digest w0.13 n1 c0.79 -",
+        "hi-digest+hi-soil w0.13 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "h13",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-digest+hi-soil w0.14 n1 c0.78 -",
+        "hi-photo w0.14 n1 c0.78 -",
+        "hi-soil w0.14 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "s1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-agua+es-foto w0.74 n1 c0.85 -",
+        "es-volcan+es-corazon w0.32 n1 c0.82 -",
+        "es-foto+es-rev+es-cervantes w0.32 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "s2",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-agua+es-foto w0.71 n1 c0.86 -",
+        "es-volcan+es-corazon w0.38 n1 c0.81 -",
+        "es-foto+es-rev+es-cervantes w0.48 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "s3",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-agua+es-foto w0.47 n1 c0.84 -",
+        "es-foto+es-rev+es-cervantes w0.36 n1 c0.81 -",
+        "es-volcan+es-corazon w0.08 n1 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "s4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-agua+es-foto w0.55 n1 c0.89 -",
+        "es-foto+es-rev+es-cervantes w0.43 n1 c0.79 -",
+        "es-volcan+es-corazon w0.23 n1 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "s5",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-foto+es-rev+es-cervantes w0.77 n1 c0.84 -",
+        "es-cervantes w0.4 n1 c0.76 -",
+        "es-volcan+es-corazon w0.24 n1 c0.73 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "s6",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-foto+es-rev+es-cervantes w0.67 n1 c0.84 -",
+        "es-cervantes w0.17 n1 c0.77 -",
+        "es-volcan+es-corazon w0.26 n1 c0.75 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "s7",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "es-interes w1 n0.67 c0.91 method",
+        "si+pct w0.08 n1 c0.86 -",
+        "es-volcan+es-corazon w0.12 n0 c0.83 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "s8",
+      "kind": "exact",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage",
+      "top3": [
+        "es-interes w1 n1 c0.92 verbatim",
+        "si+pct w0.08 n0.33 c0.86 -",
+        "ci w0 n0.33 c0.87 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "s9",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-volcan+es-corazon w0.46 n1 c0.86 -",
+        "es-interes w0.21 n1 c0.81 -",
+        "es-corazon+es-dieta w0.19 n1 c0.75 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "s10",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-volcan+es-corazon w0.85 n1 c0.84 -",
+        "es-agua+es-foto w0.44 n1 c0.8 -",
+        "es-foto+es-rev+es-cervantes w0.38 n1 c0.78 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "s11",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-corazon+es-dieta w0.65 n1 c0.85 -",
+        "es-volcan+es-corazon w0.34 n1 c0.83 -",
+        "es-interes w0.19 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "s12",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-corazon+es-dieta w0.42 n1 c0.89 -",
+        "es-foto+es-rev+es-cervantes w0.27 n1 c0.78 -",
+        "es-volcan+es-corazon w0.16 n1 c0.78 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "s13",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-foto+es-rev+es-cervantes w0.82 n1 c0.84 -",
+        "es-cervantes w0.32 n1 c0.83 -",
+        "es-volcan+es-corazon w0.3 n1 c0.76 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "p1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mito+osmo+enz w0.54 n1 c0.84 -",
+        "mh-chem+mh-ohm w0.34 n1 c0.8 -",
+        "dna+nerve w0.29 n1 c0.83 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "p2",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mito+osmo+enz w0.36 n1 c0.82 -",
+        "photo-en w0.15 n1 c0.81 -",
+        "dna+nerve w0.25 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "p3",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "risks+dividend+headcount w0.28 n1 c0.83 -",
+        "ci w0.06 n1 c0.77 -",
+        "table+margin w0.06 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "p4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "risks+dividend+headcount w0.17 n1 c0.79 -",
+        "outlook w0.1 n1 c0.79 -",
+        "mito+osmo+enz w0.14 n1 c0.74 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "p5",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "speed+trap w0.61 n1 c0.85 -",
+        "mh-kin+mh-pyth w0.34 n1 c0.85 -",
+        "dna+nerve w0.17 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "p6",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-agua+es-foto w0.22 n1 c0.85 -",
+        "es-volcan+es-corazon w0.22 n1 c0.82 -",
+        "es-corazon+es-dieta w0.22 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "p7",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-volcan+es-corazon w0.38 n1 c0.84 -",
+        "es-corazon+es-dieta w0.38 n1 c0.83 -",
+        "es-foto+es-rev+es-cervantes w0.16 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "p8",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-corazon+es-dieta w0.49 n1 c0.87 -",
+        "es-volcan+es-corazon w0.29 n1 c0.79 -",
+        "es-agua+es-foto w0.2 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "p9",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-foto+es-rev+es-cervantes w0.41 n1 c0.84 -",
+        "es-cervantes w0.28 n1 c0.87 -",
+        "es-volcan+es-corazon w0.21 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "p10",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "es-foto+es-rev+es-cervantes w0.18 n0 c0.84 -",
+        "es-cervantes w0.08 n0 c0.78 -",
+        "es-interes w0.18 n0 c0.76 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "p11",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-photo w0.18 n1 c0.84 -",
+        "hi-const w0.18 n1 c0.8 -",
+        "hi-monsoon w0.1 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "p12",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-water w0.13 n1 c0.77 -",
+        "hi-gravity w0.13 n1 c0.76 -",
+        "hi-monsoon+hi-digest w0.13 n1 c0.76 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "p13",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-digest+hi-soil w0.14 n1 c0.81 -",
+        "hi-water w0.14 n1 c0.81 -",
+        "hi-photo w0.14 n1 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "p14",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "hi-photo w0.14 n1 c0.77 -",
+        "hi-gravity w0.14 n1 c0.77 -",
+        "hi-soil w0.14 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "x1",
+      "kind": "cross",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "pct w0.06 n1 c0.71 -",
+        "photo-en w0.06 n1 c0.73 -",
+        "speed+trap w0.06 n1 c0.72 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "x2",
+      "kind": "cross",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "speed+trap w0.1 n1 c0.66 -",
+        "enz w0.1 n1 c0.66 -",
+        "mh-decay w0.1 n1 c0.68 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "x3",
+      "kind": "cross",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "speed+trap w0.15 n1 c0.72 -",
+        "trap w0.06 n1 c0.72 -",
+        "ci+quad w0.06 n1 c0.74 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "x4",
+      "kind": "cross",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "trap w0.08 n1 c0.68 -",
+        "quad w0.08 n1 c0.69 -",
+        "speed+trap w0.08 n1 c0.68 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "x5",
+      "kind": "cross",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "speed+trap w0.12 n1 c0.79 -",
+        "enz w0.12 n1 c0.76 -",
+        "mh-decay w0.03 n1 c0.79 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "mh1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-kin+mh-pyth w0.5 n1 c0.87 -",
+        "mh-chem+mh-ohm w0.16 n1 c0.8 -",
+        "mh-coef w0.16 n1 c0.82 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "mh2",
+      "kind": "numbers",
+      "match": "method:right-passage",
+      "expected": "method:right-passage",
+      "top3": [
+        "mh-kin+mh-pyth w0.93 n0 c0.88 method",
+        "speed+trap w0.39 n0 c0.83 -",
+        "mh-coef w0.49 n0 c0.83 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "mh3",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-kin+mh-pyth w0.51 n1 c0.84 -",
+        "trap w0.21 n1 c0.83 -",
+        "quad w0.15 n1 c0.84 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "mh4",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-decay w0.6 n1 c0.84 -",
+        "ci w0.31 n1 c0.77 -",
+        "trap w0.31 n1 c0.78 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "mh5",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-coef w0.77 n1 c0.88 -",
+        "mh-decay w0.22 n1 c0.8 -",
+        "quad w0.07 n1 c0.77 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "mh6",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-coef w0.28 n1 c0.82 -",
+        "photo-en w0.28 n1 c0.85 -",
+        "dna+nerve w0.28 n1 c0.81 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "mh7",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-chem+mh-ohm w0.61 n1 c0.85 -",
+        "trap w0.12 n1 c0.78 -",
+        "dna+nerve w0.18 n1 c0.8 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "mh8",
+      "kind": "near",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage | none",
+      "top3": [
+        "mh-decay w1 n1 c0.86 verbatim",
+        "mh-coef w0.16 n0 c0.82 -",
+        "quad w0 n1 c0.83 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "mh9",
+      "kind": "near",
+      "match": "verbatim:WRONG-passage",
+      "expected": "verbatim:right-passage | none",
+      "top3": [
+        "quad w1 n1 c0.88 verbatim",
+        "mh-kin+mh-pyth w1 n1 c0.86 verbatim",
+        "ci+quad w1 n1 c0.85 verbatim"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "mh10",
+      "kind": "near",
+      "match": "verbatim:right-passage",
+      "expected": "verbatim:right-passage | none",
+      "top3": [
+        "mh-chem+mh-ohm w1 n1 c0.87 verbatim",
+        "mh-decay w0.27 n0.5 c0.82 -",
+        "mh-coef w1 n1 c0.81 verbatim"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "sc1",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-kin+mh-pyth w0.15 n1 c0.76 -",
+        "mh-decay w0.15 n1 c0.75 -",
+        "speed+trap w0.15 n1 c0.74 -"
+      ]
+    },
+    {
+      "extraction": "rebuild",
+      "scope": "all",
+      "id": "sc2",
+      "kind": "paraphrase",
+      "match": "none",
+      "expected": "none",
+      "top3": [
+        "mh-chem+mh-ohm w0.26 n1 c0.79 -",
+        "photo-en w0.26 n1 c0.74 -",
+        "mito+osmo+enz w0.26 n1 c0.76 -"
+      ]
+    }
+  ]
+}

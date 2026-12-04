@@ -25,11 +25,11 @@ import {
 } from '@huggingface/transformers'
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { operatorBoxes, type FigureOps } from '../src/lib/figures'
-import { rebuildPageText, type LayoutItem } from '../src/lib/mathText'
+import { rebuildPageText, searchForm, type LayoutItem } from '../src/lib/mathText'
 import { chunkText } from '../src/lib/chunker'
 import { hybridRankChunks } from '../src/lib/retrieval'
 import { applyRerank } from '../src/lib/reranker'
-import { EMBEDDING_MODEL, RERANK_MODEL, shouldRerank } from '../src/lib/searchModels'
+import { EMBEDDING_MODEL, RERANK_BATCH, RERANK_MODEL, shouldRerank } from '../src/lib/searchModels'
 import { buildIdf, classifyMatch, findSourceMatch, matchFeatures } from '../src/lib/sourceMatch'
 import { DOCS, QUERIES, type FixtureQuery } from './fixtures'
 
@@ -155,7 +155,7 @@ async function loadEmbedder(e: Embedder): Promise<LoadedEmbedder> {
   return {
     e,
     extractor,
-    countTokens: (text) => tokenizer(text, { add_special_tokens: false }).input_ids.data.length,
+    countTokens: (text) => tokenizer(searchForm(text), { add_special_tokens: false }).input_ids.data.length, // as the app (v1.5.1)
     loadMs,
     rssDeltaMb,
     downloadBytes: dirBytes(join(CACHE, e.id, e.revision)),
@@ -174,10 +174,16 @@ async function rerankScores(query: string, candidates: { id: string; text: strin
     model: await AutoModelForSequenceClassification.from_pretrained(RERANKER.id, { dtype: 'q8', revision: RERANKER.revision }),
   }
   const { tokenizer, model } = reranker
-  const inputs = tokenizer(candidates.map(() => query), { text_pair: candidates.map((c) => c.text), padding: true, truncation: true })
-  const out = (await model(inputs)) as { logits: { tolist(): number[][] } }
-  const scores = out.logits.tolist()
-  return candidates.map((c, i) => ({ id: c.id, score: scores[i][0] }))
+  // Batched as the app does (RERANK_BATCH, v1.5.1).
+  const scores: { id: string; score: number }[] = []
+  for (let i = 0; i < candidates.length; i += RERANK_BATCH) {
+    const batch = candidates.slice(i, i + RERANK_BATCH)
+    const inputs = tokenizer(batch.map(() => query), { text_pair: batch.map((c) => c.text), padding: true, truncation: true })
+    const out = (await model(inputs)) as { logits: { tolist(): number[][] } }
+    const logits = out.logits.tolist()
+    batch.forEach((c, j) => scores.push({ id: c.id, score: logits[j][0] }))
+  }
+  return scores
 }
 
 // --- Metrics ----------------------------------------------------------------------------
@@ -234,6 +240,7 @@ describe('retrieval eval', () => {
     const models: Record<string, unknown>[] = []
     const extractionReport: Record<string, unknown> = {}
     const sourceMatch: Record<string, unknown>[] = []
+    const chunkDump: Record<string, unknown>[] = []
 
     for (const e of EMBEDDERS.filter((x) => embedderKeys.includes(x.key))) {
       const m = await loadEmbedder(e)
@@ -251,9 +258,10 @@ describe('retrieval eval', () => {
                 documentId: d.id,
                 text: c.text,
                 page: p.page,
-                embedding: await embed(m, e.passagePrefix + c.text),
+                embedding: await embed(m, e.passagePrefix + searchForm(c.text)), // as the app (v1.5.1)
                 passages: labelChunk(d.id, p.page, c.text),
               })
+              if (process.env.EVAL_CHUNKS) chunkDump.push({ mode, id: `${d.id}#${chunks.length - 1}`, passages: chunks.at(-1)!.passages, text: c.text })
             }
           }
         }
@@ -261,10 +269,10 @@ describe('retrieval eval', () => {
 
         for (const rerank of rerankModes) {
           for (const scope of ['doc', 'all'] as const) {
-            const perQuery: { id: string; group: string; rank: number | null }[] = []
+            const perQuery: { id: string; group: string; rank: number | null; top: string }[] = []
             for (const q of QUERIES) {
               const pool = scope === 'doc' ? chunks.filter((c) => c.documentId === q.doc) : chunks
-              const qEmb = await embed(m, e.queryPrefix + q.q)
+              const qEmb = await embed(m, e.queryPrefix + searchForm(q.q))
               const candidates = hybridRankChunks(qEmb, q.q, pool, POOL)
               let ranked = candidates.map((c) => c.chunk)
               // 'policy' is the app since v1.1: rerank English questions only.
@@ -274,7 +282,7 @@ describe('retrieval eval', () => {
                 ranked = applyRerank(scores, ranked, POOL).map((r) => r.chunk)
               }
               const i = ranked.findIndex((c) => c.passages.includes(q.expect))
-              perQuery.push({ id: q.id, group: group(q), rank: i === -1 ? null : i + 1 })
+              perQuery.push({ id: q.id, group: group(q), rank: i === -1 ? null : i + 1, top: ranked.slice(0, 3).map((c) => `${c.id}(${c.passages.join('+') || '?'})`).join(' ') })
               // Worked-example rule (src/lib/sourceMatch.ts), on the app's own configuration.
               if (e.key === 'e5' && mode !== 'native' && rerank === 'policy') {
                 const top = ranked.slice(0, 3)
@@ -306,6 +314,7 @@ describe('retrieval eval', () => {
               unlabelledPassages: unlabelled,
               byGroup: Object.fromEntries(groups.map((g) => [g, metrics(perQuery.filter((p) => p.group === g).map((p) => p.rank))])),
               misses: perQuery.filter((p) => p.rank !== 1).map((p) => `${p.id}:${p.rank ?? '-'}`),
+              missTop: Object.fromEntries(perQuery.filter((p) => p.rank !== 1).map((p) => [p.id, p.top])),
             })
           }
         }
@@ -315,7 +324,7 @@ describe('retrieval eval', () => {
 
     const label = process.env.EVAL_LABEL ?? 'latest'
     mkdirSync(join(ROOT, 'eval/results'), { recursive: true })
-    writeFileSync(join(ROOT, 'eval/results', `${label}.json`), JSON.stringify({ label, models, extractionChars: extractionReport, results, sourceMatch }, null, 2) + '\n')
+    writeFileSync(join(ROOT, 'eval/results', `${label}.json`), JSON.stringify({ label, models, extractionChars: extractionReport, results, sourceMatch, ...(chunkDump.length ? { chunkDump } : {}) }, null, 2) + '\n')
 
     console.log(JSON.stringify(models))
     for (const r of results as { embedder: string; extraction: string; rerank: string; scope: string; byGroup: Record<string, Metrics> }[]) {

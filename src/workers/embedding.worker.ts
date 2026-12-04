@@ -10,7 +10,8 @@ import {
 } from '@huggingface/transformers'
 import { chunkText, type Tokenizer } from '../lib/chunker'
 import { downloadFetch } from '../lib/egress'
-import { EMBEDDING_MODEL, RERANK_MODEL } from '../lib/searchModels'
+import { searchForm } from '../lib/mathText'
+import { EMBEDDING_MODEL, RERANK_BATCH, RERANK_MODEL } from '../lib/searchModels'
 import { resolveBackend } from './backend'
 import type { EmbeddedChunk, RerankCandidate, RerankScore, WorkerRequest, WorkerResponse } from './embedding.types'
 
@@ -88,7 +89,9 @@ function loadTokenizer() {
 
 async function getTokenizer(): Promise<Tokenizer> {
   const hfTokenizer = await loadTokenizer()
-  return { countTokens: (text) => hfTokenizer(text, { add_special_tokens: false }).input_ids.data.length }
+  // Counted on searchForm (v1.5.1), the text that is embedded: rebuilt notation (C_6H_12O_6,
+  // (r)/(100)) costs extra tokens and would otherwise end chunks early.
+  return { countTokens: (text) => hfTokenizer(searchForm(text), { add_special_tokens: false }).input_ids.data.length }
 }
 
 async function getExtractor(): Promise<Embedder> {
@@ -111,16 +114,25 @@ type Reranker = Embedder
 // relevance logit out), not the feature-extraction pipeline the embedding model
 // uses — confirmed against real transformers.js model docs before writing this,
 // not assumed from the embedding model's own API shape.
+// v1.5.1 memory: the cross-encoder's ONNX session is released after every rerank and loaded
+// again from Cache Storage on the next English question (no network: the bytes are cached).
+// The tokenizer stays loaded — it's small, and reloading it would repeat transformers.js's
+// revision-less range probe to huggingface.co (TODO.md) on every question. Progress is only
+// reported on the first load, so a reload never reads as "Downloading".
+let rerankTokenizer: ReturnType<typeof AutoTokenizer.from_pretrained> | null = null
+let rerankerLoaded = false
 async function createReranker(device: 'webgpu' | 'wasm'): Promise<Reranker> {
+  rerankTokenizer ??= AutoTokenizer.from_pretrained(RERANK_MODEL.id, { revision: RERANK_MODEL.revision })
   const [tokenizer, model] = await Promise.all([
-    AutoTokenizer.from_pretrained(RERANK_MODEL.id, { revision: RERANK_MODEL.revision }),
+    rerankTokenizer,
     AutoModelForSequenceClassification.from_pretrained(RERANK_MODEL.id, {
       revision: RERANK_MODEL.revision,
       dtype: 'q8',
       device,
-      progress_callback: onModelProgress,
+      ...(rerankerLoaded ? {} : { progress_callback: onModelProgress }),
     }),
   ])
+  rerankerLoaded = true
   return { tokenizer, model }
 }
 
@@ -137,17 +149,32 @@ async function getReranker(): Promise<Reranker> {
   return reranker
 }
 
-// One batched model call for the whole candidate pool rather than one call per
-// candidate — the tokenizer's text_pair accepts parallel arrays.
+async function releaseReranker(): Promise<void> {
+  const loaded = rerankerPromise
+  rerankerPromise = null
+  if (loaded) await (await loaded).extractor.model.dispose()
+}
+
+// v1.5.1 memory: pairs are scored RERANK_BATCH at a time, not all 15 in one padded batch —
+// attention buffers grow with the batch, and they, not the 16 MB model, set the peak.
 async function rerank(query: string, candidates: RerankCandidate[]): Promise<RerankScore[]> {
   const { tokenizer, model } = await getReranker()
-  const inputs = tokenizer(
-    candidates.map(() => query),
-    { text_pair: candidates.map((c) => c.text), padding: true, truncation: true },
-  )
-  const output = (await model(inputs)) as { logits: { tolist(): number[][] } }
-  const scores = output.logits.tolist()
-  return candidates.map((c, i) => ({ id: c.id, score: scores[i][0] }))
+  const scores: RerankScore[] = []
+  try {
+    for (let i = 0; i < candidates.length; i += RERANK_BATCH) {
+      const batch = candidates.slice(i, i + RERANK_BATCH)
+      const inputs = tokenizer(
+        batch.map(() => query),
+        { text_pair: batch.map((c) => c.text), padding: true, truncation: true },
+      )
+      const output = (await model(inputs)) as { logits: { tolist(): number[][] } }
+      const logits = output.logits.tolist()
+      batch.forEach((c, j) => scores.push({ id: c.id, score: logits[j][0] }))
+    }
+  } finally {
+    await releaseReranker()
+  }
+  return scores
 }
 
 ctx.onmessage = async (event) => {
@@ -172,7 +199,7 @@ ctx.onmessage = async (event) => {
       const embeddedChunks: EmbeddedChunk[] = []
       let dims = 0
       for (const chunk of chunks) {
-        const embedding = await embedText(extractor, EMBEDDING_MODEL.passagePrefix + chunk.text)
+        const embedding = await embedText(extractor, EMBEDDING_MODEL.passagePrefix + searchForm(chunk.text))
         dims = embedding.length
         embeddedChunks.push({ ...chunk, embedding })
         post({ type: 'embed-progress', done: embeddedChunks.length, total: chunks.length })
@@ -184,7 +211,7 @@ ctx.onmessage = async (event) => {
 
     if (msg.type === 'embed-query') {
       const extractor = await getExtractor()
-      const embedding = await embedText(extractor, EMBEDDING_MODEL.queryPrefix + msg.text)
+      const embedding = await embedText(extractor, EMBEDDING_MODEL.queryPrefix + searchForm(msg.text))
       post({ type: 'query-embedding', embedding })
       return
     }
@@ -193,7 +220,7 @@ ctx.onmessage = async (event) => {
       const extractor = await getExtractor()
       const embeddings: number[][] = []
       for (const text of msg.texts) {
-        embeddings.push(await embedText(extractor, EMBEDDING_MODEL.passagePrefix + text))
+        embeddings.push(await embedText(extractor, EMBEDDING_MODEL.passagePrefix + searchForm(text)))
         post({ type: 'embed-progress', done: embeddings.length, total: msg.texts.length })
       }
       post({ type: 'texts-result', embeddings })

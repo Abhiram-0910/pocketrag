@@ -1,3 +1,4 @@
+import { searchForm } from './mathText'
 import { cosineSimilarity } from './similarity'
 
 // Worked-example fidelity (v1.1), client-side and deterministic — no model call:
@@ -41,9 +42,10 @@ const MIN_QUESTION_TERMS = 4
 const WORD = /[\p{L}\p{M}]+/gu
 const NUMBER = /\p{Nd}+(?:[.,]\p{Nd}+)*/gu
 
-const words = (text: string) => new Set(text.toLowerCase().match(WORD) ?? [])
+// Both sides in searchForm (v1.5.1): "x²" and "x^2", "(r)/(100)" and "r/100" compare equal.
+const words = (text: string) => new Set(searchForm(text).toLowerCase().match(WORD) ?? [])
 // "₹12,000", "12000" and "12.000" are the same number; "1.08" becomes "108" on both sides.
-const numbers = (text: string) => new Set((text.match(NUMBER) ?? []).map((n) => n.replace(/[.,]/g, '')))
+const numbers = (text: string) => new Set((searchForm(text).match(NUMBER) ?? []).map((n) => n.replace(/[.,]/g, '')))
 
 /** Inverse document frequency over a pool of passages: ln(1 + N / (1 + df)). */
 export function buildIdf(pool: { text: string }[]): (word: string) => number {

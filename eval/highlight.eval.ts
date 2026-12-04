@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { AutoTokenizer, env } from '@huggingface/transformers'
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { operatorBoxes, type FigureOps } from '../src/lib/figures'
-import { layoutRange, layoutRangeText, rebuildPageText } from '../src/lib/mathText'
+import { layoutRange, layoutRangeText, rebuildPageText, searchForm } from '../src/lib/mathText'
 import { chunkText } from '../src/lib/chunker'
 import { EMBEDDING_MODEL } from '../src/lib/searchModels'
 import { itemRangeBoxes, resolvePassage, type TextItemBox } from '../src/lib/textLayout'
@@ -23,7 +23,7 @@ env.allowLocalModels = false
 describe('click-to-verify: fixture chunks that resolve', () => {
   it('reports stored-range and text-search resolution per fixture', async () => {
     const tokenizer = await AutoTokenizer.from_pretrained(EMBEDDING_MODEL.id, { revision: EMBEDDING_MODEL.revision })
-    const countTokens = (text: string) => tokenizer(text, { add_special_tokens: false }).input_ids.data.length
+    const countTokens = (text: string) => tokenizer(searchForm(text), { add_special_tokens: false }).input_ids.data.length // as the app (v1.5.1)
     const perFile: Record<string, { pages: number; chunks: number; stored: number; search: number; boxed: number }> = {}
     for (const name of readdirSync(join(ROOT, 'eval/fixtures')).filter((f) => f.endsWith('.pdf'))) {
       const pdf = await getDocument({ data: new Uint8Array(readFileSync(join(ROOT, 'eval/fixtures', name))), verbosity: 0 }).promise

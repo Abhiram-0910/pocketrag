@@ -1508,7 +1508,7 @@ async function reindexOutdated(browser, pageErrors) {
   )
   check(row.updatingShown === 1, 'reindex: "Updating search index" never shown')
   check(row.readyAfter === 1, 'reindex: document not ready after re-indexing')
-  check(/^Xenova\/multilingual-e5-small@[0-9a-f]{40}$/.test(row.stored.embeddingModel ?? '') && row.stored.nonZero, `reindex: stored ${JSON.stringify(row.stored)}`)
+  check(/^Xenova\/multilingual-e5-small@[0-9a-f]{40}\+sf1$/.test(row.stored.embeddingModel ?? '') && row.stored.nonZero, `reindex: stored ${JSON.stringify(row.stored)}`)
   results.push(row)
   await context.close()
 }

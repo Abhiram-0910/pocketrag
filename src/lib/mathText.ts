@@ -238,3 +238,32 @@ export function charFidelity(extracted: string, source: string): number {
   }
   return Math.max(0, 1 - prev[b.length] / b.length)
 }
+
+// v1.5.1: the form search compares — embeddings, BM25 and the worked-example match — for
+// both the passages and the question; never shown. It undoes what the rebuild adds and what
+// people type differently: "(r)/(100)" and "r/100", "x²" and "x^2", "½" and "1/2",
+// "2 x 3" / "2*3" / "2·3" and "2 × 3", "−" and "-", ligature glyphs. Idempotent; text
+// without notation only has its whitespace collapsed.
+const SUPER: Record<string, string> = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁺': '+', '⁻': '-', 'ⁿ': 'n' }
+const SUB: Record<string, string> = { '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9' }
+export function searchForm(text: string): string {
+  return (
+    text
+      .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ]+/g, (s) => '^' + [...s].map((c) => SUPER[c]).join(''))
+      .replace(/[₀-₉]+/g, (s) => [...s].map((c) => SUB[c]).join(''))
+      // NFKC: ½ → 1⁄2, ﬁ → fi, full-width digits → ASCII.
+      .normalize('NFKC')
+      .replace(/⁄/g, '/')
+      .replace(/[−–]/g, '-')
+      // Subscripts read as written in prose: C_6H_12O_6 → C6H12O6, x_1 → x1.
+      .replace(/([\p{L}\p{N})\]])_(?=[\p{L}\p{N}(])/gu, '$1')
+      .replace(/_\(([^()]*)\)/g, '$1')
+      // A one-token fraction part loses its brackets: (r)/(100) → r/100.
+      .replace(/\(([\p{L}\p{N}.]+)\)(?=\s*\/)/gu, '$1')
+      .replace(/(\/\s*)\(([\p{L}\p{N}.]+)\)/gu, '$1$2')
+      // Multiplication between numbers, however it was typed.
+      .replace(/(\d)\s*[x*·×]\s*(?=\d)/g, '$1 × ')
+      .replace(/\s+/g, ' ')
+      .trim()
+  )
+}
