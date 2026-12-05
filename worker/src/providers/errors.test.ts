@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ECHO_WITHHELD, ProviderError, providerError, redactKeys } from './errors'
+import { ECHO_WITHHELD, ProviderError, providerError } from './errors'
 
 function fakeResponse(status: number, body: string): Response {
   return { ok: false, status, text: async () => body } as Response
@@ -127,26 +127,5 @@ describe('providerError — prompt echo guard', () => {
     const message = `${'z'.repeat(200)}${passageMarker}`
     const err = await providerError('OpenAI', fakeResponse(400, JSON.stringify({ error: { message } })), 'key-12345678', prompt)
     expect(err.safeMessage).toBe('z'.repeat(200))
-  })
-})
-
-describe('redactKeys', () => {
-  it.each([
-    ['OpenAI', 'key sk-proj-abcdef123456 here'],
-    ['Anthropic', 'key sk-ant-api03-abcdef123456 here'],
-    ['OpenRouter', 'key sk-or-v1-abcdef123456 here'],
-    ['xAI', 'key xai-abcdef123456 here'],
-    ['Google', 'key AIzaSyAbcdef1234567890 here'],
-    ['Bearer header', 'Authorization: Bearer abc.def.ghi here'],
-    ["OpenAI's masked echo", 'Incorrect API key provided: sk-FAKEa***********7890. You can'],
-  ])('redacts a %s-shaped key', (_label, text) => {
-    const out = redactKeys(text)
-    expect(out).toContain('[redacted]')
-    expect(out).not.toMatch(/sk-|xai-|AIza|Bearer abc/)
-  })
-
-  it('does not touch ordinary words that merely contain the prefixes', () => {
-    const text = 'task-manager and risk-free and maxai-thing'
-    expect(redactKeys(text)).toBe(text)
   })
 })

@@ -36,7 +36,7 @@ export type SupportedProvider = (typeof SUPPORTED_PROVIDERS)[number]
 // Must match ByokPanel.tsx's EXPERIMENTAL_PROVIDERS (enforced by a frontend test) —
 // these keep the "isn't fully supported yet" copy for unclassified failures and alert
 // Discord on request_rejected, since a rejection there may be our request shape.
-export const EXPERIMENTAL_PROVIDERS: readonly SupportedProvider[] = ['anthropic', 'grok', 'openrouter']
+export const EXPERIMENTAL_PROVIDERS: readonly SupportedProvider[] = ['grok', 'openrouter']
 
 export interface AnswerRequestBody {
   question: string

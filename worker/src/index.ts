@@ -23,7 +23,8 @@ import { callAnthropic, listAnthropicModels, streamAnthropic } from './providers
 import { ADAPTERS, STREAMING_PROVIDERS, pump, type StreamingProvider } from './stream'
 import { callGrok, listGrokModels } from './providers/grok'
 import { callOpenRouter, listOpenRouterModels } from './providers/openrouter'
-import { ProviderError, redactKeys, type RetryHint } from './providers/errors'
+import { ProviderError, type RetryHint } from './providers/errors'
+import { redact } from './redact'
 import { cooldownFields, isActive, readCooldown, tripBreaker, type RetryFields } from './breaker'
 import { corsHeaders, resolveCorsOrigin } from './cors'
 import {
@@ -122,7 +123,25 @@ function classifyStatus(
   return { code: 'provider_unavailable', unclassified: true }
 }
 
-function classify(err: unknown, provider: SupportedProvider, model: string | null, keySource: KeySource): ProviderFailure {
+// The secrets a request's log lines and alerts must never carry: its own BYOK key (if any)
+// and both of ours. Passed to redact() wherever provider- or user-supplied text is kept.
+function requestSecrets(env: Env, apiKey?: string): (string | undefined)[] {
+  return [apiKey, env.GEMINI_API_KEY, env.DISCORD_WEBHOOK_URL]
+}
+
+/**
+ * `secrets` (requestSecrets) are scrubbed here, before anything is kept: a non-ProviderError
+ * message is raw (a thrown TypeError, a JSON SyntaxError quoting the body it choked on), and
+ * the model id is user input that could hold a pasted key.
+ */
+function classify(
+  err: unknown,
+  provider: SupportedProvider,
+  rawModel: string | null,
+  keySource: KeySource,
+  secrets: readonly (string | undefined)[],
+): ProviderFailure {
+  const model = rawModel === null ? null : redact(rawModel, secrets)
   if (!(err instanceof ProviderError)) {
     // Network failure, unexpected response shape, empty answer text — no status to go on.
     const message = err instanceof Error ? err.message : 'unknown error'
@@ -132,7 +151,8 @@ function classify(err: unknown, provider: SupportedProvider, model: string | nul
       keySource,
       code: 'provider_unavailable',
       status: null,
-      safeMessage: message.slice(0, MAX_UNCLASSIFIED_MESSAGE_LENGTH),
+      // Redacted before truncation, so a cut can't leave half a key unmatched.
+      safeMessage: redact(message, secrets).slice(0, MAX_UNCLASSIFIED_MESSAGE_LENGTH),
       unclassified: true,
       retryHint: { source: 'none' },
     }
@@ -144,8 +164,8 @@ function classify(err: unknown, provider: SupportedProvider, model: string | nul
     keySource,
     code,
     status: err.status,
-    providerCode: err.providerCode,
-    safeMessage: err.safeMessage,
+    providerCode: err.providerCode === undefined ? undefined : redact(err.providerCode, secrets),
+    safeMessage: redact(err.safeMessage, secrets),
     unclassified,
     retryHint: err.retryHint,
   }
@@ -201,13 +221,21 @@ function ourRateLimitResponse(resetAt: string, origin: string | null): Response 
 }
 
 /**
+ * Every console line the Worker writes goes through here: one JSON object, redact()ed as a
+ * whole on the way out (the pattern backstop; exact secrets were scrubbed field by field
+ * before, in classify — a key with a quote or backslash reads differently once in JSON).
+ */
+function log(level: 'error' | 'warn', entry: Record<string, unknown>): void {
+  console[level](redact(JSON.stringify(entry)))
+}
+
+/**
  * Structured failure log for a provider call — lands in Cloudflare Workers Logs. Takes
- * only the classified ProviderFailure: no `err`, no apiKey. safeMessage was already
- * exact-key-scrubbed in the provider file; redactKeys is the pattern-based backstop.
+ * only the classified ProviderFailure: no `err`, no apiKey. Its free-text fields were
+ * scrubbed against the request's secrets in classify; log() adds the pattern backstop.
  */
 function logProviderError(failure: ProviderFailure, phase?: 'stream' | 'non-stream'): void {
-  console.error(
-    JSON.stringify({
+  log('error', {
       event: 'provider_call_failed',
       phase,
       provider: failure.provider,
@@ -215,13 +243,12 @@ function logProviderError(failure: ProviderFailure, phase?: 'stream' | 'non-stre
       keySource: failure.keySource,
       code: failure.code,
       status: failure.status,
-      providerCode: failure.providerCode === undefined ? undefined : redactKeys(failure.providerCode),
-      message: redactKeys(failure.safeMessage),
+      providerCode: failure.providerCode,
+      message: failure.safeMessage,
       // Numbers and a fixed enum only — nothing from the provider's text.
       retryHintSeconds: failure.retryHint.seconds ?? null,
       retryHintSource: failure.retryHint.source,
-    }),
-  )
+  })
 }
 
 // Shared-tier failures always alert (our key, our problem). Own-key failures alert only
@@ -257,7 +284,7 @@ function notifyDiscordOfFailure(
             provider: failure.provider,
             model: failure.model,
             status: failure.status === null ? null : String(failure.status),
-            message: redactKeys(failure.safeMessage),
+            message: failure.safeMessage,
             tier: failure.keySource,
             code: failure.code,
             providerCode: failure.providerCode,
@@ -278,7 +305,7 @@ function notifyDiscordOfFailure(
  * edit could accidentally start logging — only `status`, read from ProviderError.status.
  */
 function logOcrFailure(status: string | null): void {
-  console.error(JSON.stringify({ event: 'ocr_call_failed', status }))
+  log('error', { event: 'ocr_call_failed', status })
 }
 
 // Same "no raw message field to forward" restriction as logOcrFailure above, applied
@@ -307,7 +334,7 @@ function notifyDiscordOfOcrFailure(ctx: ExecutionContext, env: Env, status: stri
  */
 function kvErrorReporter(ctx: ExecutionContext, env: Env): KvErrorReporter {
   return (op) => {
-    console.warn(JSON.stringify({ event: 'kv_call_failed', get: op === 'get' ? 1 : 0, put: op === 'put' ? 1 : 0 }))
+    log('warn', { event: 'kv_call_failed', get: op === 'get' ? 1 : 0, put: op === 'put' ? 1 : 0 })
     if (env.DISCORD_WEBHOOK_URL && shouldAlertKvFailure()) {
       ctx.waitUntil(sendDiscordAlert(fetch, env.DISCORD_WEBHOOK_URL, KV_FAILURE_PAYLOAD))
     }
@@ -408,8 +435,9 @@ async function handleAnswer(
 
   // Classified failure → log, alert, breaker, JSON 502 (CORS via json()). Shared by the
   // non-streaming call and a streaming call that fails before its first byte.
+  const secrets = requestSecrets(env, validation.keySource === 'own' ? validation.apiKey : undefined)
   const failAnswer = async (err: unknown, phase: 'stream' | 'non-stream'): Promise<Response> => {
-    const failure = classify(err, provider, model, validation.keySource)
+    const failure = classify(err, provider, model, validation.keySource, secrets)
     logProviderError(failure, phase)
     notifyDiscordOfFailure(ctx, env, failure, 'answer', phase)
     let retry: RetryFields = {}
@@ -453,7 +481,7 @@ async function handleAnswer(
           // A fixed reason (stream.ts), never provider text or answer content.
           const failure: ProviderFailure = {
             provider,
-            model,
+            model: redact(model, secrets),
             keySource: validation.keySource,
             code: 'provider_unavailable',
             status: upstream.status,
@@ -582,7 +610,7 @@ async function handleModels(
     }
     return json({ models }, 200, origin)
   } catch (err) {
-    const failure = classify(err, validation.provider, null, 'own')
+    const failure = classify(err, validation.provider, null, 'own', requestSecrets(env, validation.apiKey))
     logProviderError(failure)
     notifyDiscordOfFailure(ctx, env, failure, 'models')
     return failureResponse(failure, 'models', origin)
@@ -675,7 +703,7 @@ export default {
     try {
       return await route(request, env, ctx, origin)
     } catch {
-      console.error(JSON.stringify({ event: 'worker_unhandled_error' }))
+      log('error', { event: 'worker_unhandled_error' })
       return json({ error: SERVER_ERROR_MESSAGE }, 500, origin)
     }
   },

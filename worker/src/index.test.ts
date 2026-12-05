@@ -1126,7 +1126,7 @@ describe('provider failure classification (Step A): status → code, client copy
     ['own',    'openai',     400, msg("Unsupported parameter: 'messages'"),                                                   'request_rejected',      undefined, REQUEST_REJECTED_COPY,       false],
     ['own',    'openai',     404, { error: { code: 'model_not_found', message: 'The api key cannot use model x' } },          'request_rejected',      undefined, REQUEST_REJECTED_COPY,       false],
     ['own',    'openai',     413, msg('Request too large'),                                                                   'request_rejected',      undefined, REQUEST_REJECTED_COPY,       false],
-    ['own',    'anthropic',  400, { type: 'error', error: { type: 'invalid_request_error', message: 'max_tokens too large' } }, 'request_rejected',     undefined, REQUEST_REJECTED_COPY,       true],
+    ['own',    'anthropic',  400, { type: 'error', error: { type: 'invalid_request_error', message: 'max_tokens too large' } }, 'request_rejected',     undefined, REQUEST_REJECTED_COPY,       false],
     ['own',    'openrouter', 404, msg('No endpoints found for model'),                                                        'request_rejected',      undefined, REQUEST_REJECTED_COPY,       true],
     ['own',    'grok',       422, msg('Unprocessable'),                                                                       'request_rejected',      undefined, REQUEST_REJECTED_COPY,       true],
     ['own',    'openai',     500, msg('server error'),                                                                        'provider_unavailable',  undefined, PROVIDER_UNAVAILABLE_COPY,   true],

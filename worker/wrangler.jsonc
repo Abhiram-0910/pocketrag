@@ -4,9 +4,14 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-07-25",
   "compatibility_flags": ["nodejs_compat"],
+  // v1.6 (Phase 10): invocation logs off — they record each request's metadata, and what
+  // they keep couldn't be verified (the token has no Workers Observability access). Our own
+  // console lines (redact()ed, key-free) still land in Workers Logs; traces stay off.
   "observability": {
     "enabled": true,
-    "head_sampling_rate": 1
+    "head_sampling_rate": 1,
+    "logs": { "enabled": true, "invocation_logs": false },
+    "traces": { "enabled": false }
   },
   "kv_namespaces": [
     { "binding": "RATE_LIMIT_KV", "id": "dbb361aa6f4b4f15ba99d657377bf85c" }

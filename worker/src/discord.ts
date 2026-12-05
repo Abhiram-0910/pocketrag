@@ -1,5 +1,5 @@
 import type { KVLike, KvErrorReporter } from './rateLimit'
-import { redactKeys } from './providers/errors'
+import { redact } from './redact'
 
 export type DiscordTier = 'shared' | 'own'
 // Suppression slot in the KV key. Shared-tier rate limiting gets its own slot so its 6h
@@ -39,11 +39,11 @@ export function buildDiscordPayload(payload: DiscordFailurePayload, timestamp: s
           { name: 'Model', value: payload.model ?? 'n/a', inline: true },
           { name: 'Status', value: payload.status ?? 'unknown', inline: true },
           { name: 'Code', value: payload.code ?? 'n/a', inline: true },
-          { name: 'Provider code', value: payload.providerCode ? redactKeys(payload.providerCode) : 'n/a', inline: true },
+          { name: 'Provider code', value: payload.providerCode ? redact(payload.providerCode) : 'n/a', inline: true },
           { name: 'Tier', value: payload.tier, inline: true },
           ...(payload.phase ? [{ name: 'Phase', value: payload.phase, inline: true }] : []),
-          // redactKeys is a backstop at the sink: index.ts already redacts before calling.
-          { name: 'Message', value: redactKeys(payload.message).slice(0, MAX_FIELD_LENGTH) },
+          // redact is a backstop at the sink: index.ts already redacts before calling.
+          { name: 'Message', value: redact(payload.message).slice(0, MAX_FIELD_LENGTH) },
         ],
         timestamp,
       },
@@ -69,7 +69,8 @@ export async function sendDiscordAlert(
     await fetchImpl(webhookUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(buildDiscordPayload(payload, new Date().toISOString())),
+      // Every field (model ids included) passes the pattern backstop once more on the way out.
+      body: redact(JSON.stringify(buildDiscordPayload(payload, new Date().toISOString()))),
     })
   } catch {
     // swallow — fire-and-forget

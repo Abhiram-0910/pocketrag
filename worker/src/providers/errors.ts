@@ -2,6 +2,8 @@
 // parsed for the few fields worth keeping, then dropped — it is never stored on the
 // error, so nothing downstream (log, Discord, response) can forward it by accident.
 
+import { redact } from '../redact'
+
 const MAX_SAFE_MESSAGE_LENGTH = 200
 const MAX_PROVIDER_CODE_LENGTH = 64
 const PROVIDER_CODE_PATTERN = /^[\w.:-]+$/
@@ -12,17 +14,7 @@ const PROVIDER_CODE_PATTERN = /^[\w.:-]+$/
 // stride 1 if that ceiling ever matters.
 const ECHO_WINDOW = 20
 const ECHO_STRIDE = 5
-const REDACTED = '[redacted]'
 export const ECHO_WITHHELD = '[withheld: echoed request content]'
-
-// Backstop for the log/Discord sinks, independent of the exact-key scrub below: catches
-// a key-shaped string even when it isn't the exact key we sent (e.g. OpenAI's masked
-// "sk-abcd***wxyz" echo). \b(sk|xai)- also covers sk-ant- and sk-or-.
-const KEY_PATTERN = /\b(?:sk|xai)-[\w*.-]{6,}|\bAIza[\w-]{10,}|Bearer\s+\S+/g
-
-export function redactKeys(text: string): string {
-  return text.replace(KEY_PATTERN, REDACTED)
-}
 
 export type RetryHintSource = 'retry-info' | 'header' | 'none'
 export interface RetryHint {
@@ -130,7 +122,7 @@ function extractErrorFields(body: unknown): { code?: unknown; message?: unknown 
 function sanitizeProviderCode(code: unknown, apiKey: string): string | undefined {
   if (typeof code !== 'string') return undefined
   const capped = code.slice(0, MAX_PROVIDER_CODE_LENGTH)
-  if (!PROVIDER_CODE_PATTERN.test(capped) || (apiKey && capped.includes(apiKey))) return undefined
+  if (!PROVIDER_CODE_PATTERN.test(capped) || (apiKey && capped.includes(apiKey)) || redact(capped) !== capped) return undefined
   return capped
 }
 
@@ -161,7 +153,7 @@ export async function providerError(
   }
   const { code, message } = extractErrorFields(body)
   const raw = typeof message === 'string' && message.length > 0 ? message : `HTTP ${response.status}`
-  const scrubbed = (apiKey ? raw.replaceAll(apiKey, REDACTED) : raw).slice(0, MAX_SAFE_MESSAGE_LENGTH)
+  const scrubbed = redact(raw, [apiKey]).slice(0, MAX_SAFE_MESSAGE_LENGTH)
   const safeMessage = prompt && echoesPrompt(scrubbed, prompt) ? ECHO_WITHHELD : scrubbed
   const providerCode = sanitizeProviderCode(code, apiKey)
   // Optional chaining: a hint is never worth a throw on an odd Response shape.
