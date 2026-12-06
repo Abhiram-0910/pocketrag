@@ -29,6 +29,9 @@ export interface FigureImage {
   page: number
   kind: FigureKind
   bitmap: ImageBitmap
+  /** v1.7: the figure's own caption ("Fig. 1 Sales data…"), and how its page is named. */
+  caption?: string
+  pageText?: string
 }
 
 const release = (canvas: HTMLCanvasElement) => {
@@ -148,6 +151,58 @@ export async function figuresForPage(
       page.cleanup()
     }
   })
+}
+
+// Long edge of a unit's region crop (v1.7): shown full width, so larger than a figure.
+const REGION_EDGE = 1400
+
+/** Renders each page once and cuts `boxes` from it, in the order given (v1.7 units). */
+async function cutRegions(
+  file: File,
+  boxes: readonly { page: number; box: Box }[],
+  edge: number,
+): Promise<{ page: number; bitmap: ImageBitmap; index: number }[]> {
+  if (boxes.length === 0) return []
+  return withPdf(file, async (pdf) => {
+    const out: { page: number; bitmap: ImageBitmap; index: number }[] = []
+    try {
+      for (const pageNumber of [...new Set(boxes.map((b) => b.page))]) {
+        if (pageNumber < 1 || pageNumber > pdf.numPages) continue
+        const page = await pdf.getPage(pageNumber)
+        const view = page.view as Box
+        const { canvas, viewport } = await render(page, RENDER_EDGE)
+        try {
+          for (const [index, { box }] of boxes.entries()) {
+            if (boxes[index].page !== pageNumber) continue
+            out.push({ page: pageNumber, bitmap: await bitmapFrom(canvas, toPixels(viewport, padBox(box, view)), edge), index })
+          }
+        } finally {
+          release(canvas)
+          page.cleanup()
+        }
+      }
+      return out.sort((a, b) => a.index - b.index)
+    } catch (err) {
+      out.forEach((r) => r.bitmap.close())
+      throw err
+    }
+  })
+}
+
+/** v1.7: a unit's regions (its text and figures, per page and column) as crops of the user's own pages. */
+export function renderRegions(file: File, regions: readonly { page: number; box: Box }[]) {
+  return cutRegions(file, regions, REGION_EDGE)
+}
+
+/** v1.7: a unit's caption-driven figures, in reading order, each with its caption. */
+export async function figuresForUnit(
+  file: File,
+  documentId: string,
+  figures: readonly { page: number; box: Box; caption: string }[],
+  pageText: (page: number) => string,
+): Promise<FigureImage[]> {
+  const cut = await cutRegions(file, figures, FIGURE_EDGE)
+  return cut.map(({ page, bitmap, index }) => ({ documentId, page, kind: 'figure', bitmap, caption: figures[index].caption || undefined, pageText: pageText(page) }))
 }
 
 /**

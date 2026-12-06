@@ -70,6 +70,8 @@ describe('itemRangeBoxes', () => {
 // tokenizer stands in for the model's — ranges don't depend on where chunks break), store
 // each chunk's item range the way DropZone does, and check every way of finding it again,
 // including chunks stored before v1.5 (one-space join) against today's reading.
+const LOCAL_ONLY = new Set(['math.pdf', 'ids.pdf'])
+
 describe('every fixture chunk resolves', () => {
   it('v1.5 ranges read back, text search finds v1.5 and pre-v1.5 chunks', async () => {
     let chunks = 0
@@ -77,7 +79,9 @@ describe('every fixture chunk resolves', () => {
     let searched = 0
     let legacy = 0
     let legacyFound = 0
-    for (const name of readdirSync('eval/fixtures').filter((f) => f.endsWith('.pdf'))) {
+    // The generated fixtures only: math.pdf / ids.pdf are third-party PDFs kept locally for the
+    // v1.7 evals (gitignored), so CI never has them.
+    for (const name of readdirSync('eval/fixtures').filter((f) => f.endsWith('.pdf') && !LOCAL_ONLY.has(f))) {
       const pdf = await getDocument({ data: new Uint8Array(readFileSync(`eval/fixtures/${name}`)), verbosity: 0 }).promise
       for (let p = 1; p <= pdf.numPages; p++) {
         const page = await pdf.getPage(p)

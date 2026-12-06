@@ -66,7 +66,11 @@ pocketrag/
 | `src/lib/chunker.ts` | Token-aware overlapping chunking — pure function, takes an injected `Tokenizer` (real subword counts, exact original text preserved via char offsets). Called once per page by the Worker, so a chunk never spans a page boundary |
 | `src/lib/similarity.ts` | Cosine similarity for already-normalized vectors |
 | `src/lib/retrieval.ts` | `rankChunks()` — pure cosine-ranking over an array of `{embedding}` objects, generic over the chunk shape |
-| `src/lib/db.ts` | IndexedDB via `idb`: `documents` + `chunks` object stores, `documentId` index on chunks. `saveDocument()`, `getChunksForDocument()` (this-document scope), `getAllChunks()` (all-documents scope), `getAllDocuments()` (restore-on-reload), `deleteDocument()` (atomic readwrite over both stores, via the `documentId` index). `requestPersistOnce()` asks for `navigator.storage.persist()` once per session, on the first document or chat-turn save. A failed open isn't cached, so the next call retries |
+| `src/lib/pageStructure.ts` | v1.7 reading engine, pure: lines from pdf.js items (two columns read left then right; stacked fractions joined), body size, headings, unit markers, running headers/footers, TOC pages, page labels, units across pages, problem↔solution links, caption-driven figures, char→unit map |
+| `src/lib/units.ts` | v1.7 retrieval over units: `rankWithUnits()` (shared by QueryPanel and the evals), `rankUnits()` (title boost, TOC out of the top 3), `unitPassages()` (whole unit within the Worker budget, truncation markers, linked solution), `secondHop()`, `resolveUnits()` |
+| `src/components/UnitView.tsx` | v1.7 matched unit as page-region crops (click → CitationDialog), linked solution card, collapsed "Text view" |
+| `eval/reading.eval.ts`, `eval/units.eval.ts`, `eval/structureLoad.ts` | v1.7 acceptance on the local real-world PDFs (`math.pdf`, `ids.pdf`, gitignored) and the v1.6-vs-v1.7 regression check on the generated fixtures; `e2e/step-l-reading.cjs`, `e2e/step-l-memory.cjs` for the browser and memory |
+| `src/lib/db.ts` | IndexedDB via `idb` (v2 since v1.7: + `units` store, `documentId` index; v1 → v2 creates it and touches nothing else): `documents` + `chunks` object stores, `documentId` index on chunks. `saveDocument()`, `getChunksForDocument()` (this-document scope), `getAllChunks()` (all-documents scope), `getAllDocuments()` (restore-on-reload), `deleteDocument()` (atomic readwrite over both stores, via the `documentId` index). `requestPersistOnce()` asks for `navigator.storage.persist()` once per session, on the first document or chat-turn save. A failed open isn't cached, so the next call retries |
 | `src/lib/historyDb.ts` | Chat history in its own IndexedDB database, `pocketrag-history` (see Key Architectural Decisions): `conversations` + `turns` stores, turns linked into a tree by `parentId`. `saveTurn()` (turn + conversation in one transaction, grounded answer dropped), `getConversations()`, `getTurns()`, `deleteConversation()`, `deleteAllHistory()`, `sweepInterruptedTurns()` |
 | `src/store/chatStore.ts` | Zustand store over `historyDb.ts`: `startTurn()` persists the turn as `pending` and returns the `history` / `docLabels` / blend question for its request; `settleTurn()`, `retryTurn()`, `appendEgress()`, `selectBranch()`, deletes. An in-flight map lets a request settle and save after the user switches conversations. Grounded results live only in its in-memory `groundedSession` map. `restore()` lists conversations and opens the most recent one |
 | `src/lib/egress.ts` | The one place the app makes network requests: `egressFetch()` (Worker calls) and `downloadFetch()` (transformers.js `env.fetch`). Records each request (host, payload categories and counts, bytes, timing, outcome) to an `onRecord` sink — a turn's `appendEgress` for an answer — or the session log (capped at 200, never takes answers). `egress.bypass.test.ts` fails on a raw `fetch(` / XHR / beacon / WebSocket / EventSource anywhere else in `src/` |
@@ -976,6 +980,41 @@ Milestone 2 swapped in the real tokenizer. IndexedDB reads/writes happen on the
   `WebSources.tsx`; `htmlSinks.test.ts` holds the sink inventory.
 - **Repo:** `.gitleaks.toml`, `.github/workflows/gitleaks.yml`, `.githooks/pre-commit`;
   `e2e/step-k-key-canary.cjs` for the client.
+
+### v1.7 (Phase 11): reading engine
+- **Units, not fragments.** At ingest `pageStructure.ts` turns each page's geometry (text items,
+  painted paths and images, already read by `pdf.ts`) into units: a heading or marker ("Q1.",
+  "Problem 3", "Example 2.1", or a running "1. 2. 3." in a document with fewer than 3 keyword
+  markers) up to the next one, across pages; flat, not nested (an Example inside a Q answer stays
+  in it); split at page boundaries past 3 pages. Lines and drawing clusters are built per page in
+  the extraction loop (between awaits); the document pass is ~20 ms on 50 pages, ~55–90 ms on 159.
+- **Search still runs over 200-token windows** (the v1.6 chunks, unchanged), each stamped with its
+  unit (`unitId`) and every unit it overlaps (`unitIds`). `rankWithUnits`: windows in v1.6 order
+  (hybrid, then the reranker); units sharing a window (short numbered problems) are scored on
+  their own text in the same reranker call, or by BM25 without the reranker; a title match moves a
+  unit up 3 places; TOC units never in the top 3. A pool without units ranks exactly as v1.6.
+- **What the model gets:** the top unit (≤3 passages, a long page split, never silently cut;
+  `[…truncated]` / `[…continues on later pages, not included]`), its linked solution (or problem),
+  then the other units — ≤5 passages of ≤2,000 characters, the Worker's existing limits; a short
+  heading section also sends the window that matched it. Pages stay PDF indices, so
+  `citedPages()` and the Worker are unchanged. Citations carry `unitId` (a window can overlap
+  several units).
+- **Links are only made when certain:** k-th problem section titled T ↔ k-th "Answers / Solutions
+  / Hints" section titled T (counts must agree), problem N ↔ entry N (unique on both sides).
+  Unlinked problem → second hop (BM25 over same-number solutions), context only.
+- **Figures** are caption-driven: the band between a "Fig./Table N" caption and the nearest body
+  line or heading (above for figures, below first for tables), every drawing and text line in it
+  plus the caption — labels outside the drawn paths and unruled tables included. A short box
+  around a heading/marker (banner) is never a figure; without captions, drawings in the unit's
+  extent that aren't text boxes. v1.4's `pickFigures` stays for documents read before v1.7.
+- **Page labels:** pdf.js `getPageLabels()` first, else a header/footer number with a constant
+  offset on ≥3 pages; shown as "p. 20 (PDF page 26)".
+- **Page quality:** poor = >2% lost glyphs, or a page-covering image with <40 characters; blank and
+  figure-only pages are not flagged.
+- **Old documents** keep working on chunks and show one "Re-read for better results" line; never
+  re-indexed silently (`STRUCTURE_VERSION`, separate from `EXTRACTION_VERSION`).
+- **Build:** a Vite `generateBundle` hook strips the pdf.js worker's `sourceMappingURL` (the map
+  isn't deployed; CSP unchanged).
 
 ## Environment Variables Required
 ```bash

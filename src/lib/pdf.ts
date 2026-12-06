@@ -1,7 +1,8 @@
 import * as pdfjsLib from 'pdfjs-dist'
 import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.mjs?url'
-import { operatorBoxes, type FigureOps } from './figures'
-import { isLowConfidence, rebuildPageText, type LayoutItem, type PageLayout } from './mathText'
+import { operatorBoxes, type Box, type FigureOps } from './figures'
+import { isLowConfidence, rebuildPageText, type PageLayout } from './mathText'
+import { buildLines, pageClusters, type PageGeometry, type StructItem } from './pageStructure'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker
 
@@ -16,8 +17,10 @@ export interface PageText {
   /** v1.5: `text` rebuilt from item geometry (mathText.ts), with each character's source
    * item, so a chunk's character range maps to item indices (layoutRange). */
   layout: PageLayout
-  /** Almost no text, or lost glyphs: the page offers per-page OCR (mathText.ts). */
+  /** Lost glyphs, or a scan with almost no text: the page offers per-page OCR (mathText.ts). */
   lowConfidence: boolean
+  /** v1.7: what pageStructure.ts reads units from. Dropped once the document is saved. */
+  geometry: PageGeometry
 }
 
 // Any operator that paints a raster image onto the page — normal XObject images,
@@ -38,11 +41,11 @@ export function pageHasImage(operatorList: { fnArray: readonly number[] }): bool
 
 /** pdf.js text items as plain layout items (marked-content entries become empty items, so
  * indices still line up with getTextContent()'s list). */
-export function layoutItems(items: readonly unknown[]): LayoutItem[] {
+export function layoutItems(items: readonly unknown[]): StructItem[] {
   return items.map((item) => {
-    const it = item as Partial<LayoutItem>
+    const it = item as Partial<StructItem>
     return typeof it.str === 'string'
-      ? { str: it.str, transform: it.transform as number[], width: it.width ?? 0, height: it.height ?? 0 }
+      ? { str: it.str, transform: it.transform as number[], width: it.width ?? 0, height: it.height ?? 0, fontName: it.fontName }
       : { str: '', transform: [1, 0, 0, 1, 0, 0], width: 0, height: 0 }
   })
 }
@@ -50,12 +53,15 @@ export function layoutItems(items: readonly unknown[]): LayoutItem[] {
 /** Rebuilds one page's text from its pdf.js text content and operator list (mathText.ts). */
 export function pageLayout(content: { items: readonly unknown[] }, operatorList: { fnArray: readonly number[]; argsArray: readonly unknown[] }) {
   const items = layoutItems(content.items)
-  const { paths } = operatorBoxes(operatorList, pdfjsLib.OPS as unknown as FigureOps)
-  return { items, layout: rebuildPageText(items, paths) }
+  const { images, paths } = operatorBoxes(operatorList, pdfjsLib.OPS as unknown as FigureOps)
+  return { items, images, paths, layout: rebuildPageText(items, paths) }
 }
 
-/** Extracts text from a PDF file, one entry per page, so chunks can be attributed to a page. */
-export async function extractPdfText(file: File): Promise<PageText[]> {
+const boxArea = (b: Box) => Math.max(0, b[2] - b[0]) * Math.max(0, b[3] - b[1])
+
+/** Extracts text from a PDF file, one entry per page, so chunks can be attributed to a page;
+ * `labels` is pdf.js getPageLabels() (the PDF's own printed page labels, or null). */
+export async function extractPdfText(file: File): Promise<{ pages: PageText[]; labels: string[] | null }> {
   const buffer = await file.arrayBuffer()
   const task = pdfjsLib.getDocument({ data: buffer })
   try {
@@ -64,11 +70,20 @@ export async function extractPdfText(file: File): Promise<PageText[]> {
     for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
       const page = await pdf.getPage(pageNum)
       const [content, operatorList] = await Promise.all([page.getTextContent(), page.getOperatorList()])
-      const { layout } = pageLayout(content, operatorList)
-      pages.push({ page: pageNum, text: layout.text, hasImage: pageHasImage(operatorList), layout, lowConfidence: isLowConfidence(layout.text) })
+      const { items, images, paths, layout } = pageLayout(content, operatorList)
+      const view = page.view as Box
+      const scanned = images.some((b) => boxArea(b) >= 0.8 * boxArea(view))
+      pages.push({
+        page: pageNum,
+        text: layout.text,
+        hasImage: pageHasImage(operatorList),
+        layout,
+        lowConfidence: isLowConfidence(layout.text, scanned),
+        geometry: { page: pageNum, view, items, paths, images, layout, lines: buildLines(items, view), clusters: pageClusters({ view, images, paths }) },
+      })
       page.cleanup()
     }
-    return pages
+    return { pages, labels: await pdf.getPageLabels().catch(() => null) }
   } finally {
     void task.destroy()
   }

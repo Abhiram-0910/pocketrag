@@ -1,5 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import type { ItemRange } from './textLayout'
+import type { Box } from './figures'
+import type { UnitFigure, UnitKind } from './pageStructure'
 
 export interface DocumentRecord {
   id: string
@@ -25,6 +27,34 @@ export interface DocumentRecord {
   // v1.5: pages the user had read with OCR (their consent, one page image each): page →
   // text. Re-extraction keeps them in place of pdf.js's text for those pages.
   ocrPages?: Record<number, string>
+  // v1.7: which structure pass made its units (pageStructure.ts STRUCTURE_VERSION). Missing =
+  // read before v1.7: it keeps working on its chunks and offers "Re-read for better results".
+  structure?: number
+  // v1.7: printed page labels by PDF page index ("20" for PDF page 26), null where unknown.
+  pageLabels?: (string | null)[]
+}
+
+// v1.7: a structured unit of a document (a "Q1." answer, a numbered problem, a section),
+// across pages — what retrieval returns and the answer is composed from. pageStructure.ts.
+export interface UnitRecord {
+  id: string
+  documentId: string
+  title: string
+  kind: UnitKind
+  number?: string
+  section?: string
+  startPage: number
+  endPage: number
+  pageLabels: (string | null)[]
+  /** Page-space boxes of the unit, per page (one per column it occupies), for the crops. */
+  regions: { page: number; box: Box }[]
+  /** The unit's text per page (the maths rebuild's), for search context and the model. */
+  parts: { page: number; text: string }[]
+  captions: string[]
+  figures: UnitFigure[]
+  headings: string[]
+  /** A problem's linked solution (or a solution's problem), only when certain. */
+  linkedUnitId?: string
 }
 
 export interface ChunkRecord {
@@ -44,23 +74,39 @@ export interface ChunkRecord {
   // click-to-verify highlight. Missing on chunks saved before v1.4 and on notes (OCR text):
   // the highlight then finds the passage by text search, or isn't shown.
   itemRange?: ItemRange
+  // v1.7: the unit this window belongs to (most of its characters). Missing on documents read
+  // before v1.7 and on notes: those chunks are retrieved as they are.
+  unitId?: string
+  // v1.7: every unit the window overlaps, when more than one (short numbered problems share a
+  // 200-token window): all of them become candidates, and the reranker picks among them.
+  unitIds?: string[]
 }
 
 interface PocketRagDB extends DBSchema {
   documents: { key: string; value: DocumentRecord }
   chunks: { key: string; value: ChunkRecord; indexes: { documentId: string } }
+  units: { key: string; value: UnitRecord; indexes: { documentId: string } }
 }
 
 const DB_NAME = 'pocketrag'
-const DB_VERSION = 1
+// v2 (v1.7): adds the units store. Existing documents and chunks are untouched.
+const DB_VERSION = 2
 
 let dbPromise: Promise<IDBPDatabase<PocketRagDB>> | null = null
 
 function getDB(): Promise<IDBPDatabase<PocketRagDB>> {
   dbPromise ??= openDB<PocketRagDB>(DB_NAME, DB_VERSION, {
-    upgrade(db) {
-      db.createObjectStore('documents', { keyPath: 'id' })
-      db.createObjectStore('chunks', { keyPath: 'id' }).createIndex('documentId', 'documentId')
+    upgrade(db, oldVersion) {
+      if (oldVersion < 1) {
+        db.createObjectStore('documents', { keyPath: 'id' })
+        db.createObjectStore('chunks', { keyPath: 'id' }).createIndex('documentId', 'documentId')
+      }
+      if (oldVersion < 2) db.createObjectStore('units', { keyPath: 'id' }).createIndex('documentId', 'documentId')
+    },
+    // A newer version opened in another tab: let it upgrade; the next call here reopens.
+    blocking(_current, _next, event) {
+      ;(event.target as IDBDatabase).close()
+      dbPromise = null
     },
   }).catch((err: unknown) => {
     // Don't cache a failed open (e.g. a VersionError, or storage blocked): the next call
@@ -87,12 +133,13 @@ export function requestPersistOnce(): void {
   }
 }
 
-export async function saveDocument(document: DocumentRecord, chunks: ChunkRecord[]): Promise<void> {
+export async function saveDocument(document: DocumentRecord, chunks: ChunkRecord[], units: UnitRecord[] = []): Promise<void> {
   const db = await getDB()
-  const tx = db.transaction(['documents', 'chunks'], 'readwrite')
+  const tx = db.transaction(['documents', 'chunks', 'units'], 'readwrite')
   await Promise.all([
     tx.objectStore('documents').put(document),
     ...chunks.map((chunk) => tx.objectStore('chunks').put(chunk)),
+    ...units.map((unit) => tx.objectStore('units').put(unit)),
   ])
   await tx.done
   requestPersistOnce()
@@ -117,15 +164,18 @@ export function getAllDocuments(): Promise<DocumentRecord[]> {
   return getDB().then((db) => db.getAll('documents'))
 }
 
-/** Replaces a document's record and all its chunks in one transaction (v1.5 re-extraction). */
-export async function replaceDocument(document: DocumentRecord, chunks: ChunkRecord[]): Promise<void> {
+/** Replaces a document's record, chunks and units in one transaction (v1.5 re-extraction). */
+export async function replaceDocument(document: DocumentRecord, chunks: ChunkRecord[], units: UnitRecord[] = []): Promise<void> {
   const db = await getDB()
-  const tx = db.transaction(['documents', 'chunks'], 'readwrite')
+  const tx = db.transaction(['documents', 'chunks', 'units'], 'readwrite')
   const oldKeys = await tx.objectStore('chunks').index('documentId').getAllKeys(document.id)
+  const oldUnits = await tx.objectStore('units').index('documentId').getAllKeys(document.id)
   await Promise.all([
     ...oldKeys.map((key) => tx.objectStore('chunks').delete(key)),
+    ...oldUnits.map((key) => tx.objectStore('units').delete(key)),
     tx.objectStore('documents').put(document),
     ...chunks.map((chunk) => tx.objectStore('chunks').put(chunk)),
+    ...units.map((unit) => tx.objectStore('units').put(unit)),
   ])
   await tx.done
 }
@@ -133,11 +183,13 @@ export async function replaceDocument(document: DocumentRecord, chunks: ChunkRec
 /** Deletes a document and every one of its chunks in a single atomic transaction. */
 export async function deleteDocument(documentId: string): Promise<void> {
   const db = await getDB()
-  const tx = db.transaction(['documents', 'chunks'], 'readwrite')
+  const tx = db.transaction(['documents', 'chunks', 'units'], 'readwrite')
   const chunkKeys = await tx.objectStore('chunks').index('documentId').getAllKeys(documentId)
+  const unitKeys = await tx.objectStore('units').index('documentId').getAllKeys(documentId)
   await Promise.all([
     tx.objectStore('documents').delete(documentId),
     ...chunkKeys.map((key) => tx.objectStore('chunks').delete(key)),
+    ...unitKeys.map((key) => tx.objectStore('units').delete(key)),
   ])
   await tx.done
 }
@@ -155,6 +207,24 @@ export async function getChunksByIds(ids: string[]): Promise<ChunkRecord[]> {
  * is a separate database (historyDb.ts) — the caller clears it too. */
 export async function deleteAllDocuments(): Promise<void> {
   const db = await getDB()
-  const tx = db.transaction(['documents', 'chunks'], 'readwrite')
-  await Promise.all([tx.objectStore('documents').clear(), tx.objectStore('chunks').clear(), tx.done])
+  const tx = db.transaction(['documents', 'chunks', 'units'], 'readwrite')
+  await Promise.all([tx.objectStore('documents').clear(), tx.objectStore('chunks').clear(), tx.objectStore('units').clear(), tx.done])
 }
+
+/** The units with these ids (missing ones skipped), keyed by id. */
+export async function getUnitsByIds(ids: readonly string[]): Promise<Map<string, UnitRecord>> {
+  const db = await getDB()
+  const tx = db.transaction('units')
+  const units = await Promise.all([...new Set(ids)].map((id) => tx.store.get(id)))
+  await tx.done
+  return new Map(units.filter((u): u is UnitRecord => u !== undefined).map((u) => [u.id, u]))
+}
+
+/** Every unit of one document, in reading order. */
+export async function getUnitsForDocument(documentId: string): Promise<UnitRecord[]> {
+  const db = await getDB()
+  const units = await db.getAllFromIndex('units', 'documentId', documentId)
+  return units.sort((a, b) => a.startPage - b.startPage || unitIndex(a.id) - unitIndex(b.id))
+}
+
+const unitIndex = (id: string) => Number(/:u(\d+)$/.exec(id)?.[1] ?? 0)

@@ -85,8 +85,11 @@ describe('the maths fixtures', () => {
 })
 
 describe('isLowConfidence and charFidelity', () => {
-  it('flags pages with almost no text or lost glyphs', () => {
-    expect(isLowConfidence('')).toBe(true)
+  it('flags lost glyphs and near-empty scans, never a blank or figure-only page (v1.7)', () => {
+    expect(isLowConfidence('')).toBe(false)
+    expect(isLowConfidence('To my sons, my best teachers.')).toBe(false)
+    expect(isLowConfidence('', true)).toBe(true)
+    expect(isLowConfidence('A normal page of text that has more than forty letters in it.', true)).toBe(false)
     expect(isLowConfidence('A normal page of text that has more than forty letters in it.')).toBe(false)
     expect(isLowConfidence('क\0\0 ख\0 ग\0 घ\0 '.repeat(10))).toBe(true)
   })

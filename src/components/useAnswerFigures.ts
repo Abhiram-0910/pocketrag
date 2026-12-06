@@ -1,9 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import type { ChunkRecord } from '../lib/db'
+import type { ChunkRecord, UnitRecord } from '../lib/db'
 import { isDiagramLikely } from '../lib/diagramHeuristic'
 import { citedPages } from '../lib/figures'
 import type { TurnRecord } from '../lib/historyDb'
-import { figuresForPage, type FigureImage, type FigureKind } from '../lib/pageView'
+import { figuresForPage, figuresForUnit, type FigureImage, type FigureKind } from '../lib/pageView'
+import { MAX_UNIT_FIGURES, unitPageName } from '../lib/pageStructure'
 import { getSessionFile, sessionFilesVersion, subscribeSessionFiles } from '../lib/sessionFiles'
 import { useDocumentStore } from '../store/documentStore'
 
@@ -18,28 +19,47 @@ export interface FiguresState {
 }
 
 /**
- * The figures for an answered turn (v1.4 point 2): for each page the answer cites, in
- * order, what figures.ts picks there, cut from the user's own PDF in this browser. No
- * network, no model. Bitmaps are closed when the answer changes or the panel unmounts.
+ * The figures for an answered turn. v1.7: when the top match is a unit with figures, all of
+ * them in reading order (at most 6), each with its caption (pageStructure.ts). Otherwise
+ * (v1.4 point 2), for each page the answer cites, in order, what figures.ts picks there. Cut
+ * from the user's own PDF in this browser: no network, no model. Bitmaps are closed when
+ * the answer changes or the panel unmounts.
  */
 export function useAnswerFigures(
   turn: Pick<TurnRecord, 'id' | 'docLabels'> | null,
   text: string | null,
   chunks: readonly { chunk: ChunkRecord }[] | null,
+  topUnit: UnitRecord | null = null,
 ): FiguresState | null {
   const version = useSyncExternalStore(subscribeSessionFiles, sessionFilesVersion)
   const [state, setState] = useState<FiguresState | null>(null)
   const turnId = turn?.id ?? null
   const docLabels = turn?.docLabels
-  const key = `${turnId}:${version}`
+  const key = `${turnId}:${version}:${topUnit?.id ?? ''}`
 
   useEffect(() => {
-    if (turnId === null || text === null || !chunks || !docLabels) return
+    // The unit's figures need no answer text ("This device only" turns show them too).
+    if (turnId === null || !chunks || !docLabels || (text === null && !topUnit?.figures.length)) return
     let cancelled = false
     const made: FigureImage[] = []
     void (async () => {
       const missing = new Set<string>()
-      for (const { documentId, page } of citedPages(text, docLabels)) {
+      const unitFigures = topUnit?.figures.slice(0, MAX_UNIT_FIGURES) ?? []
+      if (topUnit && unitFigures.length > 0) {
+        const file = getSessionFile(topUnit.documentId)
+        if (!file) missing.add(topUnit.documentId)
+        else {
+          try {
+            made.push(...(await figuresForUnit(file, topUnit.documentId, unitFigures, (page) => unitPageName(topUnit, page))))
+          } catch {
+            // An unreadable page: no figures for it.
+          }
+        }
+        if (cancelled) made.forEach((f) => f.bitmap.close())
+        else setState({ key: `${turnId}:${version}:${topUnit.id}`, figures: made, missing: [...missing] })
+        return
+      }
+      for (const { documentId, page } of citedPages(text ?? '', docLabels)) {
         if (made.length >= MAX_FIGURES || cancelled) break
         const onPage = chunks.map((c) => c.chunk).filter((c) => c.documentId === documentId && c.page === page)
         const doc = useDocumentStore.getState().documents.find((d) => d.id === documentId)
@@ -64,12 +84,12 @@ export function useAnswerFigures(
         }
       }
       if (cancelled) made.forEach((f) => f.bitmap.close())
-      else setState({ key: `${turnId}:${version}`, figures: made, missing: [...missing] })
+      else setState({ key: `${turnId}:${version}:`, figures: made, missing: [...missing] })
     })()
     return () => {
       cancelled = true
     }
-  }, [turnId, text, chunks, docLabels, version])
+  }, [turnId, text, chunks, docLabels, version, topUnit])
 
   // Close a set of bitmaps once it's replaced or the panel goes away.
   useEffect(() => () => state?.figures.forEach((f) => f.bitmap.close()), [state])
@@ -77,7 +97,8 @@ export function useAnswerFigures(
   return state?.key === key ? state : null
 }
 
-export const figureCaption = (f: FigureImage, fileName: string) => `${CAPTIONS[f.kind](f.page)} · ${fileName}`
+export const figureCaption = (f: FigureImage, fileName: string) =>
+  f.caption ? `${f.caption} · ${f.pageText ?? `page ${f.page}`} · ${fileName}` : `${CAPTIONS[f.kind](f.page)}${f.pageText && f.pageText !== `page ${f.page}` ? ` (${f.pageText})` : ''} · ${fileName}`
 
 const CAPTIONS: Record<FigureKind, (page: number) => string> = {
   figure: (page) => `Figure from page ${page}`,

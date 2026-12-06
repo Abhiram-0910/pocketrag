@@ -31,3 +31,7 @@ eval/.cache/
 # Secrets: local env files (the committed .env.development/.env.production hold only the public API URL)
 .env
 .env.*.local
+
+# Phase 11 real-world fixtures (third-party PDFs, never committed)
+eval/fixtures/math.pdf
+eval/fixtures/ids.pdf

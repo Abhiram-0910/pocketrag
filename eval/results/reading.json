@@ -1,0 +1,231 @@
+{
+  "structureMs": {
+    "ids": 37,
+    "math": 145
+  },
+  "units": {
+    "ids": 17,
+    "math": 709
+  },
+  "links": {
+    "math": 258
+  },
+  "tocPages": {
+    "ids": [
+      2
+    ],
+    "math": [
+      3,
+      4
+    ]
+  },
+  "pageLabels": {
+    "math26": "20",
+    "math104": "98",
+    "ids18": "18"
+  },
+  "acceptance1": {
+    "topUnit": "question 1 \"Q1. Describe about Data …\" PDF 18-19",
+    "pages": [
+      18,
+      19
+    ],
+    "figures": [
+      {
+        "page": 18,
+        "caption": "Fig. 1",
+        "box": [
+          55,
+          353,
+          540,
+          538
+        ]
+      },
+      {
+        "page": 18,
+        "caption": "Fig. 2",
+        "box": [
+          133,
+          70,
+          464,
+          234
+        ]
+      },
+      {
+        "page": 19,
+        "caption": "Fig. 3",
+        "box": [
+          165,
+          392,
+          462,
+          557
+        ]
+      }
+    ],
+    "bannerAmongFigures": false,
+    "sameUnitAsQ1": true
+  },
+  "acceptance2": [
+    {
+      "problem": "3",
+      "top": "problem 3 \"3. Use the definition of…\" PDF 26-26",
+      "problemUnit": "problem 3 \"3. Use the definition of…\" PDF 26-26",
+      "solutionUnit": "solution 3 \"3. f^(′)(2) = lim x → 2 …\" PDF 104-104",
+      "linked": true,
+      "solutionPages": [
+        104,
+        104
+      ],
+      "bookAnswerInSolution": true,
+      "passagesSent": [
+        "PDF 26: 81 chars",
+        "PDF 104: 135 chars",
+        "PDF 26: 182 chars",
+        "PDF 27: 133 chars"
+      ]
+    },
+    {
+      "problem": "9",
+      "top": "problem 9 \"9. Suppose that f ( x ) …\" PDF 27-27",
+      "problemUnit": "problem 9 \"9. Suppose that f ( x ) …\" PDF 27-27",
+      "solutionUnit": "solution 9 \"9. From h (1) = f (1) g …\" PDF 104-104",
+      "linked": true,
+      "solutionPages": [
+        104,
+        104
+      ],
+      "bookAnswerInSolution": true,
+      "passagesSent": [
+        "PDF 27: 222 chars",
+        "PDF 104: 171 chars",
+        "PDF 28: 151 chars",
+        "PDF 27: 372 chars"
+      ]
+    },
+    {
+      "problem": "10",
+      "top": "problem 10 \"10. Given F ( x ) = f^2(…\" PDF 27-27",
+      "problemUnit": "problem 10 \"10. Given F ( x ) = f^2(…\" PDF 27-27",
+      "solutionUnit": "solution 10 \"10. 2 f ( g (1)) · f^(′)…\" PDF 105-105",
+      "linked": true,
+      "solutionPages": [
+        105,
+        105
+      ],
+      "bookAnswerInSolution": true,
+      "passagesSent": [
+        "PDF 27: 106 chars",
+        "PDF 105: 154 chars",
+        "PDF 44: 525 chars",
+        "PDF 105: 402 chars"
+      ]
+    }
+  ],
+  "acceptance3": {
+    "tocInTop3": 0,
+    "of": 10,
+    "detail": [
+      {
+        "q": "Describe about Data Cube Aggregation",
+        "top3": [
+          "question 1 \"Q1. Describe about Data …\" PDF 18-19",
+          "section  \"BITS (cont.)…\" PDF 27-28",
+          "section  \"BITS…\" PDF 24-26"
+        ],
+        "tocInTop3": false
+      },
+      {
+        "q": "What is a factor in R and how do you summarize it?",
+        "top3": [
+          "question 4 \"Q4. What is Factor in R?…\" PDF 3-5",
+          "question 9 \"Q9. What are Mathematica…\" PDF 13-14",
+          "question 3 \"Q3. Explain functions in…\" PDF 11-12"
+        ],
+        "tocInTop3": false
+      },
+      {
+        "q": "How do you merge two lists in R?",
+        "top3": [
+          "question 7 \"Q7. Apply list operation…\" PDF 6-7",
+          "section  \"BITS…\" PDF 24-26",
+          "question 11 \"Q11. Explain Relational …\" PDF 8-10"
+        ],
+        "tocInTop3": false
+      },
+      {
+        "q": "Explain relational and logical operators in R",
+        "top3": [
+          "question 11 \"Q11. Explain Relational …\" PDF 8-10",
+          "section  \"BITS…\" PDF 24-26",
+          "question 3 \"Q3. Explain functions in…\" PDF 11-12"
+        ],
+        "tocInTop3": false
+      },
+      {
+        "q": "What is function scoping in R?",
+        "top3": [
+          "question 3 \"Q3. Explain functions in…\" PDF 11-12",
+          "question 9 \"Q9. What are Mathematica…\" PDF 13-14",
+          "section  \"BITS…\" PDF 24-26"
+        ],
+        "tocInTop3": false
+      },
+      {
+        "q": "Which mathematical functions does R provide?",
+        "top3": [
+          "question 9 \"Q9. What are Mathematica…\" PDF 13-14",
+          "question 3 \"Q3. Explain functions in…\" PDF 11-12",
+          "section  \"BITS…\" PDF 24-26"
+        ],
+        "tocInTop3": false
+      },
+      {
+        "q": "What are the steps of Principal Component Analysis?",
+        "top3": [
+          "question 6 \"Q6. Write about Principa…\" PDF 15-17",
+          "section  \"BITS…\" PDF 24-26",
+          "section  \"BITS (cont.)…\" PDF 27-28"
+        ],
+        "tocInTop3": false
+      },
+      {
+        "q": "What is data visualization?",
+        "top3": [
+          "question 2 \"Q2. What is Data Visuali…\" PDF 20-21",
+          "question 5 \"Q5. Explain different da…\" PDF 22-23",
+          "section  \"BITS (cont.)…\" PDF 27-28"
+        ],
+        "tocInTop3": false
+      },
+      {
+        "q": "Explain pixel-oriented visualization techniques",
+        "top3": [
+          "question 5 \"Q5. Explain different da…\" PDF 22-23",
+          "question 2 \"Q2. What is Data Visuali…\" PDF 20-21",
+          "section  \"BITS (cont.)…\" PDF 27-28"
+        ],
+        "tocInTop3": false
+      },
+      {
+        "q": "What is an apex cuboid?",
+        "top3": [
+          "question 1 \"Q1. Describe about Data …\" PDF 18-19",
+          "question 6 \"Q6. Write about Principa…\" PDF 15-17",
+          "question 2 \"Q2. What is Data Visuali…\" PDF 20-21"
+        ],
+        "tocInTop3": false
+      }
+    ]
+  },
+  "acceptance4": {
+    "mathPoorPages": [],
+    "idsPoorPages": [],
+    "falsePositivesFixed": [
+      2,
+      5,
+      6,
+      8,
+      158
+    ]
+  }
+}

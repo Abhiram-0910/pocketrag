@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { Trash } from '@phosphor-icons/react'
-import { deleteDocument } from '../lib/db'
+import { deleteDocument, getDocumentRecord } from '../lib/db'
 import { countTurnsCiting } from '../lib/historyDb'
-import { forgetSessionFile, getSessionFile } from '../lib/sessionFiles'
+import { forgetSessionFile, getSessionFile, sessionFilesVersion, subscribeSessionFiles } from '../lib/sessionFiles'
 import { deleteStoredFile, MAX_STORED_BYTES } from '../lib/fileStore'
-import { keepPdf } from '../lib/ingest'
+import { ingestPdf, keepPdf } from '../lib/ingest'
+import { STRUCTURE_VERSION } from '../lib/pageStructure'
 import { getKeepPdf } from '../lib/keepPdfSetting'
 import { ChooseFileAgain } from './PageImages'
 import { readPageWithOcr } from '../lib/pageOcr'
@@ -26,6 +27,43 @@ const NOT_KEPT: Record<'off' | 'too-large' | 'quota' | 'error' | 'removed', stri
   quota: 'PDF not kept: the browser has no storage space left. After a reload, choose it again to see pages.',
   error: 'PDF not kept: storage is unavailable in this browser.',
   removed: 'PDF not kept on this device.',
+}
+
+/**
+ * v1.7: a document read before the reading engine works as before, on its passages. One calm
+ * line offers to read it again for units, crops and linked solutions — only when asked: it
+ * is never re-indexed on its own. Needs the PDF (kept, or chosen again).
+ */
+function RereadLine({ doc }: { doc: DocEntry }) {
+  useSyncExternalStore(subscribeSessionFiles, sessionFilesVersion)
+  const [error, setError] = useState<string | null>(null)
+  if (doc.source !== 'document' || doc.status !== 'ready' || (doc.structure ?? 0) >= STRUCTURE_VERSION) return null
+  const file = getSessionFile(doc.id)
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-slate-600 dark:text-slate-400" data-reread={doc.id}>
+      <span>Read before this version: answers use short passages from it.</span>
+      {file ? (
+        <button
+          type="button"
+          className="min-h-11 cursor-pointer text-blue-700 underline underline-offset-2 dark:text-blue-400"
+          onClick={() => {
+            setError(null)
+            getDocumentRecord(doc.id)
+              .then((record) => (record ? ingestPdf(file, doc.id, record) : setError("Couldn't find this document's record.")))
+              .catch(() => setError("Couldn't read it again."))
+          }}
+        >
+          Re-read for better results
+        </button>
+      ) : (
+        <>
+          <span>To re-read it for better results,</span>
+          <ChooseFileAgain documentId={doc.id} fileName={doc.fileName} note={false} />
+        </>
+      )}
+      {error && <span role="status">{error}</span>}
+    </div>
+  )
 }
 
 /** v1.5: whether this document's PDF is kept on this device, with its own switch. */
@@ -341,6 +379,7 @@ export function DocumentList({ source }: DocumentListProps) {
                 )}
               </div>
               <PdfLine doc={doc} />
+              <RereadLine doc={doc} />
               <LowConfidenceLine doc={doc} />
               {deleteError?.id === doc.id && <StatusBanner variant="error" className="mt-1">{deleteError.message}</StatusBanner>}
             </li>

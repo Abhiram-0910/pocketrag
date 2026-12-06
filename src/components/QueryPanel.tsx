@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { embedQuery, rerankChunks } from '../lib/embeddingClient'
-import { getAllChunks, getChunksByIds, getChunksForDocument, type ChunkRecord } from '../lib/db'
+import { getAllChunks, getChunksByIds, getChunksForDocument, getUnitsByIds, type ChunkRecord } from '../lib/db'
+import { rankWithUnits, resolveUnits, unitPassages, MAX_PASSAGES, type UnitContext } from '../lib/units'
+import { MatchedUnit, UnitText } from './UnitView'
+import { unitPages } from '../lib/pageStructure'
 import { hybridRankChunks, type ScoredChunk } from '../lib/retrieval'
-import { applyRerank, type RerankScore } from '../lib/reranker'
+import { type RerankScore } from '../lib/reranker'
 import { shouldRerank } from '../lib/searchModels'
 import { exampleForRequest, findSourceMatch, type SourceMatch } from '../lib/sourceMatch'
 import type { RerankCandidate } from '../workers/embedding.types'
@@ -260,7 +263,8 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
         const byId = new Map(found.map((chunk) => [chunk.id, chunk]))
         const chunks = citations.flatMap((c) => {
           const chunk = byId.get(c.chunkId)
-          return chunk ? [{ chunk, score: c.score }] : []
+          // v1.7: the unit the citation stood for (a window can overlap several).
+          return chunk ? [{ chunk: c.unitId ? { ...chunk, unitId: c.unitId } : chunk, score: c.score }] : []
         })
         setSources({ turnId: leafId, chunks, complete: chunks.length === citations.length })
       })
@@ -270,9 +274,46 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
     }
   }, [leafId, leafCitations, sourcesTurnId])
 
+  // v1.7: the leaf's units (units.ts) — what its Sources, crops and figures are drawn from.
+  const [unitCtx, setUnitCtx] = useState<{ turnId: string; ctx: UnitContext } | null>(null)
+  useEffect(() => {
+    if (!leafSources) return
+    let cancelled = false
+    resolveUnits(leafSources.chunks)
+      .then((ctx) => !cancelled && setUnitCtx({ turnId: leafSources.turnId, ctx }))
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [leafSources])
+  const leafUnits = unitCtx !== null && unitCtx.turnId === leaf?.id ? unitCtx.ctx : null
+  const topUnit = leafUnits?.hits[0]?.unit ?? null
+  // v1.7: a matched unit is shown as crops of the page (UnitView.tsx); the v1.1 verbatim and
+  // worked-example text blocks would dump the same page as text, so they step aside.
+  const unitShown = topUnit !== null && topUnit.kind !== 'toc'
+
   // v1.4 point 2: the leaf answer's figures, cut from the user's own pages in this browser.
   const leafText = leaf?.status === 'answered' ? answerFor({ groundedSession }, leaf) : null
-  const figures = useAnswerFigures(leaf?.status === 'answered' ? leaf : null, leafText, leafSources?.chunks ?? null)
+  const figures = useAnswerFigures(
+    leaf?.status === 'answered' || leaf?.status === 'local' ? leaf : null,
+    leafText,
+    leafSources?.chunks ?? null,
+    topUnit && topUnit.kind !== 'toc' ? topUnit : null,
+  )
+
+  // v1.7: a unit crop opens its whole page, with this turn's passages there highlighted.
+  const openUnitPage = useCallback(
+    (documentId: string, page: number) => {
+      if (!leaf) return
+      setCiteTarget({
+        label: leaf.docLabels.find((d) => d.documentId === documentId)?.label,
+        documentId,
+        page,
+        citations: leaf.citations.filter((c) => c.documentId === documentId && c.page === page),
+      })
+    },
+    [leaf],
+  )
 
   // v1.4 point 4: a citation button opens its page with the cited passages highlighted.
   const citeHandler = useCallback(
@@ -307,12 +348,11 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
       // and a stale failure must not sit beside the answer that retry produced.
       setAnswerError(null)
 
-      let requestChunks = chunks.map(({ chunk, score }) => ({
-        text: chunk.text,
-        page: chunk.page,
-        score,
-        documentId: chunk.documentId,
-      }))
+      // v1.7: the whole matched unit, its linked solution, then the other units (units.ts).
+      // Windows without a unit are sent as they are, exactly as before.
+      let requestChunks = unitPassages(
+        await resolveUnits(chunks).catch(() => ({ hits: chunks.map(({ chunk, score }) => ({ chunk, score })), linked: new Map(), hop: null })),
+      )
       // A worked example to follow with new numbers (sourceMatch.ts): it goes first, joined
       // with the rest of the example on its page (≤ 2,000 characters, still one passage), and
       // the Worker is told to use its method. Passages it already contains aren't repeated.
@@ -324,7 +364,7 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
           requestChunks = [
             { text: example, page: matched.chunk.page, score: matched.score, documentId: matched.chunk.documentId },
             ...requestChunks.filter((c) => !example.includes(c.text)),
-          ]
+          ].slice(0, MAX_PASSAGES)
           followMethod = true
         }
       }
@@ -478,28 +518,23 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
               // using the literal question (reranking scores relevance to what's
               // actually being asked, not the blended recall-oriented query).
               const candidates = hybridRankChunks(msg.embedding, retrievalQuery, chunks, RERANK_POOL_SIZE)
-              let ranked = candidates.slice(0, TOP_K)
+              // v1.7: the windows' units (units.ts). Windows keep their v1.6 order (hybrid,
+              // then the reranker); units that share a window (short numbered problems) are
+              // scored too, in the same reranker call, to order them. Title matches move up and
+              // TOC pages stay out of the top slots. A pool without units (documents read
+              // before v1.7) is ranked exactly as before.
+              const unitIds = candidates.flatMap(({ chunk }) => chunk.unitIds ?? (chunk.unitId ? [chunk.unitId] : []))
+              const units = unitIds.length > 0 ? await getUnitsByIds(unitIds).catch(() => new Map()) : new Map()
               // The reranker is English-only; on other languages it made results worse (eval/).
-              if (candidates.length > TOP_K && shouldRerank(question)) {
-                try {
-                  const scores = await rerankChunksAsync(
-                    question,
-                    candidates.map(({ chunk }) => ({ id: chunk.id, text: chunk.text })),
-                    setRerankModelProgress,
-                  )
-                  ranked = applyRerank(
-                    scores,
-                    candidates.map(({ chunk }) => chunk),
-                    TOP_K,
-                  )
-                } catch {
-                  // Reranking failed (e.g. model load/inference error) — fall back to
-                  // hybrid search's own top-K rather than failing the whole query.
-                  ranked = candidates.slice(0, TOP_K)
-                } finally {
-                  setRerankModelProgress(null)
-                }
-              }
+              const ranked = await rankWithUnits(
+                candidates,
+                units,
+                question,
+                TOP_K,
+                shouldRerank(question)
+                  ? (q, items) => rerankChunksAsync(q, items, setRerankModelProgress).finally(() => setRerankModelProgress(null))
+                  : undefined,
+              )
 
               // Milestone 10 Phase B: at most one image, for the single top-ranked
               // chunk, only when the opt-in toggle is on and the active key config is
@@ -554,6 +589,7 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
                   page: chunk.page,
                   rank,
                   score,
+                  ...(chunk.unitId ? { unitId: chunk.unitId } : {}),
                 })),
                 scope,
                 ...turnKeyFor(activeKeyConfig),
@@ -854,7 +890,7 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
               ? `The ${leafSources.chunks.length} best-matching passages from your documents are listed under Sources below.`
               : 'The best-matching passages from your documents were shown here.'}
           </p>
-          {turn.sourceMatch?.kind === 'method' && turn.id === leaf?.id && (
+          {turn.sourceMatch?.kind === 'method' && turn.id === leaf?.id && !unitShown && (
             <div className="mt-2">
               <SourceExample match={turn.sourceMatch} fileName={titleFor(turn.sourceMatch.documentId)} />
             </div>
@@ -1059,7 +1095,7 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
           region. tabIndex -1: focusable by script only (see handleRetry). */}
       <div id="answer-area" ref={answerAreaRef} tabIndex={-1} className="focus:outline-none">
         {/* The source's own solution needs no model call, so it shows whatever the answer's fate. */}
-        {leaf?.sourceMatch?.kind === 'verbatim' && (
+        {leaf?.sourceMatch?.kind === 'verbatim' && !unitShown && (
           <div className="mt-4">
             <SourceExample match={leaf.sourceMatch} fileName={titleFor(leaf.sourceMatch.documentId)} />
           </div>
@@ -1069,7 +1105,7 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
             {controlsFor(leaf)}
             <TurnAnswer turn={leaf} text={answerFor({ groundedSession }, leaf)} onCite={citeHandler(leaf)} />
             <AnswerFigures state={figures} titleFor={titleFor} />
-            {leaf.sourceMatch?.kind === 'method' && (
+            {leaf.sourceMatch?.kind === 'method' && !unitShown && (
               <SourceExample match={leaf.sourceMatch} fileName={titleFor(leaf.sourceMatch.documentId)} />
             )}
             {leaf.docLabels.length > 0 && (
@@ -1162,6 +1198,15 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
         {leaf !== null && leaf.status !== 'answered' && isLive && leaf.egress.length > 0 && <TurnReceipt turn={leaf} />}
       </div>
 
+      {leafUnits && (leaf?.status === 'answered' || leaf?.status === 'local') && (
+        <MatchedUnit ctx={leafUnits} titleFor={titleFor} isNote={(id) => sourceFor(id) === 'note'} onOpenPage={openUnitPage} />
+      )}
+      {leaf?.status === 'local' && (
+        <div className="mt-3">
+          <AnswerFigures state={figures} titleFor={titleFor} />
+        </div>
+      )}
+
       {pastTurns.length > 0 && (
         <details className="mt-4">
           <summary className="cursor-pointer text-sm font-medium text-slate-700 dark:text-slate-300">
@@ -1209,7 +1254,26 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
             Sources ({leafSources.chunks.length})
           </summary>
           <ul className="mt-3 space-y-3">
-            {leafSources.chunks.map(({ chunk, score }) => (
+            {leafSources.chunks.map(({ chunk, score }) => {
+              const unit = leafUnits?.hits.find((h) => h.chunk.id === chunk.id)?.unit
+              if (unit) {
+                return (
+                  <li
+                    key={chunk.id}
+                    data-source-unit={unit.id}
+                    className="rounded border border-slate-200 p-3 text-sm text-slate-700 dark:border-slate-700 dark:text-slate-300"
+                  >
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <span className="font-medium text-slate-700 dark:text-slate-300">{titleFor(unit.documentId)}</span> ·{' '}
+                      {unitPages(unit)} · score {score.toFixed(3)}
+                      {unit.kind === 'toc' && ' · table of contents'}
+                    </p>
+                    <p className="mt-1 break-words font-medium text-slate-900 dark:text-slate-100">{unit.title}</p>
+                    <UnitText unit={unit} />
+                  </li>
+                )
+              }
+              return (
               <li
                 key={chunk.id}
                 className="rounded border border-slate-200 p-3 text-sm text-slate-700 dark:border-slate-700 dark:text-slate-300"
@@ -1228,7 +1292,8 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
                 </p>
                 {chunk.text}
               </li>
-            ))}
+              )
+            })}
           </ul>
         </details>
       )}

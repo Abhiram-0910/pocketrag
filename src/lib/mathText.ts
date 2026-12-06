@@ -210,15 +210,22 @@ export function layoutRangeText(layout: PageLayout, [si, so, ei, eo]: [number, n
 }
 
 /**
- * Low-confidence page: almost no text, or more than 2% of its letters lost (NUL / U+FFFD,
- * what pdf.js emits for a glyph with no Unicode mapping). These pages offer per-page OCR.
+ * v1.7 page quality: the share of a page's visible characters pdf.js could map to Unicode
+ * (NUL / U+FFFD are what it emits for a glyph with no mapping). Poor — offered per-page OCR —
+ * when more than 2% are lost, or when a page-covering image (a scan) carries almost no text.
+ * A blank or figure-only page has nothing to read badly, so it isn't flagged (v1.5 flagged
+ * every page under 40 characters: a dedication, a blank verso, a page of diagrams).
  */
-export function isLowConfidence(text: string): boolean {
+export function pageQuality(text: string, scanned = false): { score: number; poor: boolean } {
   const visible = text.replace(/\s+/g, '')
-  if (visible.length < 40) return true
+  if (visible.length < 40 && scanned) return { score: 0, poor: true }
+  if (visible.length === 0) return { score: 1, poor: false }
   const lost = [...visible].filter((c) => c === '\u0000' || c === '\uFFFD').length
-  return lost / visible.length > 0.02
+  const score = 1 - lost / visible.length
+  return { score, poor: score < 0.98 }
 }
+
+export const isLowConfidence = (text: string, scanned = false): boolean => pageQuality(text, scanned).poor
 
 /**
  * Character-level fidelity of an extraction against the known source: 1 − edit distance /

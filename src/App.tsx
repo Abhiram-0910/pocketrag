@@ -122,6 +122,8 @@ function App() {
             // Older records predate this field — see db.ts's DocumentRecord.source.
             source: doc.source ?? 'document',
             lowConfidencePages: doc.lowConfidencePages,
+            structure: doc.structure,
+            pageLabels: doc.pageLabels,
           })),
         )
         // Then text from before the v1.5 maths rebuild is re-read once its PDF is available.

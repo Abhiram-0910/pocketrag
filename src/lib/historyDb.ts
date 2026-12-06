@@ -29,6 +29,9 @@ export interface Citation {
   page: number
   rank: number
   score: number
+  // v1.7: the unit this citation stands for (the window can overlap several). Missing on
+  // turns saved before v1.7: the window's own unit is used.
+  unitId?: string
 }
 
 export interface TurnFailure {

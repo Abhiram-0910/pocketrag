@@ -4,11 +4,12 @@
 // again). Resolves (never rejects) at 'ready' or 'error', so a queue can await it.
 import { classifyEmbeddingError } from './errorTaxonomy'
 import { embedDocument } from './embeddingClient'
-import { replaceDocument, saveDocument, type ChunkRecord, type DocumentRecord } from './db'
+import { replaceDocument, saveDocument, type ChunkRecord, type DocumentRecord, type UnitRecord } from './db'
 import { getKeepPdf } from './keepPdfSetting'
 import { storeFile } from './fileStore'
 import { EXTRACTION_VERSION, layoutRange } from './mathText'
 import { extractPdfText } from './pdf'
+import { STRUCTURE_VERSION, analyzeDocument, unitsOfRange, type DocStructure } from './pageStructure'
 import { EMBEDDING_MODEL_KEY } from './searchModels'
 import { recheckStoredFile } from './sessionFiles'
 import { useDocumentStore, type DocEntry } from '../store/documentStore'
@@ -42,14 +43,30 @@ export function ingestPdf(file: File, id: string, previous?: DocumentRecord): Pr
   return new Promise<void>((resolve) => {
     updateDocument(id, { status: working })
     extractPdfText(file)
-      .then((pages) => {
+      .then(({ pages, labels }) => {
         if (!previous) updateDocument(id, { status: 'loading-model' })
         // Pages the user had read with OCR keep that text (no item layout: no highlight).
         const ocr = previous?.ocrPages ?? {}
         for (const p of pages) {
           const text = ocr[p.page]
-          if (text !== undefined) Object.assign(p, { text, layout: { text, item: [], offset: [] }, lowConfidence: false })
+          if (text !== undefined) {
+            const layout = { text, item: [], offset: [] }
+            Object.assign(p, { text, layout, lowConfidence: false, geometry: { ...p.geometry, layout } })
+          }
         }
+        // v1.7: units (pageStructure.ts). A failure here only costs the units: the document is
+        // still read and searchable on its chunks, as before v1.7.
+        let structure: DocStructure | null = null
+        try {
+          structure = analyzeDocument(
+            pages.map((p) => p.geometry),
+            labels,
+          )
+        } catch {
+          structure = null
+        }
+        // The geometry has done its job; don't hold it while the model embeds.
+        for (const p of pages) Object.assign(p, { geometry: undefined })
         const embed = () =>
           embedDocument(
             pages.map(({ page, text, hasImage }) => ({ page, text, hasImage })),
@@ -65,6 +82,24 @@ export function ingestPdf(file: File, id: string, previous?: DocumentRecord): Pr
                 if (!alive()) return resolve()
                 // New ids on every re-read, so a saved turn never shows a different passage.
                 const prefix = previous ? `${id}:r${Date.now().toString(36)}` : id
+                const unitId = (n: number) => `${prefix}:u${n}`
+                const units: UnitRecord[] = (structure?.units ?? []).map((u, n) => ({
+                  id: unitId(n),
+                  documentId: id,
+                  title: u.title,
+                  kind: u.kind,
+                  ...(u.number ? { number: u.number } : {}),
+                  ...(u.section ? { section: u.section } : {}),
+                  startPage: u.startPage,
+                  endPage: u.endPage,
+                  pageLabels: u.pageLabels,
+                  regions: u.regions,
+                  parts: u.parts,
+                  captions: u.captions,
+                  figures: u.figures,
+                  headings: u.headings,
+                  ...(u.linked !== undefined ? { linkedUnitId: unitId(u.linked) } : {}),
+                }))
                 const chunks: ChunkRecord[] = msg.chunks.map((chunk) => ({
                   id: `${prefix}:${chunk.index}`,
                   documentId: id,
@@ -75,6 +110,7 @@ export function ingestPdf(file: File, id: string, previous?: DocumentRecord): Pr
                   embedding: chunk.embedding,
                   hasImage: chunk.hasImage,
                   itemRange: (pages[chunk.page - 1] && layoutRange(pages[chunk.page - 1].layout, chunk.start, chunk.end)) ?? undefined,
+                  ...unitFor(structure, chunk.page, chunk.start, chunk.end, unitId),
                 }))
                 const record: DocumentRecord = {
                   id,
@@ -86,10 +122,18 @@ export function ingestPdf(file: File, id: string, previous?: DocumentRecord): Pr
                   extraction: EXTRACTION_VERSION,
                   lowConfidencePages: pages.filter((p) => p.lowConfidence).map((p) => p.page),
                   ...(previous?.ocrPages ? { ocrPages: previous.ocrPages } : {}),
+                  ...(structure ? { structure: STRUCTURE_VERSION, pageLabels: structure.pageLabels } : {}),
                 }
-                ;(previous ? replaceDocument(record, chunks) : saveDocument(record, chunks))
+                ;(previous ? replaceDocument(record, chunks, units) : saveDocument(record, chunks, units))
                   .then(async () => {
-                    updateDocument(id, { status: 'ready', chunkCount: chunks.length, embedProgress: null, lowConfidencePages: record.lowConfidencePages })
+                    updateDocument(id, {
+                      status: 'ready',
+                      chunkCount: chunks.length,
+                      embedProgress: null,
+                      lowConfidencePages: record.lowConfidencePages,
+                      structure: record.structure,
+                      pageLabels: record.pageLabels,
+                    })
                     // Auto-select the first ready upload so a single upload is queryable at once.
                     if (!previous && useDocumentStore.getState().selectedId == null) selectDocument(id)
                     if (!previous) await keepPdf(id, file)
@@ -118,4 +162,11 @@ export function ingestPdf(file: File, id: string, previous?: DocumentRecord): Pr
         resolve()
       })
   })
+}
+
+/** A chunk's unit (the one owning most of its characters on its page), and every unit it overlaps. */
+function unitFor(structure: DocStructure | null, page: number, start: number, end: number, unitId: (n: number) => string): { unitId?: string; unitIds?: string[] } {
+  const all = unitsOfRange(structure?.charUnit[page - 1], start, end)
+  if (all.length === 0) return {}
+  return all.length === 1 ? { unitId: unitId(all[0]) } : { unitId: unitId(all[0]), unitIds: all.map(unitId) }
 }

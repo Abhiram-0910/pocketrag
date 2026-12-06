@@ -3,11 +3,14 @@ import { getChunksByIds, type ChunkRecord } from '../lib/db'
 import type { Citation } from '../lib/historyDb'
 import { renderVerifyPage, type VerifyView } from '../lib/pageView'
 import { getSessionFile, sessionFilesVersion, subscribeSessionFiles } from '../lib/sessionFiles'
+import { pageName } from '../lib/pageStructure'
+import { useDocumentStore } from '../store/documentStore'
 import { BitmapCanvas, ChooseFileAgain } from './PageImages'
 import { Button } from './ui/Button'
 
 export interface CitationTarget {
-  label: number
+  // The answer's "Doc N" label; absent when opened from a unit crop of a turn with no answer.
+  label?: number
   documentId: string
   page: number
   // The turn's citations on this page: the passages to highlight.
@@ -88,7 +91,8 @@ export function CitationDialog({
     box.scrollTop = Math.max(0, canvas.offsetTop + result.highlightTop * canvas.clientHeight - 48)
   }, [result])
 
-  const title = `Doc ${target.label}, page ${target.page}`
+  const labels = useDocumentStore((s) => s.documents.find((d) => d.id === target.documentId)?.pageLabels)
+  const title = `${target.label !== undefined ? `Doc ${target.label}, ` : ''}${pageName(target.page, labels)}`
   return (
     <dialog
       ref={dialogRef}
@@ -119,7 +123,7 @@ export function CitationDialog({
           Close
         </Button>
       </div>
-      {result && result !== 'error' && (
+      {result && result !== 'error' && (target.citations.length > 0 || result.status === 'scan' || result.status === 'note') && (
         <p className="border-b border-slate-200 px-3 py-2 text-sm text-slate-700 dark:border-slate-700 dark:text-slate-300" data-verify-status={result.status}>
           {STATUS_COPY[result.status]}
         </p>
@@ -144,7 +148,7 @@ export function CitationDialog({
           <>
             <BitmapCanvas
               bitmap={result.bitmap}
-              label={`Page ${target.page} of ${fileName}${result.status === 'highlight' ? ', with the cited passage highlighted' : ''}`}
+              label={`${pageName(target.page, labels)} of ${fileName}${result.status === 'highlight' ? ', with the cited passage highlighted' : ''}`}
               className="w-full border border-slate-200 dark:border-slate-700"
             />
           </>

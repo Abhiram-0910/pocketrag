@@ -40,6 +40,10 @@ export interface DocEntry {
   // v1.5: pages that read poorly (little text, lost glyphs) and weren't OCR'd yet.
   lowConfidencePages?: number[]
   pdf?: { kept: true; bytes: number } | { kept: false; reason: 'off' | 'too-large' | 'quota' | 'error' | 'removed' }
+  // v1.7: the structure pass that made its units (missing: read before v1.7 → "Re-read").
+  structure?: number
+  // v1.7: printed page labels by PDF page index.
+  pageLabels?: (string | null)[]
 }
 
 interface DocumentState {

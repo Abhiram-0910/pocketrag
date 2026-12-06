@@ -19,7 +19,7 @@ import { makeConversation, makeTurn } from './historyFixtures'
 // connection is a module-level singleton) — each test uses its own conversation ids.
 
 describe('historyDb', () => {
-  it('creates both stores in a separate pocketrag-history DB, leaving the documents DB at version 1', async () => {
+  it('creates both stores in a separate pocketrag-history DB, leaving the documents DB at its own version (2 since v1.7)', async () => {
     await saveDocument({ id: 'doc-a', fileName: 'a.pdf', uploadedAt: 1, chunkCount: 1, source: 'document' }, [
       { id: 'doc-a:0', documentId: 'doc-a', index: 0, text: 'chunk', tokenCount: 1, page: 1, embedding: [1], hasImage: false },
     ])
@@ -31,8 +31,8 @@ describe('historyDb', () => {
     expect([...history.objectStoreNames].sort()).toEqual(['conversations', 'turns'])
     history.close()
     const documents = await openDB('pocketrag')
-    expect(documents.version).toBe(1)
-    expect([...documents.objectStoreNames].sort()).toEqual(['chunks', 'documents'])
+    expect(documents.version).toBe(2)
+    expect([...documents.objectStoreNames].sort()).toEqual(['chunks', 'documents', 'units'])
     documents.close()
     expect((await getAllDocuments()).map((d) => d.id)).toEqual(['doc-a'])
     expect((await getAllChunks()).map((c) => c.text)).toEqual(['chunk'])
