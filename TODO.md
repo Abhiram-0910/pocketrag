@@ -7,6 +7,25 @@ Read this at the start of every session to know what to work on next.
 
 ## 🔴 Current Sprint
 
+### v1.6.0 — key-safety audit and hardening (Phase 10)
+- [x] Worker canaries on every path (`canary.test.ts`); central `redact()`; two leaks fixed
+      (non-key-shaped key in a thrown message; pasted key as model id).
+- [x] Invocation logs off, traces off (live settings read back); privacy page + tests.
+- [x] Client canaries (`e2e/step-k-key-canary.cjs`), Chromium, Firefox, production: 0 hits.
+      Key input uncontrolled, password-manager-ignored, cleared on provider change.
+- [x] HTML sinks: DOMPurify config, `safeExternalUrl`, `htmlSinks.test.ts` inventory. CSP unchanged.
+- [x] gitleaks CI + pre-commit hook + config; full history clean. `npm audit` 0 / 0.
+- [x] Experimental-list parity (Anthropic verified), equality test.
+- [ ] **You:** enable GitHub secret scanning, push protection, Dependabot alerts/updates,
+      private vulnerability reporting, and require the `gitleaks` check on `master`.
+- [ ] **Every clone/agent:** `git config core.hooksPath .githooks` (and gitleaks on PATH).
+- [ ] Trusted Types (`require-trusted-types-for 'script'`) would make the one remaining
+      `dangerouslySetInnerHTML` sink policy-enforced — a CSP change, only on your decision.
+- [ ] `npm run eval` not re-run after the sharp/adm-zip overrides (Node-side transformers).
+- [ ] npm 10.9.8 fails on this lockfile (`edgesOut` arborist bug); use `npx npm@11 install`.
+- [ ] OpenRouter `/models` sends the key twice to openrouter.ai (key check + catalog); the
+      catalog is public — drop the header there if OpenRouter's catalog doesn't filter by key.
+
 ### v1.5.1 — stream CPU, reranker memory, search form (Phase 9)
 - [x] Plan: not readable with the wrangler OAuth token (no billing scope); `usage_model`
       "standard". Assumed Free.

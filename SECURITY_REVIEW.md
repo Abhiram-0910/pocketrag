@@ -661,6 +661,136 @@ simulated only; navigations and WebRTC outside CSP; history plaintext at rest.
   whole `.dev` TLD is on browsers' HSTS preload list, so `pocketrag.pages.dev` should
   already be HTTPS-only in preloading browsers. Not verified here.
 
+## 12. Key-safety audit and hardening (Phase 10, v1.6.0, 2026-12-05/06)
+
+**Claim:** a user's BYOK key and our secrets (`GEMINI_API_KEY`, `DISCORD_WEBHOOK_URL`) are
+never stored, logged, echoed, alerted, exported, or sent anywhere except the provider call
+that needs them. **Method:** canaries (fake keys only; zero shared answer calls) through
+every path, with every surface recorded and scanned. **Verdict: PASS after two fixes,
+with listed limits.**
+
+**Worker** (`worker/src/canary.test.ts`, 209 cases, 204 run: 5 skip where a key can't be a
+model id). A hostile provider mock echoes whatever key it receives into error bodies,
+status text, thrown messages, response headers, `response.url` and SSE error events. Every
+path ran with `console.*`, every outbound `fetch` (Discord payload included), KV get/put
+and the full response recorded. Two BYOK canaries per provider: one in the provider's
+shape, one matching no pattern (only exact redaction can catch it).
+
+| Path | Looked in | Canary found |
+|---|---|---|
+| `/answer` non-stream × 5 providers × {401, HTML 500, fetch throws, 200 non-JSON, 429, 200} × 2 key shapes | console, fetch URLs/headers/bodies, Discord payload, KV, response headers/body, client error string | nowhere but the provider auth header |
+| `/answer` stream × {Gemini, OpenAI, Anthropic} × {401, throws, 429, error event, upstream read throws, ok} × 2 | same + SSE events | nowhere but the auth header |
+| `/models` × 5 × {401, 500, throws, non-JSON, 429, ok} × 2 | same | nowhere but the auth header(s) |
+| shared `/answer` (stream and not), `/ocr` × hostile modes (`GEMINI_API_KEY` canary) | same | nowhere but `x-goog-api-key` |
+| region 403 (`/answer`, `/ocr`), breaker, our rate limit, validation 400 (×6 shapes, key echoed in the body), 404 | same | nowhere; 0 provider calls |
+| KV throwing an error quoting the key; safety-net 500 (`waitUntil` throws with the key); Discord delivery throwing with the webhook and key | same | nowhere (webhook only as the Discord POST URL) |
+| model id = the pasted key (Gemini: URL path; others: body) | console, Discord, response | nowhere outside the call to that provider |
+
+- **Fixed (found by the canary test; the old code fails 20 cases):** (1) a non-`ProviderError`
+  throw (a fetch `TypeError`, which workerd can build from a header value) had its raw
+  message logged and sent to Discord; only key-*shaped* strings were masked, so a key of
+  any other shape — BYOK or `GEMINI_API_KEY` — went out verbatim; (2) a model id that is a
+  pasted key was logged and alerted. `classify()` now scrubs message, provider code and model
+  against the request's secrets.
+- **One `redact()`** (`worker/src/redact.ts`): exact secrets first (request key, both env
+  secrets), then `sk-`/`sk-ant-`/`sk-or-`, `AIza`, `xai-`, `gsk_`, `Bearer`, Discord webhook
+  URLs; token characters only, so a redacted JSON line stays valid. Every console line goes
+  through one `log()` helper; the whole Discord body is redacted on the way out.
+- **Transport** (tested): Gemini `x-goog-api-key`, OpenAI/Grok/OpenRouter `Authorization:
+  Bearer`, Anthropic `x-api-key` — never a URL or body. Gemini was already header-only.
+  OpenRouter's `/models` makes two calls to openrouter.ai (key check, then catalog), both
+  carrying the key.
+- **Client-visible errors** are asserted against the fixed Worker copy (17 strings); none
+  carries provider text.
+
+**Cloudflare logs.** The OAuth token can't read the Workers Observability API
+(`no_access_to_workers_observability`), so what invocation logs store could not be proven.
+Invocation logs are now off and traces explicitly off (`wrangler.jsonc`; live settings read
+back: `invocation_logs: false`, `traces.enabled: false`). Our own `console` lines still go to
+Workers Logs. What could be observed: `wrangler tail` during the production canary (4
+events) carries each request's method, URL, all request headers (including
+`cf-connecting-ip`), the `cf` object (30 keys) and our log lines — **no request body**, and
+the canary 0 times. OpenAI's masked echo (`sk-proj-…`) arrived as `[redacted]`. Not
+verifiable: what Cloudflare's edge and analytics retain beyond this (stated on the privacy
+page).
+
+**Client** (`e2e/step-k-key-canary.cjs`, Chromium and Firefox against `wrangler pages dev`
+with the production headers, and Chromium against production): a canary typed key by key,
+then 12 flows — key input attributes; `/models` `key_rejected` → Check your key → picker
+higher/lower → confirm; streamed answer; `/answer` `key_rejected` → re-confirm; Stop;
+`provider_unavailable` → Try again; regenerate and edit; provider change; Gemini web search
+with a hostile widget and hostile source links; This device only; PDF export; Delete
+everything.
+
+| Surface | Chromium | Firefox | Production |
+|---|---|---|---|
+| localStorage, sessionStorage, `document.cookie`, context cookies | 0 | 0 | 0 |
+| IndexedDB `pocketrag`, `pocketrag-files`, `pocketrag-history` (all rows and keys, Blobs read; before and after Delete everything) | 0 | 0 | 0 |
+| Cache Storage (URLs, headers, small bodies) | 0 | 0 | 0 |
+| URL and hash | 0 | 0 | 0 |
+| DOM outerHTML (the key is never an attribute), Receipts / This session rows, history turns | 0 | 0 | 0 |
+| console, page errors | 0 | 0 | 0 |
+| every request URL and headers; bodies to every non-Worker host | 0 | 0 | 0 |
+| bodies to the Worker origin | 12 (expected) | 12 | 12 |
+| PDF export bytes | 0 | 0 | 0 |
+| every `Worker.prototype.postMessage` payload (75 / 74 / 75) | 0 | 0 | 0 |
+
+- **Hardened:** the key input is uncontrolled (React had mirrored the key into the `value`
+  attribute — into the serialized DOM and within reach of CSS attribute selectors), with
+  `name="byok-credential"`, `autocomplete="new-password"`, spellcheck/autocapitalize/
+  autocorrect off, `data-1p-ignore`, `data-lpignore`, `data-bwignore`, no `<form>`. Changing
+  provider or switching own-key off now clears the key (before, a key left in the box went
+  to the next provider's `/models`: an OpenAI key to Google).
+
+**HTML sinks** (`src/lib/htmlSinks.test.ts`, 48 tests; the inventory fails on any new sink):
+
+| Sink | Where | Protection |
+|---|---|---|
+| `dangerouslySetInnerHTML` (×2) | Gemini `searchEntryPointHtml`, `QueryPanel.tsx` | DOMPurify: https-only URIs, links forced `target=_blank rel="noopener noreferrer"`, no form/input/button/iframe/object/embed/svg/math/meta/link/base, no srcset/action/formaction/ping; inline `<style>` survives but the CSP (`style-src 'self'`) blocks it — the e2e sees one `style-src-elem inline` report and the injected rule does not apply to the key input |
+| `<a href>` (×2) | web source links | `safeExternalUrl` (absolute https only, else plain text) — `WebSources.tsx` |
+| React text | answers, file names, PDF/chunk text, source titles | escaped by React; hostile answer test |
+| `target="_blank"` | App, PrivacyPage, WebSources | all `rel="noopener noreferrer"` (tested) |
+| `innerHTML`/`outerHTML`/`insertAdjacentHTML`/`srcdoc`/`document.write`/`eval`/`new Function`/`javascript:`/`createContextualFragment` | — | none in `src/` (tested) |
+
+Payloads: script, onerror, svg onload, svg/math script, javascript:/JaVaScRiPt:/data:/relative/
+http links, iframe srcdoc, object/embed, a key-phishing form, meta refresh, base, link
+stylesheet, style attribute and `<style>` CSS exfiltration, `@import`, srcset, ping, a
+`</style>` breakout, a noscript mXSS. In the real browser: `window.__pwned` stayed unset,
+0 requests to the hostile host, 0 non-https hrefs. **CSP unchanged** — no hole found.
+
+**Bundle and repo.** `dist/` ships no source maps (pdf.js keeps a `sourceMappingURL`
+comment to a map that isn't deployed); no secret-shaped string and neither
+`GEMINI_API_KEY` nor `DISCORD_WEBHOOK_URL` in it. gitleaks 8.30.1 (checksum-verified) over
+all 125 commits: 2 findings, both fake test keys (`key-12345678`, `sk-proj-EXACTKEY…`), now
+allowlisted by value in `.gitleaks.toml` → clean. Working tree: only `worker/.dev.vars`
+(the real local secrets file, gitignored, never committed). CI: `.github/workflows/
+gitleaks.yml` (full history, every push/PR). Hook: `.githooks/pre-commit` (blocked a staged
+fake token in a test; `git config core.hooksPath .githooks` per clone). `.env` added to
+`.gitignore`.
+
+**Dependencies.** Before: root 12 advisories (runtime: dompurify direct; transformers via
+its Node-only `onnxruntime-node`/`adm-zip`/`sharp`), worker 10 (all dev). After: **0 and 0**.
+dompurify 3.5.1; vite 8.4.1, vitest 4.1.12, plugin-react 6.3.1; postcss 8.5.34, nanoid
+3.3.20, source-map-js 1.3.0, undici updated; npm `overrides` adm-zip 0.6.1 and sharp
+0.35.6 (transformers stays pinned at 4.2.0 — 4.3.x's ORT wasm exceeds Pages' 25 MiB cap;
+these two are Node-only and never in the browser bundle; the eval harness, which runs
+transformers in Node, was not re-run); wrangler 4.171.0, workers-types 5.20261203.1.
+jsdom 29.1.1 declared (it had only been an optional peer; npm 11 stopped installing it).
+
+**What is proven and what is not.**
+- Proven by tests: the Worker writes no secret to a log line, alert, KV entry, response or
+  any request other than the provider's, on every path above; the client keeps the key out
+  of every storage, export, log, DOM and network surface listed; hostile grounding HTML and
+  links don't run.
+- Not proven: **the key passes through our Worker in transit** (HTTPS to Cloudflare, then
+  to the provider) and is readable there while the request runs; it is protected by code and
+  tests, not cryptographically. Cloudflare's own edge logs and analytics; browser extensions
+  and the OS; Safari/WebKit; memory forensics of the open tab.
+
+**GitHub settings to enable** (Settings → Code security): secret scanning and push
+protection (free for this public repo); Dependabot alerts and security updates; private
+vulnerability reporting; a branch rule on `master` requiring the `gitleaks` check.
+
 ## Summary
 
 | # | Area | Verdict | Action |
@@ -677,6 +807,7 @@ simulated only; navigations and WebRTC outside CSP; history plaintext at rest.
 | 9 | Shared tier region restriction (EEA/CH/UK, Gemini terms) | **PASS, with listed gaps** | Worker `6beeb4b6`: 403 `region_restricted` before KV/provider, no logging of country/IP; can't see through VPNs/proxies, trusts geo-IP, fails open on missing/`XX`/`T1` |
 | 8 | Egress ledger visibility, chat history at rest (Phase 1, 2a, 2b, 2c) | **PASS, with listed gaps** | Worker echo live (`483afdc9`); history + Receipts UI in production (`785e99d2`, rollback `8c992a01`); every observed request reconciled to a ledger row on Chromium and Firefox; one real CORS preflight observed (CDP, Chromium) and paired with its POST, not recorded in the ledger by design; navigations/WebRTC outside CSP; history plaintext at rest; Safari unverified |
 | 11 | Public-repo history scan, privacy page facts, Anthropic (Phase 6, v1.0.1) | **PASS** | no secret in any commit; 3 privacy-page claims corrected + drift-tested; Anthropic BYOK verified live; HSTS low priority (`.dev` preload, unverified) |
+| 12 | Key safety (Phase 10, v1.6.0) | **2 GAPS FOUND — FIXED; PASS, with listed limits** | Worker canaries on every path (log/alert leak of non-key-shaped keys and pasted-key model ids fixed); invocation logs off; client canaries in Chromium/Firefox/production, 0 hits on 32-33 surfaces; key input uncontrolled + cleared on provider change; sinks hardened, CSP unchanged; gitleaks CI + hook, history clean; 0 advisories; key readable by the Worker in transit (not cryptographic) |
 
 **Status: audit complete, both gaps found this session are fixed, verified, and
 committed (`9ace2ff`).** Nothing outstanding from the approved plan. Re-confirmed

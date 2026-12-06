@@ -6,7 +6,7 @@ Claude reads this at the START of every new session to understand what happened 
 ---
 
 ## Project State
-**Last updated:** 2026-12-04 (v1.5.1, Session 48; the summary below predates v1.1 — see Sessions 43-46)
+**Last updated:** 2026-12-06 (v1.6.0, Session 49; the summary below predates v1.1 — see Sessions 43-49)
 **Current branch:** master (through Session 28's BYOK-Gemini model-default fix —
 see below)
 **Remote:** `github.com/Abhiram-0910/pocketrag` (private) — pushed through this
@@ -245,6 +245,31 @@ provider error text; the UI shows it verbatim with a per-code action (Step B). 6
   with the e5 vectors re-indexed documents now carry. Roll the Worker back alone, or go no
   further back than v1.1 (`ca72b358`).
 
+## Standing Rules — key safety (v1.6, Phase 10)
+
+- **Every Worker console line goes through `log()` in `worker/src/index.ts`**, which
+  `redact()`s the JSON (`worker/src/redact.ts`). Never call `console.*` directly in Worker
+  code (`privacyFacts.test.ts` counts it). Free text kept from a provider or the user
+  (messages, provider codes, model ids) is scrubbed in `classify()` against
+  `requestSecrets(env, apiKey)` before it is kept.
+- **A new route, provider or failure path gets a case in `worker/src/canary.test.ts`**; a new
+  client-visible error string goes into its `FIXED_COPY`. A new key-shaped provider prefix
+  goes into `redact.ts`'s pattern (and `redact.test.ts`).
+- **Keys travel in headers only**, never a URL or body (canary transport test).
+- **The BYOK key input stays uncontrolled** (no `value` prop: React would mirror the key
+  into the attribute) and outside any `<form>`; changing provider or switching own-key off
+  clears it. `e2e/step-k-key-canary.cjs` checks both.
+- **No raw-HTML sink besides the Gemini widget** (`htmlSinks.test.ts` inventory). Untrusted
+  links go through `safeExternalUrl`; the widget through `sanitizeGroundingHtml`.
+- **Workers Logs invocation logs stay off** unless what they store can be verified (the
+  wrangler token can't read the Observability API). `privacyFacts.test.ts` checks wrangler.jsonc.
+- **gitleaks:** fake keys in tests contain `CANARY` (allowlisted by value in `.gitleaks.toml`);
+  never allowlist by path. Enable the hook per clone: `git config core.hooksPath .githooks`.
+- **npm:** npm 10.9.8 hits an arborist bug on this lockfile — use `npx npm@11 install …`
+  (it skips install scripts unless approved; none are needed for build/test). jsdom is a
+  declared devDependency now. transformers stays at 4.2.0; `overrides` pin its Node-only
+  `adm-zip`/`sharp` to patched versions.
+
 ## Standing release gates (from Phase 6-E, Session 41 — later phases reference this)
 
 A production deploy is authorized only with these gates; any failed gate means stop and
@@ -267,7 +292,9 @@ roll back. Record every number in the session entry.
 7. **step-b, Chromium** against `vite preview`: exit 0, scenario count, `failures: []`.
 8. **step-c, Chromium and Firefox** against
    `npx wrangler pages dev dist --port 8788 --compatibility-date=2026-07-29`: exit 0, every
-   flow passing, 0 unmatched requests, 0 unexpected CSP violations.
+   flow passing, 0 unmatched requests, 0 unexpected CSP violations. (v1.6: run it with
+   `worker/node_modules/.bin/wrangler`, 4.171.0; the root has no wrangler of its own.)
+8b. **step-k (v1.6), Chromium and Firefox**, same server: exit 0, 12/12 flows, 0 canary hits.
 
 **Deploying**
 9. **Worker first, and only if `worker/` changed**: `cd worker && npx wrangler deploy`.
@@ -4839,6 +4866,75 @@ workerd's own stream internals; the IdentityTransformStream effect is only in th
 Playwright 1.65.2 installed `--no-save` and removed after.
 
 **Unverified:** Safari, a screen reader, the CPU median over many live calls (one call allowed).
+
+---
+
+### Session 49 — 2026-12-05 / 2026-12-06 (Claude Code) — Phase 10 (v1.6.0): key-safety audit and hardening
+**Goal:** prove by tests that a BYOK key and our secrets are never stored, logged, echoed,
+alerted, exported or sent anywhere but the provider call; fix leak paths; harden repo and
+dependencies; zero shared answer calls (fake canary keys only). Full write-up:
+SECURITY_REVIEW.md §12.
+
+**Built** (Worker `2ea67ae`, client `8ad2ef6`):
+- **A.** `worker/src/redact.ts` (exact secrets, then sk-/sk-ant-/AIza/xai-/gsk_/Bearer/
+  Discord webhook shapes; JSON-safe), one `log()` for every console line, Discord body
+  redacted whole. `canary.test.ts`: 209 cases (204 run), hostile provider echoing the key
+  everywhere, every route and refusal path. **Two leaks fixed** (old code fails 20 cases): a
+  thrown error quoting a non-key-shaped key (BYOK or `GEMINI_API_KEY`) was logged and alerted
+  verbatim; a model id that is a pasted key was too. Transport: Gemini `x-goog-api-key` (already),
+  OpenAI/Grok/OpenRouter Bearer, Anthropic `x-api-key`.
+- **B.** Observability API: `no_access_to_workers_observability` → invocation logs off, traces
+  off (live settings read back). `wrangler tail` during the production canary: method, URL, all
+  request headers incl. IP, `cf` (30 keys), our log lines; no body; canary 0 times.
+- **C.** `e2e/step-k-key-canary.cjs`. Key input uncontrolled (React had mirrored the key into
+  `value`), new-password/1Password/LastPass/Bitwarden ignore, neutral name, no form; provider
+  change / own-key off clears the key (it used to stay and go to the next provider's /models).
+- **D.** DOMPurify config (https-only, forced rel, no forms/frames/svg/math), `safeExternalUrl` +
+  `WebSources.tsx`, `htmlSinks.test.ts` (48: payloads per sink + sink inventory). CSP unchanged.
+- **E.** dist: no source maps, no secrets. gitleaks 8.30.1 over 125 commits: 2 fake test keys →
+  allowlisted by value → clean; working tree: only the gitignored `worker/.dev.vars`. CI workflow,
+  pre-commit hook (blocked a staged fake token), `.env` gitignored.
+- **F.** Root 12 advisories → 0, worker 10 → 0 (versions in SECURITY_REVIEW §12). jsdom declared
+  (implicit optional peer before; npm 11 doesn't install those). npm 10 `edgesOut` bug → npm 11.
+- **G.** Worker `EXPERIMENTAL_PROVIDERS` = grok, openrouter; parity test is equality.
+- **H.** SECURITY_REVIEW §12, README Security section, privacy page (+ drift tests).
+
+**Gates:** tsc 0 (root) and 0 (worker); oxlint exit 0; frontend **497/497** (was 448); Worker
+**783/783** (was 571); build + size guard; JS `index-DjrWNk9g.js` → `index-B2qZvZ-T.js`, CSS
+unchanged `index-cVBTQ3Lp.css`; `git diff 6158529 -- public/_headers` empty; step-b Chromium
+exit 0, 36 scenarios, 0 failures, 0 page errors; step-c Chromium and Firefox exit 0, 17/17, 29/29
+matched, 0 unexpected, 0 page errors, 5 streamed answers; **step-k** Chromium and Firefox exit 0,
+12/12, 0 hits on 33 / 32 surfaces, 12 Worker bodies with the key (expected), 75 / 74 postMessages.
+
+**Deployed:** Worker `2f683727` → **`3498c96b-76e6-465b-9e31-8631be081e0a`** (preflight 200,
+invalid 400, fake key `/models` 502 `key_rejected`). Pages `c6a29446` →
+**`90f64b8a-86e5-477e-8788-7ec87f0aa4bc`** (Production, `8ad2ef6`): CSP byte-identical 446 B,
+five headers, no Set-Cookie, serves `index-B2qZvZ-T.js`; smoke 0 Worker POSTs, 0 CSP, 0 page
+errors, no overflow 360/1280, key input attributes present and no value attribute. **Production
+canary** (fake `sk-proj-CANARYprod…`): `/models` and streamed `/answer` → 502 `key_rejected`,
+fixed copy, key in neither response's headers nor body, 0 times in tail. step-k against
+production (Worker mocked): 12/12, 0 hits. **Zero shared answer calls.**
+
+**Rollback** (either alone is safe: no wire change):
+```bash
+cd worker && npx wrangler rollback 2f683727-43d6-4f77-ac7f-545bdae69425 --message "Revert v1.6.0"
+npx wrangler whoami >/dev/null
+TOKEN=$(grep -oP '^oauth_token = "\K[^"]+' ~/.config/.wrangler/config/default.toml)
+curl -s -X POST -H "Authorization: Bearer $TOKEN" \
+  https://api.cloudflare.com/client/v4/accounts/da55acd99cee5a43df7d397dd80af4e3/pages/projects/pocketrag/deployments/c6a29446-8d00-421e-a415-b4b8bacbfcc0/rollback
+```
+(Unverified whether a Worker rollback also restores the old observability setting; after any
+rollback, read `/workers/scripts/pocketrag-answer/script-settings` and redeploy the config if
+`invocation_logs` came back on.)
+
+**Deviations:** gitleaks run from a checksum-verified binary (copied to `~/.local/bin`, hooks
+path set in this clone), not the gitleaks GitHub Action (license terms for orgs; the workflow
+downloads the same pinned binary). jsdom declared as a devDependency (same version as before) —
+needed because npm 11 dropped it. `npm run eval` not re-run after the Node-side overrides.
+Global Playwright 1.62.1 used (no install).
+
+**Unverified:** what Cloudflare's edge/analytics retain; Safari/WebKit; browser extensions;
+the GitHub settings (yours to enable).
 
 ---
 

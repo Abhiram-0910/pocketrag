@@ -965,6 +965,18 @@ Milestone 2 swapped in the real tokenizer. IndexedDB reads/writes happen on the
 
 ---
 
+### v1.6 (Phase 10): key safety
+- **`worker/src/redact.ts`** is the one redaction step (exact request secrets + key-shaped
+  patterns). `index.ts`'s `log()` is the only console writer; `classify()` scrubs kept provider/
+  user text against `requestSecrets()`. `canary.test.ts` is the proof; see SECURITY_REVIEW §12.
+- **Workers Logs:** invocation logs and traces off in `wrangler.jsonc`; only our `log()` lines
+  are persisted.
+- **BYOK key input** (`ByokPanel.tsx`) is uncontrolled and cleared on provider change.
+- **Untrusted HTML/links:** `sanitizeHtml.ts` (`sanitizeGroundingHtml`, `safeExternalUrl`),
+  `WebSources.tsx`; `htmlSinks.test.ts` holds the sink inventory.
+- **Repo:** `.gitleaks.toml`, `.github/workflows/gitleaks.yml`, `.githooks/pre-commit`;
+  `e2e/step-k-key-canary.cjs` for the client.
+
 ## Environment Variables Required
 ```bash
 # Frontend (repo root)

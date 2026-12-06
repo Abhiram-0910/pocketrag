@@ -309,13 +309,44 @@ jsDelivr downloads are real.
 [pocketrag.pages.dev/#privacy](https://pocketrag.pages.dev/#privacy), linked from the app
 and landing footers: what's stored in your browser, what leaves it, what the server keeps
 (per-IP daily counters, not hashed, expiring 24 hours after their last update; failure
-logs without request bodies; Cloudflare Workers Logs' per-request records, kept up to 7
-days), how to delete it, and short plain terms. Its lists are tested against the code,
+logs without request bodies, kept up to 7 days; per-request invocation logs are off), how to
+delete it, and short plain terms. Its lists are tested against the code,
 so they fail the build's tests if they drift.
 
 | 360 px | 1280 px |
 | --- | --- |
 | ![The privacy and terms page at 360px](docs/screenshots/privacy-360.png) | ![The privacy and terms page at 1280px](docs/screenshots/privacy-1280.png) |
+
+## Security
+
+What's checked, and how (details and per-path results in
+[SECURITY_REVIEW.md](SECURITY_REVIEW.md) §12):
+
+- **Your API key (bring your own key).** Kept in the tab's memory only. It is sent with
+  each request to PocketRAG's server (a Cloudflare Worker) over HTTPS, which passes it to
+  your provider in that provider's auth header and keeps it nowhere. That is enforced by
+  code and tests, not cryptography: the server can read the key while the request runs.
+  - Worker: `worker/src/canary.test.ts` sends fake keys through every route and refusal
+    path against a provider mock that echoes the key back in every way it can, and checks
+    console output, every outbound request (Discord alerts included), KV and the response.
+    The key turns up only in the provider's auth header. Every log line and alert goes
+    through one `redact()`.
+  - Browser: `e2e/step-k-key-canary.cjs` types a fake key and runs every flow that touches
+    it in Chromium and Firefox, then scans storage, IndexedDB, Cache Storage, cookies, the
+    URL, the DOM, console, every request, Receipts, history, the PDF export and Web Worker
+    messages. The key appears only in requests to the Worker. The key box is never written
+    to the page's HTML, is ignored by password managers, and is cleared when you change
+    provider.
+- **Untrusted HTML.** The only HTML injected into the page is Gemini's search-suggestion
+  widget, sanitized with DOMPurify (https-only links, no forms, frames or SVG) under a CSP
+  with no `unsafe-inline`; web source links must be https. Hostile-payload tests cover each
+  place untrusted text reaches the page (`src/lib/htmlSinks.test.ts`).
+- **Server logs.** Cloudflare's per-request invocation logs are off; only the server's own
+  key-free failure lines are kept, for up to 7 days.
+- **Repo.** gitleaks scans the full history in CI and staged changes in a pre-commit hook
+  (`git config core.hooksPath .githooks`). `npm audit` is clean for both packages.
+
+Not covered: what Cloudflare's edge keeps, browser extensions, Safari.
 
 ## Known limitations
 
