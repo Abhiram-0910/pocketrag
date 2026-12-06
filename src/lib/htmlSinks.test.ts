@@ -159,11 +159,11 @@ describe('raw-HTML sink inventory (src/, tests excluded)', () => {
   const hits = (pattern: RegExp) =>
     files.flatMap((f) => readFileSync(f, 'utf8').split('\n').flatMap((line, i) => (pattern.test(line) && !/^\s*(\/\/|\*)/.test(line) ? [`${f.slice(root.length + 1)}:${i + 1}`] : [])))
 
-  it('dangerouslySetInnerHTML only in QueryPanel (the grounding widget) and Markdown (v1.8 maths), each through its sanitizer', () => {
+  it('dangerouslySetInnerHTML only in TurnView (the grounding widget) and Markdown (v1.8 maths), each through its sanitizer', () => {
     const lines = hits(/dangerouslySetInnerHTML/)
-    expect(lines.map((l) => l.split(':')[0])).toEqual(['components/Markdown.tsx', 'components/QueryPanel.tsx', 'components/QueryPanel.tsx'])
-    const src = readFileSync(join(root, 'components/QueryPanel.tsx'), 'utf8')
-    expect(src.match(/__html: sanitizeGroundingHtml\(/g)).toHaveLength(2)
+    expect(lines.map((l) => l.split(':')[0])).toEqual(['components/Markdown.tsx', 'components/TurnView.tsx'])
+    const src = readFileSync(join(root, 'components/TurnView.tsx'), 'utf8')
+    expect(src.match(/__html: sanitizeGroundingHtml\(/g)).toHaveLength(1)
     const md = readFileSync(join(root, 'components/Markdown.tsx'), 'utf8')
     expect(md.match(/__html: renderMath\(/g)).toHaveLength(1)
     // renderMath = KaTeX (MathML output, trust off) then DOMPurify's MathML profile, no style attributes.

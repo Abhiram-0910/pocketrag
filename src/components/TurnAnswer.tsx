@@ -1,9 +1,9 @@
 import type { TurnRecord } from '../lib/historyDb'
 import { NOT_RETAINED_TEXT } from '../lib/answerCopy'
 import { AI_END, AI_START } from '../lib/markdown'
-import { answerStatus, LABEL_TEXT, splitAnswer, STATUS_TEXT, type AnswerStatus, type Paragraph, type ParagraphInfo, type Provenance } from '../lib/provenance'
+import { answerStatus, LABEL_TEXT, splitAnswer, type Paragraph, type ParagraphInfo, type Provenance } from '../lib/provenance'
 import { Markdown, type CiteProps } from './Markdown'
-import { StatusBanner } from './ui/StatusBanner'
+import { AnswerStatus } from './AnswerStatus'
 
 const KIND_CLASS: Record<Provenance, string> = {
   notes: 'border-emerald-500 dark:border-emerald-600',
@@ -17,14 +17,6 @@ const CHIP_CLASS: Record<Exclude<Provenance, 'plain'>, string> = {
   method: 'bg-amber-50 text-amber-900 ring-amber-300 dark:bg-amber-950 dark:text-amber-100 dark:ring-amber-800',
   ai: 'bg-violet-50 text-violet-900 ring-violet-300 dark:bg-violet-950 dark:text-violet-100 dark:ring-violet-800',
   uncited: 'bg-slate-50 text-slate-700 ring-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-600',
-}
-
-const STATUS_VARIANT: Record<AnswerStatus, 'success' | 'info' | 'warning'> = {
-  notes: 'success',
-  mixed: 'info',
-  ai: 'info',
-  nothing: 'warning',
-  device: 'info',
 }
 
 // An <ai> run's lines each carry their own markers, after any list or heading marker, so the
@@ -83,9 +75,7 @@ export function TurnAnswer({ turn, text, onCite }: { turn: TurnRecord; text: str
   return (
     <>
       {status && (
-        <StatusBanner variant={STATUS_VARIANT[status]}>
-          <span data-answer-status={status}>{STATUS_TEXT[status]}</span>
-        </StatusBanner>
+        <AnswerStatus status={status} />
       )}
       {text !== null && !infos && <p className="text-xs text-slate-500 dark:text-slate-400">Answered before v1.8: its paragraphs weren&apos;t checked against your notes.</p>}
       {turn.imageIncluded && <p className="text-xs text-slate-500 dark:text-slate-400">🖼️ A page image was included in this request.</p>}
