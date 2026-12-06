@@ -1,0 +1,19 @@
+# gitleaks config (v1.6, Phase 10): the default rules, plus an allowlist for the fake keys
+# the test suites and e2e scripts use on purpose. Allowlisted by the secret's own text, not by
+# path, so a real key pasted into a test file is still caught. Used by the CI workflow
+# (.github/workflows/gitleaks.yml) and the pre-commit hook (.githooks/pre-commit).
+title = "PocketRAG"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Known fake keys: canaries (worker/src/canary.test.ts, e2e/step-k-key-canary.cjs) and fixtures"
+regexTarget = "secret"
+regexes = [
+  '''CANARY''',
+  '''EXACTKEY''',
+  '''^key-12345678$''',
+  '''^user-supplied-key$''',
+  '''^your-[a-z-]+-here$''',
+]

@@ -133,7 +133,9 @@ export function PrivacyPage() {
           <li>
             <strong>Answering with your own key.</strong> The same content plus your API key goes to PocketRAG's server,
             which forwards it to the provider you chose. The server uses the key for that one request and doesn't save
-            it. Finding a model for your key sends only the key and the provider's name, the same way.
+            it. Finding a model for your key sends only the key and the provider's name, the same way. The key travels
+            over HTTPS and the server can read it while the request runs: what keeps it out of logs, alerts, storage
+            and error messages is the server's code and the tests that check it, not encryption the server can't undo.
           </li>
           <li>
             <strong>Handwritten or scanned notes (OCR).</strong> After you confirm for each file, the whole file goes
@@ -219,11 +221,11 @@ export function PrivacyPage() {
             content.
           </li>
           <li>
-            <strong>Cloudflare request logs.</strong> Cloudflare Workers Logs is turned on for every request to the
-            server: Cloudflare records each request's method, URL, response status and the details it attaches (which
-            can include your IP address and approximate location), along with the failure logs above, and deletes them
-            after at most 7 days. Cloudflare also keeps its own logs and analytics for the site and the server under
-            its own privacy policy.
+            <strong>Cloudflare request logs.</strong> The server's per-request invocation logs are switched off, so
+            Workers Logs keeps only the failure logs above, for at most 7 days. Cloudflare still handles every request
+            at its edge (your IP address, approximate location, the URL and headers) and keeps its own logs and
+            analytics for the site and the server, such as request counts and processing time, under its own privacy
+            policy. We can't see inside those.
           </li>
         </ul>
       </section>

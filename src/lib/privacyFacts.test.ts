@@ -136,11 +136,20 @@ describe('privacy page facts', () => {
     expect(page).toContain('OCR request failed.')
   })
 
-  it('Workers Logs records every request (observability on, sampling 1)', () => {
+  it('Workers Logs: invocation logs off, traces off, only our own console lines kept (v1.6)', () => {
     const wrangler = readFileSync(join(root, '../worker/wrangler.jsonc'), 'utf8')
-    expect(wrangler).toMatch(/"observability":\s*\{\s*"enabled":\s*true,\s*"head_sampling_rate":\s*1\s*\}/)
-    expect(page).toContain('Workers Logs is turned on for every request')
+    expect(wrangler).toContain('"logs": { "enabled": true, "invocation_logs": false }')
+    expect(wrangler).toContain('"traces": { "enabled": false }')
+    expect(page).toContain('invocation logs are switched off')
     expect(page).toContain('at most 7 days')
+    // Every console line the Worker writes goes through one redacting helper.
+    const index = workerFile('index.ts')
+    expect(index.match(/\bconsole[.[]/g)).toEqual(['console['])
+    expect(index).toContain('console[level](redact(JSON.stringify(entry)))')
+  })
+
+  it('says the BYOK key is protected by code and tests, not encryption', () => {
+    expect(page).toContain('is the server&#x27;s code and the tests that check it, not encryption')
   })
 
   it('models and the ONNX runtime both land in Cache Storage "transformers-cache"', () => {

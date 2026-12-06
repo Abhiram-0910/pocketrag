@@ -28,8 +28,6 @@ type PanelError = TaxonomyResult & { action?: FailureAction | null }
 // classifyStatus) and shown as that code's fixed copy; only a failure the Worker can't
 // classify gets the "isn't fully supported yet" copy. Must be a subset of
 // worker/src/validate.ts's EXPERIMENTAL_PROVIDERS (experimentalProviders.test.ts).
-// Anthropic was live-verified in Phase 6 (v1.0.1); the Worker's copy still lists it until
-// the next Worker deploy.
 const EXPERIMENTAL_PROVIDERS: Provider[] = ['grok', 'openrouter']
 
 /**
@@ -77,14 +75,25 @@ export function ByokPanel({ onChange, ref }: ByokPanelProps) {
     focus()?.focus()
   }
 
+  // v1.6: switching own-key off or changing provider drops the typed key too, not just the
+  // found model — a key left in the box would otherwise go to the next provider's /models
+  // (an OpenAI key sent to Google) on the next "Find a model".
+  const clearKey = () => {
+    setApiKey('')
+    setShowKey(false)
+    if (keyInputRef.current) keyInputRef.current.value = ''
+  }
+
   const handleToggle = (next: boolean) => {
     setUseOwnKey(next)
+    clearKey()
     resetPicker()
   }
 
-  // A changed provider or key invalidates the found model.
+  // A changed provider invalidates the key and the found model; a changed key, the model.
   const handleProviderChange = (next: Provider) => {
     setProvider(next)
+    clearKey()
     resetPicker()
   }
 
@@ -215,10 +224,22 @@ export function ByokPanel({ onChange, ref }: ByokPanelProps) {
                 ref={keyInputRef}
                 aria-label={`${PROVIDER_LABELS[provider]} API key`}
                 type={showKey ? 'text' : 'password'}
-                value={apiKey}
+                // Uncontrolled on purpose (v1.6): a controlled input has React mirror the key into
+                // the value attribute, i.e. into the serialized DOM and within reach of CSS
+                // attribute selectors. The state copy is for logic only; clearKey() empties the box.
                 onChange={(e) => handleApiKeyChange(e.target.value)}
                 placeholder={`${PROVIDER_LABELS[provider]} API key`}
-                autoComplete="off"
+                // v1.6: keep the key out of password managers, autofill, spellcheck services
+                // and autocorrect. Neutral name; no <form>, so nothing ever submits it.
+                name="byok-credential"
+                autoComplete="new-password"
+                spellCheck={false}
+                autoCapitalize="off"
+                autoCorrect="off"
+                data-1p-ignore=""
+                data-lpignore="true"
+                data-bwignore="true"
+                data-form-type="other"
                 className="min-h-11 w-full rounded border border-slate-300 py-1.5 pr-9 pl-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
               <button

@@ -3,9 +3,7 @@ import byokPanelSource from './ByokPanel.tsx?raw'
 import { EXPERIMENTAL_PROVIDERS as WORKER_EXPERIMENTAL } from '../../worker/src/validate'
 
 // The Worker keeps its own copy (picks the "isn't fully supported yet" copy and gates
-// Discord alerts); ByokPanel's drives the "(Experimental)" label. The label may drop a
-// provider before the Worker does (a Pages-only promotion: Anthropic in v1.0.1, Worker
-// unchanged), never the reverse. Read from source rather than exported, since exporting a
+// Discord alerts); ByokPanel's drives the "(Experimental)" label. They must be equal. Read from source rather than exported, since exporting a
 // non-component array from ByokPanel.tsx breaks Fast Refresh.
 function frontendExperimentalProviders(): string[] {
   const match = byokPanelSource.match(/const EXPERIMENTAL_PROVIDERS: Provider\[\] = \[([^\]]*)\]/)
@@ -14,10 +12,10 @@ function frontendExperimentalProviders(): string[] {
 }
 
 describe('EXPERIMENTAL_PROVIDERS', () => {
-  it("ByokPanel.tsx's list is a subset of worker/src/validate.ts's", () => {
+  it("ByokPanel.tsx's list equals worker/src/validate.ts's (v1.6: parity restored)", () => {
     const frontend = frontendExperimentalProviders()
     expect(frontend.length).toBeGreaterThan(0)
-    for (const p of frontend) expect(WORKER_EXPERIMENTAL).toContain(p)
+    expect([...frontend].sort()).toEqual([...WORKER_EXPERIMENTAL].sort())
   })
 
   it('Anthropic is verified (Phase 6): no Experimental label', () => {

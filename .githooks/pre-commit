@@ -1,0 +1,9 @@
+#!/bin/sh
+# Blocks a commit whose staged changes contain a secret (gitleaks, .gitleaks.toml).
+# Enable once per clone:  git config core.hooksPath .githooks
+# Without gitleaks on PATH it warns and lets the commit through; CI (gitleaks.yml) still scans.
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks not installed, staged changes not scanned (CI still scans)." >&2
+  exit 0
+fi
+exec gitleaks git --pre-commit --staged --redact --no-banner --verbose .

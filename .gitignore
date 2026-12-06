@@ -27,3 +27,7 @@ dist-ssr
 
 # Eval model downloads (npm run eval)
 eval/.cache/
+
+# Secrets: local env files (the committed .env.development/.env.production hold only the public API URL)
+.env
+.env.*.local

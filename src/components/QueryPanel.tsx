@@ -15,6 +15,7 @@ import { getWebSearchEnabled, setWebSearchEnabled } from '../lib/webSearchSettin
 import { getDeviceOnly, setDeviceOnly } from '../lib/deviceOnlySetting'
 import { renderPageToImage } from '../lib/pageRender'
 import { sanitizeGroundingHtml } from '../lib/sanitizeHtml'
+import { WebSources } from './WebSources'
 import { buildConversationPdf, type ExportSource } from '../lib/pdfExport'
 import { canRunQuery } from '../lib/queryScope'
 import { classify, classifyEmbeddingError, type TaxonomyResult } from '../lib/errorTaxonomy'
@@ -1076,25 +1077,7 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
                 {leaf.docLabels.map((d) => `Doc ${d.label} = ${titleFor(d.documentId)}`).join(' · ')}
               </p>
             )}
-            {grounded?.webSources && grounded.webSources.length > 0 && (
-              <div className="text-xs text-slate-500 dark:text-slate-400">
-                <p>🌐 Includes results from a live web search:</p>
-                <ul className="ml-4 list-disc">
-                  {grounded.webSources.map((source, i) => (
-                    <li key={i}>
-                      <a
-                        href={source.uri}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-blue-600 underline dark:text-blue-400"
-                      >
-                        {source.title}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            {grounded?.webSources && grounded.webSources.length > 0 && <WebSources sources={grounded.webSources} />}
             {grounded?.searchEntryPointHtml && (
               // Google's Grounding ToS (ai.google.dev/gemini-api/terms#grounding-with-
               // google-search) requires displaying this "Search Suggestions" widget
@@ -1200,23 +1183,7 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
                       </p>
                     )}
                     {groundedSession.get(turn.id)?.webSources?.length ? (
-                      <div className="text-xs text-slate-500 dark:text-slate-400">
-                        <p>🌐 Includes results from a live web search:</p>
-                        <ul className="ml-4 list-disc">
-                          {groundedSession.get(turn.id)?.webSources?.map((source, i) => (
-                            <li key={i}>
-                              <a
-                                href={source.uri}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-blue-600 underline dark:text-blue-400"
-                              >
-                                {source.title}
-                              </a>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
+                      <WebSources sources={groundedSession.get(turn.id)!.webSources!} />
                     ) : null}
                     {groundedSession.get(turn.id)?.searchEntryPointHtml && (
                       <div
