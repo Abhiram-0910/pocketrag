@@ -59,6 +59,7 @@ describe('attemptAnswer', () => {
       undefined,
       undefined,
       undefined,
+      undefined,
     )
   })
 
@@ -79,6 +80,7 @@ describe('attemptAnswer', () => {
       undefined,
       undefined,
       undefined,
+      undefined,
     )
 
     await attemptAnswer(fetchAnswer, 'q', CHUNKS, SHARED_CONFIG, 60_000)
@@ -89,6 +91,7 @@ describe('attemptAnswer', () => {
       expect.any(AbortSignal),
       [],
       [],
+      undefined,
       undefined,
       undefined,
       undefined,
@@ -114,6 +117,7 @@ describe('attemptAnswer', () => {
       undefined,
       undefined,
       undefined,
+      undefined,
     )
 
     await attemptAnswer(fetchAnswer, 'q', CHUNKS, SHARED_CONFIG, 60_000)
@@ -124,6 +128,7 @@ describe('attemptAnswer', () => {
       expect.any(AbortSignal),
       [],
       [],
+      undefined,
       undefined,
       undefined,
       undefined,
@@ -149,6 +154,7 @@ describe('attemptAnswer', () => {
       undefined,
       undefined,
       undefined,
+      undefined,
     )
 
     await attemptAnswer(fetchAnswer, 'q', CHUNKS, SHARED_CONFIG, 60_000)
@@ -159,6 +165,7 @@ describe('attemptAnswer', () => {
       expect.any(AbortSignal),
       [],
       [],
+      undefined,
       undefined,
       undefined,
       undefined,
@@ -194,6 +201,7 @@ describe('attemptAnswer', () => {
         true,
         undefined,
         undefined,
+        undefined,
       )
 
       await attemptAnswer(fetchAnswer, 'q', CHUNKS, SHARED_CONFIG, 60_000)
@@ -204,6 +212,7 @@ describe('attemptAnswer', () => {
         expect.any(AbortSignal),
         [],
         [],
+        undefined,
         undefined,
         undefined,
         undefined,

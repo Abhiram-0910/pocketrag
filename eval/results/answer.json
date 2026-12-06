@@ -1,0 +1,852 @@
+{
+  "instant": {
+    "positive": [
+      {
+        "doc": "ids",
+        "q": "ids.pdf question-unit title (PDF text, not stored)",
+        "instant": "question 4",
+        "best": {
+          "unit": "question 4",
+          "unitCover": 1,
+          "questionCover": 1,
+          "numbersMatch": 1,
+          "topicWords": 3,
+          "numbers": 0
+        }
+      },
+      {
+        "doc": "ids",
+        "q": "ids.pdf question-unit title (PDF text, not stored)",
+        "instant": "question 7",
+        "best": {
+          "unit": "question 7",
+          "unitCover": 1,
+          "questionCover": 1,
+          "numbersMatch": 1,
+          "topicWords": 9,
+          "numbers": 0
+        }
+      },
+      {
+        "doc": "ids",
+        "q": "ids.pdf question-unit title (PDF text, not stored)",
+        "instant": "question 11",
+        "best": {
+          "unit": "question 11",
+          "unitCover": 1,
+          "questionCover": 1,
+          "numbersMatch": 1,
+          "topicWords": 6,
+          "numbers": 0
+        }
+      },
+      {
+        "doc": "ids",
+        "q": "ids.pdf question-unit title (PDF text, not stored)",
+        "instant": "question 3",
+        "best": {
+          "unit": "question 3",
+          "unitCover": 1,
+          "questionCover": 1,
+          "numbersMatch": 1,
+          "topicWords": 5,
+          "numbers": 0
+        }
+      },
+      {
+        "doc": "ids",
+        "q": "ids.pdf question-unit title (PDF text, not stored)",
+        "instant": "question 9",
+        "best": {
+          "unit": "question 9",
+          "unitCover": 1,
+          "questionCover": 1,
+          "numbersMatch": 1,
+          "topicWords": 3,
+          "numbers": 0
+        }
+      },
+      {
+        "doc": "ids",
+        "q": "ids.pdf question-unit title (PDF text, not stored)",
+        "instant": "question 6",
+        "best": {
+          "unit": "question 6",
+          "unitCover": 1,
+          "questionCover": 1,
+          "numbersMatch": 1,
+          "topicWords": 4,
+          "numbers": 0
+        }
+      },
+      {
+        "doc": "ids",
+        "q": "ids.pdf question-unit title (PDF text, not stored)",
+        "instant": "question 1",
+        "best": {
+          "unit": "question 1",
+          "unitCover": 1,
+          "questionCover": 1,
+          "numbersMatch": 1,
+          "topicWords": 3,
+          "numbers": 0
+        }
+      },
+      {
+        "doc": "ids",
+        "q": "ids.pdf question-unit title (PDF text, not stored)",
+        "instant": "question 2",
+        "best": {
+          "unit": "question 2",
+          "unitCover": 1,
+          "questionCover": 1,
+          "numbersMatch": 1,
+          "topicWords": 5,
+          "numbers": 0
+        }
+      },
+      {
+        "doc": "ids",
+        "q": "ids.pdf question-unit title (PDF text, not stored)",
+        "instant": "question 5",
+        "best": {
+          "unit": "question 5",
+          "unitCover": 1,
+          "questionCover": 1,
+          "numbersMatch": 1,
+          "topicWords": 8,
+          "numbers": 0
+        }
+      },
+      {
+        "doc": "math",
+        "q": "Use the definition of derivative to find f'(2) for f(x) = x + 1/x",
+        "instant": "problem 3",
+        "best": {
+          "unit": "problem 3",
+          "unitCover": 1,
+          "questionCover": 1,
+          "numbersMatch": 1,
+          "topicWords": 1,
+          "numbers": 2
+        }
+      },
+      {
+        "doc": "math",
+        "q": "Suppose that f(x) and g(x) are differentiable functions and that h(x) = f(x)g(x). Using the table of values h(1) = 24, g(1) = 6, f'(1) = -2, h'(1) = 20, find g'(1).",
+        "instant": "problem 9",
+        "best": {
+          "unit": "problem 9",
+          "unitCover": 0.712,
+          "questionCover": 1,
+          "numbersMatch": 1,
+          "topicWords": 5,
+          "numbers": 9
+        }
+      },
+      {
+        "doc": "math",
+        "q": "Given F(x) = f^2(g(x)), g(1) = 2, g'(1) = 3, f(2) = 4, and f'(2) = 5, find F'(1).",
+        "instant": "problem 10",
+        "best": {
+          "unit": "problem 10",
+          "unitCover": 1,
+          "questionCover": 1,
+          "numbersMatch": 1,
+          "topicWords": 1,
+          "numbers": 10
+        }
+      }
+    ],
+    "paraphrase": [
+      {
+        "doc": "ids",
+        "q": "Data cube aggregation",
+        "instant": "question 1",
+        "best": {
+          "unit": "question 1",
+          "unitCover": 1,
+          "questionCover": 1,
+          "numbersMatch": 1,
+          "topicWords": 3,
+          "numbers": 0
+        }
+      },
+      {
+        "doc": "ids",
+        "q": "Explain Principal Component Analysis (PCA)",
+        "instant": "question 6",
+        "best": {
+          "unit": "question 6",
+          "unitCover": 1,
+          "questionCover": 1,
+          "numbersMatch": 1,
+          "topicWords": 4,
+          "numbers": 0
+        }
+      },
+      {
+        "doc": "ids",
+        "q": "What are mathematical functions in R? Short notes",
+        "instant": null,
+        "best": {
+          "unit": "question 9",
+          "unitCover": 0.595,
+          "questionCover": 1,
+          "numbersMatch": 1,
+          "topicWords": 2,
+          "numbers": 0
+        }
+      },
+      {
+        "doc": "math",
+        "q": "Find f'(2) for f(x) = x + 1/x using the definition of the derivative",
+        "instant": "problem 3",
+        "best": {
+          "unit": "problem 3",
+          "unitCover": 1,
+          "questionCover": 1,
+          "numbersMatch": 1,
+          "topicWords": 1,
+          "numbers": 2
+        }
+      },
+      {
+        "doc": "math",
+        "q": "If F(x) = f^2(g(x)) with g(1) = 2, g'(1) = 3, f(2) = 4 and f'(2) = 5, what is F'(1)?",
+        "instant": null,
+        "best": {
+          "unit": "problem 10",
+          "unitCover": 0.019,
+          "questionCover": 1,
+          "numbersMatch": 0,
+          "topicWords": 1,
+          "numbers": 10
+        }
+      },
+      {
+        "doc": "math",
+        "q": "h(x) = f(x)g(x) for differentiable functions f and g. With h(1) = 24, g(1) = 6, f'(1) = -2 and h'(1) = 20, find g'(1) using the table of values.",
+        "instant": "problem 9",
+        "best": {
+          "unit": "problem 9",
+          "unitCover": 0.582,
+          "questionCover": 1,
+          "numbersMatch": 1,
+          "topicWords": 4,
+          "numbers": 9
+        }
+      }
+    ],
+    "nearMiss": [
+      {
+        "doc": "ids",
+        "q": "What are the disadvantages of data cube aggregation?",
+        "instant": null,
+        "best": {
+          "unit": "question 1",
+          "unitCover": 1,
+          "questionCover": 0.64,
+          "numbersMatch": 1,
+          "topicWords": 4,
+          "numbers": 0
+        }
+      },
+      {
+        "doc": "ids",
+        "q": "Compare data cube aggregation with principal component analysis",
+        "instant": null,
+        "best": {
+          "unit": "question 6",
+          "unitCover": 0.766,
+          "questionCover": 0.387,
+          "numbersMatch": 1,
+          "topicWords": 7,
+          "numbers": 0
+        }
+      },
+      {
+        "doc": "ids",
+        "q": "Write R code that performs data cube aggregation on a data frame",
+        "instant": null,
+        "best": {
+          "unit": "question 1",
+          "unitCover": 1,
+          "questionCover": 0.334,
+          "numbersMatch": 1,
+          "topicWords": 6,
+          "numbers": 0
+        }
+      },
+      {
+        "doc": "ids",
+        "q": "What is factor analysis in statistics?",
+        "instant": null,
+        "best": {
+          "unit": "question 4",
+          "unitCover": 0.304,
+          "questionCover": 0.285,
+          "numbersMatch": 1,
+          "topicWords": 3,
+          "numbers": 0
+        }
+      },
+      {
+        "doc": "ids",
+        "q": "How do you merge two data frames in R?",
+        "instant": null,
+        "best": {
+          "unit": "question 7",
+          "unitCover": 0.228,
+          "questionCover": 0.412,
+          "numbersMatch": 1,
+          "topicWords": 5,
+          "numbers": 0
+        }
+      },
+      {
+        "doc": "math",
+        "q": "Use the definition of derivative to find f'(3) for f(x) = x + 1/x",
+        "instant": null,
+        "best": {
+          "unit": "problem 3",
+          "unitCover": 1,
+          "questionCover": 1,
+          "numbersMatch": 0,
+          "topicWords": 1,
+          "numbers": 2
+        }
+      },
+      {
+        "doc": "math",
+        "q": "Use the definition of derivative to find f'(2) for f(x) = x + 2/x",
+        "instant": null,
+        "best": {
+          "unit": "problem 3",
+          "unitCover": 1,
+          "questionCover": 1,
+          "numbersMatch": 0,
+          "topicWords": 1,
+          "numbers": 2
+        }
+      },
+      {
+        "doc": "math",
+        "q": "Use the definition of derivative to find f'(2) for f(x) = x^2 + 1/x",
+        "instant": null,
+        "best": {
+          "unit": "problem 3",
+          "unitCover": 1,
+          "questionCover": 1,
+          "numbersMatch": 0,
+          "topicWords": 1,
+          "numbers": 3
+        }
+      },
+      {
+        "doc": "math",
+        "q": "Given F(x) = f^2(g(x)), g(1) = 2, g'(1) = 3, f(2) = 4, and f'(2) = 6, find F'(1).",
+        "instant": null,
+        "best": {
+          "unit": "problem 10",
+          "unitCover": 1,
+          "questionCover": 1,
+          "numbersMatch": 0,
+          "topicWords": 1,
+          "numbers": 10
+        }
+      },
+      {
+        "doc": "math",
+        "q": "Given F(x) = f^3(g(x)), g(1) = 2, g'(1) = 3, f(2) = 4, and f'(2) = 5, find F'(1).",
+        "instant": null,
+        "best": {
+          "unit": "problem 10",
+          "unitCover": 1,
+          "questionCover": 1,
+          "numbersMatch": 0,
+          "topicWords": 1,
+          "numbers": 10
+        }
+      }
+    ],
+    "general": [
+      {
+        "doc": "ids",
+        "q": "What is a factor in R and how do you summarize it?",
+        "instant": null,
+        "best": {
+          "unit": "question 4",
+          "unitCover": 0.304,
+          "questionCover": 0.245,
+          "numbersMatch": 1,
+          "topicWords": 3,
+          "numbers": 0
+        }
+      },
+      {
+        "doc": "ids",
+        "q": "How do you merge two lists in R?",
+        "instant": null,
+        "best": {
+          "unit": "question 7",
+          "unitCover": 0.345,
+          "questionCover": 0.693,
+          "numbersMatch": 1,
+          "topicWords": 4,
+          "numbers": 0
+        }
+      },
+      {
+        "doc": "ids",
+        "q": "Explain relational and logical operators in R",
+        "instant": null,
+        "best": {
+          "unit": "question 11",
+          "unitCover": 0.424,
+          "questionCover": 1,
+          "numbersMatch": 1,
+          "topicWords": 3,
+          "numbers": 0
+        }
+      },
+      {
+        "doc": "ids",
+        "q": "What is function scoping in R?",
+        "instant": null,
+        "best": {
+          "unit": "question 3",
+          "unitCover": 0.375,
+          "questionCover": 1,
+          "numbersMatch": 1,
+          "topicWords": 2,
+          "numbers": 0
+        }
+      },
+      {
+        "doc": "ids",
+        "q": "Which mathematical functions does R provide?",
+        "instant": null,
+        "best": {
+          "unit": "question 9",
+          "unitCover": 0.595,
+          "questionCover": 0.648,
+          "numbersMatch": 1,
+          "topicWords": 3,
+          "numbers": 0
+        }
+      },
+      {
+        "doc": "ids",
+        "q": "What are the steps of Principal Component Analysis?",
+        "instant": null,
+        "best": {
+          "unit": "question 6",
+          "unitCover": 0.766,
+          "questionCover": 0.582,
+          "numbersMatch": 1,
+          "topicWords": 4,
+          "numbers": 0
+        }
+      },
+      {
+        "doc": "ids",
+        "q": "What is data visualization?",
+        "instant": null,
+        "best": {
+          "unit": "question 2",
+          "unitCover": 0.23,
+          "questionCover": 1,
+          "numbersMatch": 1,
+          "topicWords": 2,
+          "numbers": 0
+        }
+      },
+      {
+        "doc": "ids",
+        "q": "Explain pixel-oriented visualization techniques",
+        "instant": null,
+        "best": {
+          "unit": "question 5",
+          "unitCover": 0.536,
+          "questionCover": 1,
+          "numbersMatch": 1,
+          "topicWords": 4,
+          "numbers": 0
+        }
+      },
+      {
+        "doc": "ids",
+        "q": "What is an apex cuboid?",
+        "instant": null,
+        "best": {
+          "unit": "question 1",
+          "unitCover": 0,
+          "questionCover": 0,
+          "numbersMatch": 1,
+          "topicWords": 2,
+          "numbers": 0
+        }
+      }
+    ]
+  },
+  "lexical": {
+    "positives": 82,
+    "negatives": 82,
+    "positive": {
+      "min": 0,
+      "p05": 0.502,
+      "p10": 0.717,
+      "median": 0.922
+    },
+    "negative": {
+      "max": 0.764,
+      "p95": 0.569,
+      "p90": 0.478,
+      "median": 0.227
+    },
+    "histogram": [
+      {
+        "bin": 0,
+        "positive": 3,
+        "negative": 10
+      },
+      {
+        "bin": 0.1,
+        "positive": 0,
+        "negative": 24
+      },
+      {
+        "bin": 0.2,
+        "positive": 1,
+        "negative": 25
+      },
+      {
+        "bin": 0.3,
+        "positive": 0,
+        "negative": 11
+      },
+      {
+        "bin": 0.4,
+        "positive": 0,
+        "negative": 4
+      },
+      {
+        "bin": 0.5,
+        "positive": 2,
+        "negative": 5
+      },
+      {
+        "bin": 0.6,
+        "positive": 2,
+        "negative": 2
+      },
+      {
+        "bin": 0.7,
+        "positive": 7,
+        "negative": 1
+      },
+      {
+        "bin": 0.8,
+        "positive": 18,
+        "negative": 0
+      },
+      {
+        "bin": 0.9,
+        "positive": 49,
+        "negative": 0
+      }
+    ],
+    "answers": [
+      {
+        "doc": "ids",
+        "q": "ids.pdf question-unit title (PDF text, not stored)",
+        "paragraphs": 9,
+        "citedSupported": 3,
+        "kinds": [
+          "uncited",
+          "plain",
+          "notes",
+          "plain",
+          "plain",
+          "notes",
+          "plain",
+          "plain",
+          "notes"
+        ]
+      },
+      {
+        "doc": "ids",
+        "q": "ids.pdf question-unit title (PDF text, not stored)",
+        "paragraphs": 6,
+        "citedSupported": 3,
+        "kinds": [
+          "uncited",
+          "notes",
+          "notes",
+          "notes",
+          "uncited",
+          "uncited"
+        ]
+      },
+      {
+        "doc": "ids",
+        "q": "ids.pdf question-unit title (PDF text, not stored)",
+        "paragraphs": 12,
+        "citedSupported": 9,
+        "kinds": [
+          "plain",
+          "notes",
+          "notes",
+          "notes",
+          "plain",
+          "plain",
+          "notes",
+          "notes",
+          "notes",
+          "notes",
+          "notes",
+          "notes"
+        ]
+      },
+      {
+        "doc": "ids",
+        "q": "ids.pdf question-unit title (PDF text, not stored)",
+        "paragraphs": 16,
+        "citedSupported": 12,
+        "kinds": [
+          "uncited",
+          "notes",
+          "notes",
+          "notes",
+          "notes",
+          "plain",
+          "notes",
+          "notes",
+          "notes",
+          "plain",
+          "notes",
+          "notes",
+          "plain",
+          "notes",
+          "notes",
+          "notes"
+        ]
+      },
+      {
+        "doc": "ids",
+        "q": "ids.pdf question-unit title (PDF text, not stored)",
+        "paragraphs": 11,
+        "citedSupported": 8,
+        "kinds": [
+          "plain",
+          "notes",
+          "plain",
+          "plain",
+          "notes",
+          "notes",
+          "notes",
+          "notes",
+          "notes",
+          "notes",
+          "notes"
+        ]
+      },
+      {
+        "doc": "ids",
+        "q": "ids.pdf question-unit title (PDF text, not stored)",
+        "paragraphs": 8,
+        "citedSupported": 8,
+        "kinds": [
+          "notes",
+          "notes",
+          "notes",
+          "notes",
+          "notes",
+          "notes",
+          "notes",
+          "notes"
+        ]
+      },
+      {
+        "doc": "ids",
+        "q": "ids.pdf question-unit title (PDF text, not stored)",
+        "paragraphs": 2,
+        "citedSupported": 2,
+        "kinds": [
+          "notes",
+          "notes"
+        ]
+      },
+      {
+        "doc": "ids",
+        "q": "ids.pdf question-unit title (PDF text, not stored)",
+        "paragraphs": 5,
+        "citedSupported": 3,
+        "kinds": [
+          "plain",
+          "notes",
+          "plain",
+          "notes",
+          "notes"
+        ]
+      },
+      {
+        "doc": "ids",
+        "q": "ids.pdf question-unit title (PDF text, not stored)",
+        "paragraphs": 3,
+        "citedSupported": 2,
+        "kinds": [
+          "uncited",
+          "notes",
+          "notes"
+        ]
+      },
+      {
+        "doc": "ids",
+        "q": "What is a factor in R and how do you summarize it?",
+        "paragraphs": 4,
+        "citedSupported": 2,
+        "kinds": [
+          "plain",
+          "notes",
+          "plain",
+          "notes"
+        ]
+      },
+      {
+        "doc": "ids",
+        "q": "How do you merge two lists in R?",
+        "paragraphs": 4,
+        "citedSupported": 4,
+        "kinds": [
+          "notes",
+          "notes",
+          "notes",
+          "notes"
+        ]
+      },
+      {
+        "doc": "ids",
+        "q": "Explain relational and logical operators in R",
+        "paragraphs": 10,
+        "citedSupported": 8,
+        "kinds": [
+          "notes",
+          "notes",
+          "notes",
+          "notes",
+          "plain",
+          "notes",
+          "notes",
+          "uncited",
+          "notes",
+          "notes"
+        ]
+      },
+      {
+        "doc": "ids",
+        "q": "What is function scoping in R?",
+        "paragraphs": 1,
+        "citedSupported": 1,
+        "kinds": [
+          "notes"
+        ]
+      },
+      {
+        "doc": "ids",
+        "q": "Which mathematical functions does R provide?",
+        "paragraphs": 3,
+        "citedSupported": 2,
+        "kinds": [
+          "notes",
+          "uncited",
+          "notes"
+        ]
+      },
+      {
+        "doc": "ids",
+        "q": "What are the steps of Principal Component Analysis?",
+        "paragraphs": 4,
+        "citedSupported": 3,
+        "kinds": [
+          "uncited",
+          "notes",
+          "notes",
+          "notes"
+        ]
+      },
+      {
+        "doc": "ids",
+        "q": "What is data visualization?",
+        "paragraphs": 1,
+        "citedSupported": 1,
+        "kinds": [
+          "notes"
+        ]
+      },
+      {
+        "doc": "ids",
+        "q": "Explain pixel-oriented visualization techniques",
+        "paragraphs": 5,
+        "citedSupported": 5,
+        "kinds": [
+          "notes",
+          "notes",
+          "notes",
+          "notes",
+          "notes"
+        ]
+      },
+      {
+        "doc": "ids",
+        "q": "What is an apex cuboid?",
+        "paragraphs": 1,
+        "citedSupported": 1,
+        "kinds": [
+          "notes"
+        ]
+      },
+      {
+        "doc": "math",
+        "q": "Use the definition of derivative to find f'(2) for f(x) = x + 1/x",
+        "paragraphs": 9,
+        "citedSupported": 2,
+        "kinds": [
+          "notes",
+          "notes",
+          "ai",
+          "ai",
+          "ai",
+          "ai",
+          "ai",
+          "ai",
+          "ai"
+        ]
+      },
+      {
+        "doc": "math",
+        "q": "Suppose that f(x) and g(x) are differentiable functions and that h(x) = f(x)g(x). Using the table of values h(1) = 24, g(1) = 6, f'(1) = -2, h'(1) = 20, find g'(1).",
+        "paragraphs": 5,
+        "citedSupported": 1,
+        "kinds": [
+          "notes",
+          "uncited",
+          "uncited",
+          "ai",
+          "uncited"
+        ]
+      },
+      {
+        "doc": "math",
+        "q": "Given F(x) = f^2(g(x)), g(1) = 2, g'(1) = 3, f(2) = 4, and f'(2) = 5, find F'(1).",
+        "paragraphs": 2,
+        "citedSupported": 2,
+        "kinds": [
+          "method",
+          "notes"
+        ]
+      }
+    ]
+  }
+}

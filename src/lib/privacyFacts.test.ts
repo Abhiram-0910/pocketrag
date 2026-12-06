@@ -6,7 +6,10 @@ import { describe, expect, it } from 'vitest'
 import { PrivacyPage } from '../components/PrivacyPage'
 import { ALLOWED_DESTINATIONS } from './allowedDestinations'
 import { PROVIDERS, PROVIDER_HOSTS } from './models'
-import { LOCAL_STORAGE_KEYS, REGION_RESTRICTED_COUNTRIES, SHARED_MODEL } from './privacyFacts'
+import { ANSWER_DOCUMENT_CHARS, ANSWER_PASSAGE_CHARS, ANSWER_PASSAGES, LOCAL_STORAGE_KEYS, REGION_RESTRICTED_COUNTRIES, SHARED_MODEL } from './privacyFacts'
+import { MAX_PASSAGE_CHARS, MAX_PASSAGES } from './units'
+import { MAX_CHUNK_TEXT_LENGTH, MAX_CHUNKS } from '../../worker/src/validate'
+import { LandingPage } from '../components/LandingPage'
 import { DEFAULT_SHARED_MODEL } from '../../worker/src/providers/gemini'
 import { RERANK_DOWNLOAD_BYTES, SEARCH_DOWNLOAD_BYTES } from './downloadSize'
 import { MAX_STORED_BYTES } from './fileStore'
@@ -220,5 +223,26 @@ describe('privacy page facts', () => {
     expect(isDiagramLikely({ text: 'see the table below', hasImage: false })).toBe(true)
     expect(page).toContain('best-matching passage is added as an image')
     expect(page).not.toContain('when a question is about')
+  })
+})
+
+describe('answer egress cap (v1.8)', () => {
+  it('matches what the client sends and the Worker accepts', () => {
+    expect([ANSWER_PASSAGES, ANSWER_PASSAGE_CHARS]).toEqual([MAX_PASSAGES, MAX_PASSAGE_CHARS])
+    expect([ANSWER_PASSAGES, ANSWER_PASSAGE_CHARS]).toEqual([MAX_CHUNKS, MAX_CHUNK_TEXT_LENGTH])
+    expect(ANSWER_DOCUMENT_CHARS).toBe(10_000)
+  })
+
+  it('every place that states it says 5 passages / 10,000 characters, and none still says 3', () => {
+    const landing = renderToStaticMarkup(createElement(LandingPage, { onEnter: () => {} } as never))
+    const readme = readFileSync(join(root, '../README.md'), 'utf8')
+    for (const [name, text] of [['privacy', page], ['landing', landing], ['README', readme]] as const) {
+      expect(text, name).toMatch(/up to 5 passages/)
+      expect(text, name).toMatch(/10,000\s+characters/)
+    }
+    const stale = /up to 3 (?:matching|retrieved) passages|only ever sends 3 short chunks/
+    for (const { path, text } of sources) expect(text, path).not.toMatch(stale)
+    for (const doc of ['README.md', 'ARCHITECTURE.md', 'SECURITY_REVIEW.md']) expect(readFileSync(join(root, '..', doc), 'utf8'), doc).not.toMatch(stale)
+    expect(readFileSync(join(root, '../worker/src/validate.ts'), 'utf8')).not.toMatch(stale)
   })
 })

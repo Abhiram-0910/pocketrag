@@ -44,7 +44,7 @@ async function ask(response: Response | ((init: RequestInit) => Response), keyCo
   vi.stubGlobal('fetch', fetchSpy)
   const records: EgressRecord[] = []
   const deltas: string[] = []
-  const result = await mod.attemptAnswer(mod.fetchAnswerFromWorker, 'q', CHUNKS, keyConfig, 60_000, [], [], undefined, false, (r) => records.push(r), undefined, {
+  const result = await mod.attemptAnswer(mod.fetchAnswerFromWorker, 'q', CHUNKS, keyConfig, 60_000, [], [], undefined, false, (r) => records.push(r), undefined, undefined, {
     onDelta: (t) => deltas.push(t),
     stopSignal,
   })

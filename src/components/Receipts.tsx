@@ -149,12 +149,20 @@ export function TurnReceipt({ turn }: { turn: TurnRecord }) {
   const records = turn.egress
   const total = records.reduce((sum, r) => sum + r.bytesSent, 0)
   // v1.5 "This device only": egress.ts refused every request, so there is nothing to list.
+  // v1.8: an instant notes answer is shown straight from the file — nothing sent either.
   const local = turn.status === 'local' && records.length === 0
+  const instant = turn.instantUnitId !== undefined
   return (
-    <Disclosure title="Receipt" subtitle={local ? 'Nothing sent' : 'What left your browser for this answer'} summary={local ? 'This device only · 0 requests · 0 B sent' : receiptSummary(records)}>
+    <Disclosure
+      title="Receipt"
+      subtitle={local ? 'Nothing sent' : 'What left your browser for this answer'}
+      summary={local ? `${instant ? 'From your notes' : 'This device only'} · 0 requests · 0 B sent` : receiptSummary(records)}
+    >
       {local ? (
         <p className="text-xs text-slate-600 dark:text-slate-400" data-receipt-nothing-sent>
-          Nothing left your browser for this answer: This device only was on, so no model was asked.
+          {instant
+            ? 'Nothing left your browser for this answer: it was shown straight from your notes, so no model was asked.'
+            : 'Nothing left your browser for this answer: This device only was on, so no model was asked.'}
         </p>
       ) : records.length === 0 ? (
         <p className="text-xs text-slate-600 dark:text-slate-400">No requests were recorded for this answer.</p>
@@ -165,7 +173,7 @@ export function TurnReceipt({ turn }: { turn: TurnRecord }) {
               <Row
                 key={r.id}
                 record={r}
-                heading={`${i + 1} · ${clock(r.startedAt)}${i > 0 ? ' · retry' : ''}`}
+                heading={`${i + 1} · ${clock(r.startedAt)}${r.note === 'book-check' ? ' · book answer check' : i > 0 ? ' · retry' : ''}`}
                 model={r.upstream === turn.provider ? turn.model : null}
               />
             ))}

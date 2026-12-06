@@ -40,8 +40,8 @@
         "r3": 60
       },
       "v17": {
-        "r1": 20,
-        "r3": 40
+        "r1": 60,
+        "r3": 80
       }
     },
     "doc:scanned": {
@@ -113,12 +113,36 @@
   },
   "changed": [
     {
-      "id": "x5",
+      "id": "x1",
       "group": "cross",
       "scope": "doc",
       "v16": 2,
       "v17": null,
-      "v17top": "La fotosíntesis | Cervantes | La Revolución Francesa"
+      "v17top": "प्र का श सं \u0000े षण | भा रत का सं \u0000व धा न | जल चक्र"
+    },
+    {
+      "id": "x2",
+      "group": "cross",
+      "scope": "doc",
+      "v16": null,
+      "v17": 1,
+      "v17top": "भा रत का सं \u0000व धा न | गु रुत् वा क ष\u0000 ण | जल चक्र"
+    },
+    {
+      "id": "x3",
+      "group": "cross",
+      "scope": "doc",
+      "v16": null,
+      "v17": 3,
+      "v17top": "प्र का श सं \u0000े षण | पा चन तं त्र | \u0000म \u0000ी के प्र का र"
+    },
+    {
+      "id": "x5",
+      "group": "cross",
+      "scope": "doc",
+      "v16": 2,
+      "v17": 1,
+      "v17top": "El corazón humano | Los volcanes | La Revolución Francesa"
     }
   ]
 }

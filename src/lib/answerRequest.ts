@@ -2,6 +2,7 @@ import { FAILURE_CODES, WorkerRequestError, parseWorkerErrorResponse, type Failu
 import { egressFetch, egressStream, type EgressRecord } from './egress'
 import { readAnswerStream } from './sse'
 import { PROVIDERS, type Provider } from './models'
+import { neutralizePassage, stripTags } from './provenance'
 
 // The Worker owns Doc N labelling and returns this label→documentId map so the client
 // can resolve real titles for the legend/Sources (documentId → fileName lives locally).
@@ -42,6 +43,15 @@ export interface AnswerResponse {
   // Worker, or dropped by fetchAnswerFromWorker when malformed).
   provider?: Provider
   model?: string
+  // v1.8: the provider stopped at its output limit (streamed answers only).
+  truncated?: boolean
+}
+
+// v1.8 prompt switches (worker/src/validate.ts PromptFlags); each sent only when true.
+export interface AnswerFlags {
+  allowGeneral?: boolean
+  wholeUnit?: boolean
+  verify?: boolean
 }
 
 // Milestone 10 Phase B: at most one page image per request, produced by
@@ -91,6 +101,8 @@ export type FetchAnswerFn = (
   // v1.1: the first chunk is a worked example the question follows with new values
   // (src/lib/sourceMatch.ts); the Worker asks for that example's method.
   followMethod?: boolean,
+  // v1.8: allowGeneral / wholeUnit / verify.
+  flags?: AnswerFlags,
   // v1.3: ask for a streamed answer. `onDelta` gets each piece of text; `onActivity` every
   // chunk (for the idle timeout). Omitted: the JSON request, unchanged.
   stream?: { onDelta: (text: string) => void; onActivity: () => void },
@@ -129,6 +141,7 @@ export type AnswerAttemptResult =
       searchEntryPointHtml?: string
       provider?: Provider
       model?: string
+      truncated?: boolean
     }
   | { outcome: 'timeout' }
   // v1.3: part of a streamed answer arrived (or none, if Stop came first). Never a success.
@@ -161,6 +174,7 @@ export async function attemptAnswer(
   enableWebSearch?: boolean,
   onEgress?: (record: EgressRecord) => void,
   followMethod?: boolean,
+  flags?: AnswerFlags,
   // v1.3. `onDelta` present: request a stream (if this provider streams). `stopSignal`: the
   // user's Stop, for either kind of request. While a stream is arriving, `timeoutMs` is an
   // idle timeout (reset on every chunk) instead of a total.
@@ -181,7 +195,7 @@ export async function attemptAnswer(
   }
   const stream = live?.onDelta && canStream(keyConfig, enableWebSearch === true) ? { onDelta: live.onDelta, onActivity } : undefined
   try {
-    const args = [question, chunks, keyConfig, controller.signal, docLabels, history, image, enableWebSearch, onEgress, followMethod] as const
+    const args = [question, chunks, keyConfig, controller.signal, docLabels, history, image, enableWebSearch, onEgress, followMethod, flags] as const
     // The non-streaming call keeps exactly its pre-v1.3 arguments.
     const {
       answer,
@@ -191,6 +205,7 @@ export async function attemptAnswer(
       searchEntryPointHtml,
       provider,
       model,
+      truncated,
     } = stream ? await fetchAnswer(...args, stream) : await fetchAnswer(...args)
     return {
       outcome: 'success',
@@ -201,6 +216,7 @@ export async function attemptAnswer(
       searchEntryPointHtml,
       provider,
       model,
+      ...(truncated ? { truncated: true } : {}),
     }
   } catch (err) {
     if (err instanceof StreamInterruptedError) {
@@ -258,12 +274,22 @@ export const fetchAnswerFromWorker: FetchAnswerFn = async (
   enableWebSearch,
   onEgress,
   followMethod,
+  flags,
   stream,
 ) => {
   if (!API_BASE_URL) {
     throw new Error('Answer generation is not configured yet (VITE_API_BASE_URL is unset).')
   }
-  if (stream) return fetchStreamedAnswer({ question, chunks, ...keyConfig, docLabels, history, image, followMethod: followMethod || undefined, stream: true }, keyConfig, signal, stream, onEgress)
+  // v1.8: document text can't forge a provenance label (provenance.ts neutralizePassage), and
+  // a prior answer goes back as plain context, without its <ai> tags.
+  chunks = chunks.map((c) => ({ ...c, text: neutralizePassage(c.text) }))
+  history = history.map((h) => ({ ...h, answer: stripTags(h.answer) }))
+  const switches = {
+    allowGeneral: flags?.allowGeneral || undefined,
+    wholeUnit: flags?.wholeUnit || undefined,
+    verify: flags?.verify || undefined,
+  }
+  if (stream) return fetchStreamedAnswer({ question, chunks, ...keyConfig, docLabels, history, image, followMethod: followMethod || undefined, ...switches, stream: true }, keyConfig, signal, stream, onEgress)
   const res = await egressFetch(
     `${API_BASE_URL}/answer`,
     {
@@ -271,7 +297,7 @@ export const fetchAnswerFromWorker: FetchAnswerFn = async (
       // fire — JSON.stringify drops an undefined-valued key entirely, so the Worker sees
       // no field at all on an ordinary request, not an explicit `null`/`false`. Same for
       // followMethod: sent only when true, so other requests are unchanged byte for byte.
-      json: { question, chunks, ...keyConfig, docLabels, history, image, enableWebSearch, followMethod: followMethod || undefined },
+      json: { question, chunks, ...keyConfig, docLabels, history, image, enableWebSearch, followMethod: followMethod || undefined, ...switches },
       signal,
     },
     { purpose: 'answer', upstream: keyConfig.keySource === 'own' ? keyConfig.provider : 'gemini' },
@@ -333,6 +359,7 @@ async function fetchStreamedAnswer(
     docLabels: Array.isArray(result.done.docLabels) ? (result.done.docLabels as DocLabel[]) : [],
     provider: servedBy?.provider,
     model: servedBy?.model,
+    ...(result.done.truncated === true ? { truncated: true } : {}),
   }
 }
 

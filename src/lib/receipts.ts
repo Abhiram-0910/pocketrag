@@ -18,9 +18,16 @@ const CONTENT_LABELS: Record<PayloadCategory, (n: number) => string> = {
   none: () => 'nothing from you (a download)',
 }
 
-/** What a request carried, one phrase per category, in the record's category order. */
-export function contentsLabels(record: Pick<EgressRecord, 'categories' | 'counts'>): string[] {
-  return record.categories.map((c) => CONTENT_LABELS[c](record.counts[c] ?? 1))
+/** What a request carried, one phrase per category, in the record's category order. Passage
+ * text names its size (v1.8): "4 passages from 2 pages of your documents (7,412 characters)". */
+export function contentsLabels(record: Pick<EgressRecord, 'categories' | 'counts' | 'passageChars' | 'passagePages'>): string[] {
+  return record.categories.map((c) => {
+    if (c === 'passage-text' && record.passageChars !== undefined && record.passagePages !== undefined) {
+      const n = record.counts[c] ?? 1
+      return `${plural(n, 'passage', 'passages')} from ${plural(record.passagePages, 'page', 'pages')} of your documents (${record.passageChars.toLocaleString('en-US')} characters)`
+    }
+    return CONTENT_LABELS[c](record.counts[c] ?? 1)
+  })
 }
 
 /** Where the Worker forwards the request, or null for a direct download. */

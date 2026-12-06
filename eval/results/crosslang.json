@@ -1,0 +1,177 @@
+{
+  "x4": {
+    "expect": "es-rev",
+    "units": 8,
+    "hybridTop5": [
+      "p1:spanish-notes:u2(+2)",
+      "p1:spanish-notes:u3",
+      "p2:spanish-notes:u5(+2)",
+      "p2:spanish-notes:u4(+1)",
+      "p1:spanish-notes:u0(+1)"
+    ],
+    "rerankWindowsTop5": [
+      "p1:spanish-notes:u2(+2)",
+      "p1:spanish-notes:u3",
+      "p2:spanish-notes:u7(+1)",
+      "p2:spanish-notes:u5(+2)",
+      "p1:spanish-notes:u0(+1)"
+    ],
+    "withReranker": [
+      "p1:spanish-notes:u2(+2)",
+      "p1:spanish-notes:u3",
+      "p2:spanish-notes:u5(+2)"
+    ],
+    "withoutReranker": [
+      "p1:spanish-notes:u2(+2)",
+      "p1:spanish-notes:u3",
+      "p2:spanish-notes:u5(+2)"
+    ],
+    "expectedPage": 1,
+    "passagesSent": [
+      "p1",
+      "p1",
+      "p1",
+      "p2"
+    ]
+  },
+  "x5": {
+    "expect": "es-corazon",
+    "units": 8,
+    "hybridTop5": [
+      "p2:spanish-notes:u7(+1)",
+      "p2:spanish-notes:u5(+2)",
+      "p1:spanish-notes:u2(+2)",
+      "p2:spanish-notes:u4(+1)",
+      "p1:spanish-notes:u0(+1)"
+    ],
+    "rerankWindowsTop5": [
+      "p1:spanish-notes:u3",
+      "p2:spanish-notes:u7(+1)",
+      "p1:spanish-notes:u0(+1)",
+      "p1:spanish-notes:u2(+2)",
+      "p2:spanish-notes:u5(+2)"
+    ],
+    "withReranker": [
+      "p2:spanish-notes:u6(+1)",
+      "p2:spanish-notes:u5(+2)",
+      "p1:spanish-notes:u2(+2)"
+    ],
+    "withoutReranker": [
+      "p2:spanish-notes:u6(+1)",
+      "p2:spanish-notes:u5(+2)",
+      "p1:spanish-notes:u2(+2)"
+    ],
+    "expectedPage": 0,
+    "passagesSent": [
+      "p2",
+      "p2",
+      "p2",
+      "p1"
+    ]
+  },
+  "x1": {
+    "expect": "hi-monsoon",
+    "units": 8,
+    "hybridTop5": [
+      "p1:hindi-notes:u1(+2)",
+      "p1:hindi-notes:u2(+1)",
+      "p1:hindi-notes:u0(+1)",
+      "p2:hindi-notes:u7",
+      "p2:hindi-notes:u6(+1)"
+    ],
+    "rerankWindowsTop5": [
+      "p1:hindi-notes:u2(+1)",
+      "p2:hindi-notes:u6(+1)",
+      "p1:hindi-notes:u1(+2)",
+      "p2:hindi-notes:u7(+1)",
+      "p1:hindi-notes:u3(+1)"
+    ],
+    "withReranker": [
+      "p1:hindi-notes:u1(+2)",
+      "p1:hindi-notes:u2(+1)",
+      "p1:hindi-notes:u0(+1)"
+    ],
+    "withoutReranker": [
+      "p1:hindi-notes:u1(+2)",
+      "p1:hindi-notes:u2(+1)",
+      "p1:hindi-notes:u0(+1)"
+    ],
+    "expectedPage": 0,
+    "passagesSent": [
+      "p1",
+      "p1",
+      "p1",
+      "p1"
+    ]
+  },
+  "x2": {
+    "expect": "hi-const",
+    "units": 8,
+    "hybridTop5": [
+      "p1:hindi-notes:u2(+1)",
+      "p1:hindi-notes:u3(+1)",
+      "p1:hindi-notes:u0(+1)",
+      "p2:hindi-notes:u4",
+      "p2:hindi-notes:u7"
+    ],
+    "rerankWindowsTop5": [
+      "p1:hindi-notes:u0(+1)",
+      "p1:hindi-notes:u1(+2)",
+      "p2:hindi-notes:u7(+1)",
+      "p1:hindi-notes:u2(+1)",
+      "p1:hindi-notes:u3(+1)"
+    ],
+    "withReranker": [
+      "p1:hindi-notes:u2(+1)",
+      "p1:hindi-notes:u3(+1)",
+      "p1:hindi-notes:u0(+1)"
+    ],
+    "withoutReranker": [
+      "p1:hindi-notes:u2(+1)",
+      "p1:hindi-notes:u3(+1)",
+      "p1:hindi-notes:u0(+1)"
+    ],
+    "expectedPage": 0,
+    "passagesSent": [
+      "p1",
+      "p1",
+      "p1",
+      "p1"
+    ]
+  },
+  "x3": {
+    "expect": "hi-soil",
+    "units": 8,
+    "hybridTop5": [
+      "p1:hindi-notes:u1(+2)",
+      "p2:hindi-notes:u6(+1)",
+      "p2:hindi-notes:u7(+1)",
+      "p1:hindi-notes:u3",
+      "p2:hindi-notes:u4"
+    ],
+    "rerankWindowsTop5": [
+      "p1:hindi-notes:u0(+1)",
+      "p2:hindi-notes:u6(+1)",
+      "p1:hindi-notes:u2(+1)",
+      "p2:hindi-notes:u7(+1)",
+      "p1:hindi-notes:u1(+2)"
+    ],
+    "withReranker": [
+      "p1:hindi-notes:u1(+2)",
+      "p2:hindi-notes:u6(+1)",
+      "p2:hindi-notes:u7(+1)"
+    ],
+    "withoutReranker": [
+      "p1:hindi-notes:u1(+2)",
+      "p2:hindi-notes:u6(+1)",
+      "p2:hindi-notes:u7(+1)"
+    ],
+    "expectedPage": 0,
+    "passagesSent": [
+      "p1",
+      "p1",
+      "p2",
+      "p2"
+    ]
+  }
+}

@@ -120,6 +120,29 @@ describe('answer text, file names, PDF text (React text nodes)', () => {
   })
 })
 
+describe('model maths (v1.8: Markdown MathSpan, renderMath)', () => {
+  const HOSTILE_TEX = [
+    '\\href{javascript:alert(1)}{x}',
+    '\\url{javascript:alert(1)}',
+    '\\htmlStyle{background:url(https://evil.example/x)}{x}',
+    '\\htmlClass{x}{y}',
+    '\\htmlId{x}{y}',
+    '\\includegraphics{https://evil.example/x.png}',
+    '</math><img src=x onerror=alert(1)>',
+    '\\text{<script>alert(1)</script>}',
+    '\\bad{',
+  ]
+  it.each(HOSTILE_TEX)('renders %s inertly: MathML or text, no links, styles or HTML elements', (tex) => {
+    const html = renderToStaticMarkup(createElement(TurnAnswer, { turn: makeTurn(), text: `$${tex}$ and $$${tex}$$` }))
+    const host = parse(html)
+    for (const math of host.querySelectorAll('[data-math]')) {
+      expect(math.querySelectorAll('script, img, a, iframe, style, [style], [href], [src]').length, tex).toBe(0)
+      for (const el of math.querySelectorAll('*')) for (const attr of el.getAttributeNames()) expect(attr.startsWith('on'), attr).toBe(false)
+    }
+    expect(html).not.toMatch(/javascript:|onerror=|<script/i)
+  })
+})
+
 // The inventory: the only raw-HTML sink in src/ is the widget, and it goes through the
 // sanitizer. Anything else listed here fails the build until it is reviewed.
 describe('raw-HTML sink inventory (src/, tests excluded)', () => {
@@ -136,11 +159,19 @@ describe('raw-HTML sink inventory (src/, tests excluded)', () => {
   const hits = (pattern: RegExp) =>
     files.flatMap((f) => readFileSync(f, 'utf8').split('\n').flatMap((line, i) => (pattern.test(line) && !/^\s*(\/\/|\*)/.test(line) ? [`${f.slice(root.length + 1)}:${i + 1}`] : [])))
 
-  it('dangerouslySetInnerHTML only in QueryPanel, always with sanitizeGroundingHtml', () => {
+  it('dangerouslySetInnerHTML only in QueryPanel (the grounding widget) and Markdown (v1.8 maths), each through its sanitizer', () => {
     const lines = hits(/dangerouslySetInnerHTML/)
-    expect(lines.map((l) => l.split(':')[0])).toEqual(['components/QueryPanel.tsx', 'components/QueryPanel.tsx'])
+    expect(lines.map((l) => l.split(':')[0])).toEqual(['components/Markdown.tsx', 'components/QueryPanel.tsx', 'components/QueryPanel.tsx'])
     const src = readFileSync(join(root, 'components/QueryPanel.tsx'), 'utf8')
     expect(src.match(/__html: sanitizeGroundingHtml\(/g)).toHaveLength(2)
+    const md = readFileSync(join(root, 'components/Markdown.tsx'), 'utf8')
+    expect(md.match(/__html: renderMath\(/g)).toHaveLength(1)
+    // renderMath = KaTeX (MathML output, trust off) then DOMPurify's MathML profile, no style attributes.
+    const math = readFileSync(join(root, 'lib/math.ts'), 'utf8')
+    expect(math).toContain("output: 'mathml'")
+    expect(math).toContain('trust: false')
+    expect(math).toContain('USE_PROFILES: { mathMl: true }')
+    expect(math).toContain("FORBID_ATTR: ['style']")
   })
 
   it.each([
@@ -159,7 +190,7 @@ describe('raw-HTML sink inventory (src/, tests excluded)', () => {
   it('every target="_blank" has rel="noopener noreferrer"', () => {
     for (const f of files.filter((p) => p.endsWith('.tsx'))) {
       const src = readFileSync(f, 'utf8')
-      for (const m of src.matchAll(/<a\b[^>]*target="_blank"[^>]*>/gs)) expect(m[0], f).toContain('rel="noopener noreferrer"')
+      for (const m of src.matchAll(/<a\b[^>]*target="_blank"[^>]*>/gs)) expect(m[0], f).toMatch(/rel="noopener noreferrer( nofollow)?"/)
     }
   })
 })

@@ -17,8 +17,9 @@ them ([Gemini API Additional Terms](https://ai.google.dev/gemini-api/terms), "Un
 Services"). Use your own paid key to avoid that. The free shared tier isn't available in
 the EEA, Switzerland or the UK (Google's terms); bring your own key there.
 
-What an answer sends: your question, up to 3 retrieved passages, up to 3 earlier
-questions and answers, random document IDs (never file names), and, only if you turn on
+What an answer sends: your question, up to 5 passages from your documents (at most 10,000
+characters of their text in all: usually the matching section or question, plus its worked
+solution when the book has one), up to 3 earlier questions and answers, random document IDs (never file names), and, only if you turn on
 diagram images (off by default, free tier only), an image of the best-matching page when it
 has a picture or mentions a chart or diagram. It goes through PocketRAG's Cloudflare Worker to Google Gemini, or to
 your own provider with your own key. The one exception to "files stay in the browser" is

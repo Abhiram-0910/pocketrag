@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { onDocumentsDbUpgrade } from '../lib/db'
 import type { SourceMatch } from '../lib/sourceMatch'
 import type { DocLabel, HistoryTurn, WebSource } from '../lib/answerRequest'
 import type { EgressRecord } from '../lib/egress'
@@ -67,6 +68,8 @@ export type TurnOutcome =
       // Grounded results only — kept in groundedSession, never in the turn record.
       webSources?: WebSource[]
       searchEntryPointHtml?: string
+      provenance?: TurnRecord['provenance']
+      truncated?: boolean
     }
   | { status: 'failed'; failure: TurnFailure }
   | { status: 'timed-out' }
@@ -74,7 +77,7 @@ export type TurnOutcome =
   // stored as it was, marked interrupted — never as complete.
   | { status: 'interrupted'; answer: string | null; interruption: 'stopped' | 'stream-error'; failure: TurnFailure | null }
   // v1.5 "This device only": the passages were shown and no request was made.
-  | { status: 'local' }
+  | { status: 'local'; instantUnitId?: string }
 
 // What this session keeps of a grounded result, for display only. Never written to
 // IndexedDB (the Gemini terms — SECURITY_REVIEW.md §1.1). conversationId lets deleting a
@@ -104,6 +107,8 @@ interface ChatState {
   // An egress record for this turn's request (egressFetch's onRecord). Upserts by record
   // id, so the in-flight copy is replaced by the settled one and each retry adds a row.
   appendEgress: (turnId: string, record: EgressRecord) => Promise<void>
+  // v1.8: the verify disagreement, added after the turn settled.
+  setTurnVerify: (turnId: string, verify: NonNullable<TurnRecord['verify']>) => Promise<void>
   selectBranch: (turnId: string) => Promise<void>
   deleteConversation: (id: string) => Promise<void>
   deleteAllHistory: () => Promise<void>
@@ -120,6 +125,11 @@ export function answerFor(state: Pick<ChatState, 'groundedSession'>, turn: TurnR
 
 export const useChatStore = create<ChatState>((set, get) => {
   onHistoryDbEvent((event) => set({ storage: event === 'blocked' ? 'blocked' : 'outdated' }))
+  // v1.8: the documents database's upgrade waits on another tab the same way.
+  onDocumentsDbUpgrade((event) => {
+    if (event === 'blocked') set({ storage: 'blocked' })
+    else if (get().storage === 'blocked') set({ storage: 'ok' })
+  })
 
   // Turns with a request in flight, by id — the latest copy, whichever conversation is
   // open. A request keeps settling (and saving) after the user switches conversations;
@@ -249,7 +259,7 @@ export const useChatStore = create<ChatState>((set, get) => {
       if (!turn) return null
       inflight.set(turnId, turn)
       // A partial answer from an interrupted stream goes; the retry writes a new one.
-      await updateTurn(turnId, (t) => ({ ...t, ...key, status: 'pending', failure: null, completedAt: null, answer: null, interruption: undefined }))
+      await updateTurn(turnId, (t) => ({ ...t, ...key, status: 'pending', failure: null, completedAt: null, answer: null, interruption: undefined, provenance: undefined, truncated: undefined, verify: undefined }))
       // Retry is only offered on the open conversation's leaf, so its ancestors are in `turns`.
       return contextFor(turnId, pathTo(get().turns, turn.parentId))
     },
@@ -280,13 +290,15 @@ export const useChatStore = create<ChatState>((set, get) => {
               webGrounded: outcome.webGrounded,
               failure: null,
               completedAt,
+              provenance: outcome.webGrounded ? undefined : outcome.provenance,
+              truncated: outcome.truncated || undefined,
             }
           case 'failed':
             return { ...t, status: 'failed', failure: outcome.failure, completedAt }
           case 'timed-out':
             return { ...t, status: 'timed-out', completedAt }
           case 'local':
-            return { ...t, status: 'local', completedAt }
+            return { ...t, status: 'local', completedAt, ...(outcome.instantUnitId ? { instantUnitId: outcome.instantUnitId } : {}) }
           case 'interrupted':
             return {
               ...t,
@@ -308,6 +320,8 @@ export const useChatStore = create<ChatState>((set, get) => {
           ? t.egress.map((r) => (r.id === record.id ? record : r))
           : [...t.egress, record],
       })),
+
+    setTurnVerify: (turnId, verify) => updateTurn(turnId, (t) => ({ ...t, verify })),
 
     selectBranch: async (turnId) => {
       const s = get()

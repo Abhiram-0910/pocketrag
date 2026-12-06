@@ -69,7 +69,9 @@ export function matchFeatures(
     if (pWords.has(w)) found += idf(w)
   }
   const qNums = numbers(question)
-  const pNums = numbers(passage.text)
+  // v1.8: a passage's list or problem markers ("3. Use the definition…") are not its values; a
+  // question about f′(3) must not read as the example's own numbers because problem 3 is near.
+  const pNums = numbers(passage.text.replace(/(^|\n)\s*\d{1,3}[.)](?=\s)/g, '$1'))
   const sharedNums = [...qNums].filter((n) => pNums.has(n)).length
   return {
     wordCover: total === 0 ? 0 : found / total,
@@ -168,4 +170,98 @@ export function exampleForRequest(chunkId: string, docChunks: PassageChunk[]): s
   const next = byIndex[i + 1]
   const parts = next && next.page === byIndex[i].page ? [byIndex[i], next] : [byIndex[i]]
   return join(parts).slice(0, MAX_PASSAGE_CHARS)
+}
+
+// ---------------------------------------------------------------------------------------
+// v1.8 instant notes answer: the question asks for a unit itself — its title ("Describe about
+// Data Cube Aggregation" → Q1) or its problem statement, word for word or close to it. The
+// unit is then shown at once (crops, figures), with no model call. Both directions must
+// cover: the unit's words in the question (it names this unit) AND the question's words in
+// the unit (it asks nothing more — "Compare data cube aggregation with PCA" fails here).
+// Instruction words carry no topic and are left out on both sides. Numbers must match
+// exactly both ways (a changed value is the worked-example path, never instant).
+
+const INSTRUCTION = new Set(
+  'a an the of on in to for and or is are was were be what which who how why when where do does did can could would should explain describe description about define definition write short note notes briefly brief discuss give tell me please detail detailed elaborate state list mention outline answer question find use using compute calculate determine evaluate show solve that this with by its it'.split(' '),
+)
+
+export interface InstantFeatures {
+  // IDF-weighted share of the unit's topic words found in the question.
+  unitCover: number
+  // IDF-weighted share of the question's topic words found in the unit's title/statement.
+  questionCover: number
+  // Numbers equal both ways (1) or not (0).
+  numbersMatch: number
+  topicWords: number
+  numbers: number
+}
+
+const topicWords = (text: string) => [...words(text)].filter((w) => !INSTRUCTION.has(w) && w.length > 1)
+const weighted = (from: string[], into: Set<string>, idf: (w: string) => number) => {
+  const total = from.reduce((n, w) => n + idf(w), 0)
+  return total === 0 ? 0 : from.reduce((n, w) => n + (into.has(w) ? idf(w) : 0), 0) / total
+}
+
+/** What a unit is asked by: a problem or question by its statement (marker removed), any
+ * other unit by its title ("Q1." markers removed). */
+export function unitStatement(unit: { kind: string; title: string; parts: { text: string }[] }): string {
+  const text = unit.kind === 'problem' ? unit.parts.map((p) => p.text).join(' ') : unit.title
+  return text.replace(/^\s*(?:Q\s*)?\d{1,3}[.)]\s*/i, '')
+}
+
+export function instantFeatures(question: string, statement: string, idf: (word: string) => number): InstantFeatures {
+  const q = topicWords(question)
+  const u = topicWords(statement)
+  // As a multiset: "x^2 + 1/x" is not "x + 1/x" even though both hold a 1 and a 2.
+  const list = (t: string) => (searchForm(t).match(NUMBER) ?? []).map((n) => n.replace(/[.,]/g, '')).sort().join(' ')
+  return {
+    unitCover: weighted(u, new Set(q), idf),
+    questionCover: weighted(q, new Set(u), idf),
+    numbersMatch: list(question) === list(statement) ? 1 : 0,
+    topicWords: q.length,
+    numbers: list(question) ? list(question).split(' ').length : 0,
+  }
+}
+
+// Set from data (eval/answer.eval.ts → eval/results/answer.json; AGENTS.md v1.8). Positives
+// (12 unit-asking questions, 6 paraphrases) and 10 near-misses on ids.pdf and math.pdf. The
+// near-misses fail on questionCover (max 0.64: they ask something the unit doesn't hold) or on
+// numbers (changed values), never on unitCover, which only has to admit paraphrases (lowest
+// 0.582) and keep out broad questions on part of a unit (highest 0.536). questionCover: every
+// positive scored 1.0.
+export const INSTANT_MIN_UNIT_COVER = 0.55
+export const INSTANT_MIN_QUESTION_COVER = 0.8
+// Topic words plus numbers: "find f'(2) for f(x) = x + 1/x" is one topic word and three numbers.
+const INSTANT_MIN_TERMS = 3
+
+export function isInstant(f: InstantFeatures): boolean {
+  return (
+    f.numbersMatch === 1 &&
+    f.topicWords + f.numbers >= INSTANT_MIN_TERMS &&
+    f.unitCover >= INSTANT_MIN_UNIT_COVER &&
+    f.questionCover >= INSTANT_MIN_QUESTION_COVER
+  )
+}
+
+/** v1.8: the question restates a problem unit's statement with different numbers (f′(3) for a
+ * problem asking f′(2)): the same coverage both ways as the instant path, numbers not equal.
+ * The answer then follows that problem's linked solution (followMethod). */
+export function isUnitMethod(question: string, unit: { kind: string; title: string; parts: { text: string }[] } | undefined, idf: (word: string) => number): boolean {
+  if (!unit || unit.kind !== 'problem') return false
+  const f = instantFeatures(question, unitStatement(unit), idf)
+  return f.numbersMatch === 0 && f.numbers > 0 && f.unitCover >= INSTANT_MIN_UNIT_COVER && f.questionCover >= INSTANT_MIN_QUESTION_COVER
+}
+
+/** The first of the top units the question asks for itself, or null. TOC and BITS-style
+ * catch-all sections never qualify (only questions, problems and headed sections do). */
+export function findInstantUnit<U extends { id: string; kind: string; title: string; parts: { text: string }[] }>(
+  question: string,
+  topUnits: readonly (U | undefined)[],
+  idf: (word: string) => number,
+): U | null {
+  for (const unit of topUnits) {
+    if (!unit || (unit.kind !== 'question' && unit.kind !== 'problem' && unit.kind !== 'section')) continue
+    if (isInstant(instantFeatures(question, unitStatement(unit), idf))) return unit
+  }
+  return null
 }

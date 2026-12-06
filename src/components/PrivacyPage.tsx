@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { ArrowLeft } from '@phosphor-icons/react'
 import { ALLOWED_DESTINATIONS } from '../lib/allowedDestinations'
 import { PROVIDERS, PROVIDER_HOSTS, PROVIDER_LABELS } from '../lib/models'
-import { ISSUES_URL, LOCAL_STORAGE_KEYS, REGION_RESTRICTED_COUNTRIES, SHARED_MODEL } from '../lib/privacyFacts'
+import { ANSWER_DOCUMENT_CHARS, ANSWER_PASSAGES, ISSUES_URL, LOCAL_STORAGE_KEYS, REGION_RESTRICTED_COUNTRIES, SHARED_MODEL } from '../lib/privacyFacts'
 import { RERANK_DOWNLOAD_BYTES, SEARCH_DOWNLOAD_BYTES } from '../lib/downloadSize'
 import { MAX_STORED_BYTES } from '../lib/fileStore'
 import { formatBytes } from '../lib/receipts'
@@ -120,8 +120,10 @@ export function PrivacyPage() {
             first-time model downloads below still happen.
           </li>
           <li>
-            <strong>Answering a question, free shared tier.</strong> Your question, up to 3 matching passages, your last
-            3 questions and answers, and random document IDs (never file names) go to PocketRAG's server, which sends
+            <strong>Answering a question, free shared tier.</strong> Your question, up to 5 passages from your documents
+            (at most 2,000 characters each and 10,000 characters of their text in all: usually the whole matching section
+            or question, plus its worked solution when the book has one), your last 3 questions and answers, and random
+            document IDs (never file names) go to PocketRAG's server, which sends
             them to Google Gemini ({SHARED_MODEL}). The answer streams back as it&apos;s written. When your question follows a worked example in your documents with different
             numbers, that example's passage is extended to the rest of the example on its page (at most 2,000
             characters). If you turn on diagram images (off by default, shared tier only), the page of the
@@ -129,6 +131,14 @@ export function PrivacyPage() {
             figure, diagram, chart, graph or table. The figures shown next to an answer, the highlighted page behind a
             citation and the page region beside a passage quoted from your notes are drawn in your browser from your own
             file and are never sent, with that switch on or off.
+          </li>
+          <li>
+            <strong>What changes with v1.8&apos;s answer settings.</strong> When a question matches a part of your notes
+            closely (its heading or problem statement), that part is shown straight from your file and nothing is sent;
+            &quot;Explain this&quot; then sends that part (up to {ANSWER_PASSAGES} passages, {ANSWER_DOCUMENT_CHARS.toLocaleString('en-US')} characters) with your question, like any answer.
+            &quot;Let AI fill gaps&quot; changes only the instructions the model gets, not what is sent. &quot;Check book
+            answers&quot; (off by default) sends two more requests for an answer worked from a book&apos;s solution, each
+            with your question and the problem&apos;s own text (never the book&apos;s solution), and the Receipt lists them.
           </li>
           <li>
             <strong>Answering with your own key.</strong> The same content plus your API key goes to PocketRAG's server,

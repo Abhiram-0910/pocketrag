@@ -1,4 +1,5 @@
 import { Stop } from '@phosphor-icons/react'
+import type { ReactNode } from 'react'
 import { Button } from './ui/Button'
 
 export type AnswerStage = 'searching' | 'asking' | 'writing'
@@ -11,6 +12,8 @@ interface AnswerProgressProps {
   // Shown only while it's not available to stream.
   nonStreamingNote: boolean
   text: string
+  // v1.8: how the arriving text is shown (provenance labels, Markdown); plain text without it.
+  renderText?: (text: string) => ReactNode
   imageIncluded: boolean
   onStop?: () => void
 }
@@ -28,7 +31,7 @@ const STEPS: { stage: AnswerStage; label: (provider: string) => string }[] = [
  * QueryPanel announces only the start and the end. Pulses honour reduced motion
  * (motion-safe only).
  */
-export function AnswerProgress({ stage, provider, streams, nonStreamingNote, text, imageIncluded, onStop }: AnswerProgressProps) {
+export function AnswerProgress({ stage, provider, streams, nonStreamingNote, text, renderText, imageIncluded, onStop }: AnswerProgressProps) {
   const current = STEPS.findIndex((s) => s.stage === stage)
   const steps = streams ? STEPS : STEPS.slice(0, 2)
   return (
@@ -65,9 +68,9 @@ export function AnswerProgress({ stage, provider, streams, nonStreamingNote, tex
       )}
       <div className="rounded border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
         {text ? (
-          <p className="whitespace-pre-wrap break-words text-sm text-slate-900 dark:text-slate-100" data-streamed-answer>
-            {text}
-          </p>
+          <div className="break-words text-sm text-slate-900 dark:text-slate-100" data-streamed-answer>
+            {renderText ? renderText(text) : <p className="whitespace-pre-wrap">{text}</p>}
+          </div>
         ) : (
           // Skeleton: three bars, static under reduced motion.
           <div aria-hidden="true" className="space-y-2">

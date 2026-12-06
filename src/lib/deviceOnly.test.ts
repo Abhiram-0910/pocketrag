@@ -47,7 +47,7 @@ describe('This device only', () => {
       setting.DeviceOnlyError,
     )
     // The streaming path (what the app uses for Gemini, OpenAI, Anthropic).
-    const result = await answer.attemptAnswer(answer.fetchAnswerFromWorker, 'q', [chunk], { keySource: 'shared' }, 60_000, [], [], undefined, undefined, (r) => records.push(r), false, {
+    const result = await answer.attemptAnswer(answer.fetchAnswerFromWorker, 'q', [chunk], { keySource: 'shared' }, 60_000, [], [], undefined, undefined, (r) => records.push(r), false, undefined, {
       onDelta: () => {},
     })
     expect(result.outcome).toBe('error')

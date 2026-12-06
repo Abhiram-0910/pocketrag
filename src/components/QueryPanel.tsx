@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { embedQuery, rerankChunks } from '../lib/embeddingClient'
-import { getAllChunks, getChunksByIds, getChunksForDocument, getUnitsByIds, type ChunkRecord } from '../lib/db'
-import { rankWithUnits, resolveUnits, unitPassages, MAX_PASSAGES, type UnitContext } from '../lib/units'
+import { getAllChunks, getChunksByIds, getChunksForDocument, getUnitsByIds, type ChunkRecord, type UnitRecord } from '../lib/db'
+import { partnerOf, rankWithUnits, resolveUnits, unitPassages, wholeUnitPassages, MAX_PASSAGES, type UnitContext } from '../lib/units'
 import { MatchedUnit, UnitText } from './UnitView'
 import { unitPages } from '../lib/pageStructure'
 import { hybridRankChunks, type ScoredChunk } from '../lib/retrieval'
 import { type RerankScore } from '../lib/reranker'
 import { shouldRerank } from '../lib/searchModels'
-import { exampleForRequest, findSourceMatch, type SourceMatch } from '../lib/sourceMatch'
+import { buildIdf, exampleForRequest, findInstantUnit, findSourceMatch, isUnitMethod, type SourceMatch } from '../lib/sourceMatch'
+import { analyseAnswer, assignDocLabels, labelledPlainText, neutralizePassage, splitAnswer, STATUS_TEXT, turnStatusText, type ClassifyContext } from '../lib/provenance'
+import { getAiFill, getVerifyBook, setAiFill, setVerifyBook } from '../lib/answerSettings'
+import { bookValue, disagrees, modelValue } from '../lib/verify'
 import type { RerankCandidate } from '../workers/embedding.types'
 import { STREAM_CUT_MESSAGE, attemptAnswer, canStream, fetchAnswerFromWorker, type ImageAttachment, type KeyConfig } from '../lib/answerRequest'
 import { buildRetrievalQuery, pathTo, previousQuestionFor, siblingPosition } from '../lib/conversation'
@@ -30,7 +33,7 @@ import type { TurnRecord } from '../lib/historyDb'
 import { useDocumentStore } from '../store/documentStore'
 import { answerFor, useChatStore, type HistoryStorageState, type TurnKey, type TurnRequestContext } from '../store/chatStore'
 import { SessionReceipts, TurnReceipt } from './Receipts'
-import { TurnAnswer } from './TurnAnswer'
+import { AnswerParagraphs, TurnAnswer } from './TurnAnswer'
 import { AnswerFigures } from './PageImages'
 import { figureCaption, useAnswerFigures } from './useAnswerFigures'
 import { CitationDialog, type CitationTarget } from './CitationDialog'
@@ -76,7 +79,7 @@ const STORAGE_COPY: Record<Exclude<HistoryStorageState, 'ok'>, { variant: 'warni
   },
   blocked: {
     variant: 'info',
-    text: "PocketRAG is open in another tab running an older version. Close that tab to finish updating; history isn't saved until then.",
+    text: "Close other PocketRAG tabs to finish updating. Another tab is running an older version; your documents and history wait until it's closed.",
   },
   outdated: {
     variant: 'info',
@@ -173,6 +176,11 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
   const [webSearchEnabled, setWebSearchEnabledState] = useState(() => getWebSearchEnabled())
   // v1.5 "This device only": retrieval and passages, no model call (egress.ts enforces it).
   const [deviceOnly, setDeviceOnlyState] = useState(() => getDeviceOnly())
+  // v1.8: "Let AI fill gaps" (allowGeneral, on by default) and "Check book answers" (verify, off).
+  const [aiFill, setAiFillState] = useState(() => getAiFill())
+  const [verifyBook, setVerifyBookState] = useState(() => getVerifyBook())
+  // v1.8: what the streaming answer's paragraphs are checked against (the passages sent).
+  const [liveProv, setLiveProv] = useState<{ turnId: string; ctx: ClassifyContext } | null>(null)
   const [pendingWebSearch, setPendingWebSearch] = useState<{ turnId: string; enabled: boolean } | null>(null)
   // Non-blocking, always-visible note for the one failure mode that must never be
   // silent: a diagram-likely chunk matched, but the file isn't in memory to render it
@@ -192,6 +200,7 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
   const retryTurn = useChatStore((s) => s.retryTurn)
   const settleTurn = useChatStore((s) => s.settleTurn)
   const appendEgress = useChatStore((s) => s.appendEgress)
+  const setTurnVerify = useChatStore((s) => s.setTurnVerify)
   const newConversation = useChatStore((s) => s.newConversation)
   const selectBranch = useChatStore((s) => s.selectBranch)
 
@@ -325,6 +334,43 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
     [],
   )
 
+  // v1.8 verify: for a notes answer from a book's linked solution, the model solves the problem
+  // again from its statement alone; a disagreement is stored and shown as a hedged "Check this"
+  // line labelled AI. Its request is recorded on the turn's Receipt like any other.
+  const runVerify = useCallback(
+    async (turnId: string, question: string, chunks: ScoredChunk<ChunkRecord>[], activeKeyConfig: KeyConfig) => {
+      const ctx = await resolveUnits(chunks).catch(() => null)
+      const top = ctx?.hits[0]?.unit
+      const partner = ctx ? partnerOf(ctx) : null
+      if (!top || !partner) return
+      const problem = top.kind === 'solution' ? partner : top
+      const solution = top.kind === 'solution' ? top : partner
+      if (problem.kind !== 'problem' || solution.kind !== 'solution') return
+      const book = bookValue(solution.parts.map((p) => p.text).join(' '))
+      if (book === null) return
+      // Two independent solves; a Check line only when both agree with each other and not with
+      // the book (one small-model solve alone flagged correct book answers in testing).
+      const solve = () =>
+        attemptAnswer(
+          fetchAnswerFromWorker,
+          question,
+          wholeUnitPassages(problem),
+          activeKeyConfig,
+          ANSWER_TIMEOUT_MS,
+          [],
+          [],
+          undefined,
+          false,
+          (record) => void appendEgress(turnId, { ...record, note: 'book-check' }),
+          false,
+          { verify: true },
+        ).then((r) => (r.outcome === 'success' ? modelValue(r.answer) : null))
+      const [a, b] = await Promise.all([solve(), solve()])
+      if (a !== null && b !== null && !disagrees(a, b) && disagrees(book, a)) await setTurnVerify(turnId, { book, model: a })
+    },
+    [appendEgress, setTurnVerify],
+  )
+
   const runAnswerAttempt = useCallback(
     async (
       turnId: string,
@@ -336,6 +382,8 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
       image?: ImageAttachment,
       enableWebSearch?: boolean,
       match?: SourceMatch | null,
+      // v1.8 "Explain this": the instant unit, sent whole, with the cover-every-part rule.
+      explainUnit?: UnitRecord,
     ) => {
       setAwaitingAnswer(true)
       setStage('asking')
@@ -350,15 +398,22 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
 
       // v1.7: the whole matched unit, its linked solution, then the other units (units.ts).
       // Windows without a unit are sent as they are, exactly as before.
-      let requestChunks = unitPassages(
-        await resolveUnits(chunks).catch(() => ({ hits: chunks.map(({ chunk, score }) => ({ chunk, score })), linked: new Map(), hop: null })),
-      )
+      let requestChunks = explainUnit
+        ? wholeUnitPassages(explainUnit)
+        : unitPassages(
+            await resolveUnits(chunks).catch(() => ({ hits: chunks.map(({ chunk, score }) => ({ chunk, score })), linked: new Map(), hop: null })),
+          )
       // A worked example to follow with new numbers (sourceMatch.ts): it goes first, joined
       // with the rest of the example on its page (≤ 2,000 characters, still one passage), and
       // the Worker is told to use its method. Passages it already contains aren't repeated.
       let followMethod = false
       const matched = match?.kind === 'method' ? chunks.find(({ chunk }) => chunk.id === match.chunkId) : undefined
-      if (match && matched) {
+      // v1.8: a problem unit restated with new numbers already sends the problem and its linked
+      // solution (unitPassages): that solution is the worked example to follow.
+      const topUnitHere = matched ? (await resolveUnits([matched]).catch(() => null))?.hits[0]?.unit : undefined
+      if (match && matched && !explainUnit && topUnitHere?.kind === 'problem' && topUnitHere.linkedUnitId) {
+        followMethod = true
+      } else if (match && matched && !explainUnit) {
         const example = exampleForRequest(match.chunkId, await getChunksForDocument(match.documentId).catch(() => []))
         if (example) {
           requestChunks = [
@@ -368,6 +423,19 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
           followMethod = true
         }
       }
+      // v1.8 provenance: the Doc N labels the Worker will assign, the passages as sent
+      // (neutralised), and IDF over the documents involved — what every paragraph of the answer
+      // is checked against, while streaming and when it settles (provenance.ts).
+      const labels = assignDocLabels(requestChunks, context.docLabels)
+      const docIds = [...new Set(requestChunks.map((c) => c.documentId))]
+      const pool = (await Promise.all(docIds.map((id) => getChunksForDocument(id).catch(() => [])))).flat()
+      const provCtx: ClassifyContext = {
+        sent: requestChunks.map((c) => ({ label: labels.find((l) => l.documentId === c.documentId)?.label ?? 0, page: c.page, text: neutralizePassage(c.text) })),
+        idf: buildIdf(pool.length > 0 ? pool : requestChunks),
+        question,
+        followMethod,
+      }
+      setLiveProv({ turnId, ctx: provCtx })
       // Prompt history (Milestone 11 Phase C2) comes from the store: the last answered
       // turns on this turn's path, never a grounded one. Every attempt's egress — retries
       // included — is recorded on the turn.
@@ -383,6 +451,7 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
         enableWebSearch,
         (record) => void appendEgress(turnId, record),
         followMethod,
+        { allowGeneral: aiFill, wholeUnit: explainUnit !== undefined },
         {
           // v1.3: each piece is shown as it arrives (outside any live region); the polite
           // region announces only the start and the end, never per token.
@@ -420,9 +489,13 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
           failure: result.reason === 'error' ? { kind: 'unknown', message: result.message ?? STREAM_CUT_MESSAGE, code: result.code } : null,
         })
       } else if (result.outcome === 'success') {
+        const webGrounded = (result.webSources?.length ?? 0) > 0 || result.searchEntryPointHtml !== undefined
+        const { infos, status } = analyseAnswer(result.answer, true, provCtx)
         await settleTurn(turnId, {
           status: 'answered',
           answer: result.answer,
+          provenance: webGrounded ? undefined : infos.map((i) => i ?? { kind: 'uncited', hasAi: false }),
+          truncated: result.truncated,
           groundingWarning: result.groundingWarning,
           docLabels: result.docLabels,
           webGrounded: (result.webSources?.length ?? 0) > 0 || result.searchEntryPointHtml !== undefined,
@@ -431,6 +504,7 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
           webSources: result.webSources,
           searchEntryPointHtml: result.searchEntryPointHtml,
         })
+        if (verifyBook && !webGrounded && (status === 'notes' || status === 'mixed')) void runVerify(turnId, question, chunks, activeKeyConfig)
       } else if (result.outcome === 'timeout') {
         if (isRetry) {
           setAnswerError({
@@ -470,7 +544,7 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
       }
       setAwaitingAnswer(false)
     },
-    [appendEgress, settleTurn],
+    [appendEgress, settleTurn, aiFill, verifyBook, runVerify],
   )
 
   // One question → retrieval → turn → answer. `parentId` omitted: continue the open path
@@ -572,12 +646,23 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
 
               // Worked-example fidelity (v1.1): the user's own question word for word, or a
               // worked example it follows with new numbers. Deterministic, no model call.
-              const sourceMatch = findSourceMatch(
+              const windowMatch = findSourceMatch(
                 question,
                 msg.embedding,
                 ranked.map(({ chunk }) => chunk),
                 chunks,
               )
+              // v1.8: the rank-1 unit decides first. Its own statement says whether the question
+              // asks for it (instant notes answer, below) or restates it with new numbers (its
+              // linked solution's method) — a 200-token window holding several problems can't.
+              const topHit = (await resolveUnits(ranked).catch(() => null))?.hits[0]
+              const topUnit = topHit?.unit
+              const pool = buildIdf(chunks)
+              const instantUnit = findInstantUnit(question, [topUnit], pool)
+              const sourceMatch: SourceMatch | null =
+                !instantUnit && topHit && isUnitMethod(question, topUnit, pool)
+                  ? { kind: 'method', chunkId: topHit.chunk.id, documentId: topHit.chunk.documentId, page: topHit.chunk.page }
+                  : windowMatch
 
               // Saved as 'pending' before the request goes out (chatStore.startTurn).
               const context = await startTurn({
@@ -603,6 +688,15 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
               setPendingImage(image ? { turnId, image } : null)
               setPendingWebSearch({ turnId, enabled: activeWebSearchEnabled })
 
+              // v1.8 instant notes answer: the question asks for the top unit itself (its title
+              // or problem statement). The unit is the answer — crops and figures, no model call;
+              // "Explain this" asks the model about it on request.
+              if (instantUnit) {
+                await settleTurn(turnId, { status: 'local', instantUnitId: instantUnit.id })
+                setAnswerNote('Showing the matching part of your notes. No model was asked.')
+                if (verifyBook && !local) void runVerify(turnId, question, ranked, activeKeyConfig)
+                return
+              }
               if (local) {
                 // No request at all: the passages (and a verbatim block) are the answer.
                 await settleTurn(turnId, { status: 'local' })
@@ -639,6 +733,8 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
       diagramImagesEnabled,
       isGeminiEffective,
       webSearchEnabled,
+      verifyBook,
+      runVerify,
     ],
   )
 
@@ -733,6 +829,25 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
     else answerAreaRef.current?.focus()
   }, [leaf, leafSources, keyConfig, liveTurnId, retryTurn, pendingImage, pendingWebSearch, isGeminiEffective, runAnswerAttempt])
 
+  // v1.8 "Explain this" on an instant notes answer: the same turn, answered by the model with
+  // the whole unit as its passages and the cover-every-part rule.
+  const handleExplain = useCallback(async () => {
+    if (!leaf?.instantUnitId || !leafSources || keyConfig === null || deviceOnly) return
+    const unit = (await getUnitsByIds([leaf.instantUnitId]).catch(() => new Map<string, UnitRecord>())).get(leaf.instantUnitId)
+    if (!unit) return
+    const turnId = leaf.id
+    setLiveTurnId(turnId)
+    setBusy(true)
+    const context = await retryTurn(turnId, turnKeyFor(keyConfig))
+    if (!context) {
+      setBusy(false)
+      return
+    }
+    await runAnswerAttempt(turnId, context, leaf.question, leafSources.chunks, false, keyConfig, undefined, false, null, unit)
+    flushSync(() => setBusy(false))
+    answerAreaRef.current?.focus()
+  }, [leaf, leafSources, keyConfig, deviceOnly, retryTurn, runAnswerAttempt])
+
   // When the same request can't be rebuilt (interrupted, or its cited chunks are gone):
   // put the question back in the input for the user to ask again.
   const handleAskAgain = useCallback((question: string) => {
@@ -759,13 +874,20 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
       text: chunk.text,
     }))
     const exportTurns = path
-      .filter((t) => t.status === 'answered')
-      .map((t) => ({
-        question: t.question,
-        answer: answerFor({ groundedSession }, t),
-        groundingWarning: t.groundingWarning,
-        docLabels: t.docLabels,
-      }))
+      .filter((t) => t.status === 'answered' || (t.status === 'local' && t.instantUnitId))
+      .map((t) => {
+        // v1.8: the status line and each paragraph's label go into the export too.
+        if (t.status === 'local') {
+          return { question: t.question, answer: 'The matching part of your notes was shown (no model was asked).', statusText: STATUS_TEXT.notes, docLabels: t.docLabels }
+        }
+        const answer = answerFor({ groundedSession }, t)
+        return {
+          question: t.question,
+          answer: answer === null ? null : labelledPlainText(answer, t.provenance),
+          statusText: turnStatusText(answer, t.provenance),
+          docLabels: t.docLabels,
+        }
+      })
     // The leaf's figures (v1.4), as JPEGs drawn from the bitmaps on screen.
     const exportFigures = (figures?.figures ?? []).flatMap((f) => {
       const canvas = document.createElement('canvas')
@@ -866,7 +988,7 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
           {turn.answer ? (
             <div className="rounded border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
               <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">Stopped</p>
-              <p className="whitespace-pre-wrap break-words text-sm text-slate-900 dark:text-slate-100">{turn.answer}</p>
+              <AnswerParagraphs paragraphs={splitAnswer(turn.answer, false)} infos={[]} cite={{ labels: new Set() }} />
             </div>
           ) : (
             <p className="text-sm text-slate-600 dark:text-slate-400">Stopped before any of the answer arrived.</p>
@@ -881,10 +1003,30 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
         </div>
       )
     }
+    if (turn.status === 'local' && turn.instantUnitId) {
+      return (
+        <div data-instant-turn className="space-y-2">
+          <StatusBanner variant="success">
+            <span data-answer-status="notes">{STATUS_TEXT.notes}</span>
+          </StatusBanner>
+          <p className="text-sm text-slate-700 dark:text-slate-300">
+            This question matches a part of your notes, shown below as it appears on the page. No model was asked.
+          </p>
+          {actionable && !deviceOnly && keyConfig !== null && leafSources !== null && turn.id === leaf?.id && (
+            <Button variant="secondary" disabled={busy} onClick={() => void handleExplain()}>
+              Explain this
+            </Button>
+          )}
+          {turn.verify && <CheckLine verify={turn.verify} />}
+        </div>
+      )
+    }
     if (turn.status === 'local') {
       return (
         <div data-local-turn className="rounded border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100">
-          <p className="font-medium">This device only: no model was asked.</p>
+          <p className="font-medium" data-answer-status="device">
+            {STATUS_TEXT.device} (This device only)
+          </p>
           <p className="mt-1">
             {leafSources && leafSources.chunks.length > 0 && turn.id === leaf?.id
               ? `The ${leafSources.chunks.length} best-matching passages from your documents are listed under Sources below.`
@@ -963,6 +1105,50 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
           </span>
         </span>
       </label>
+      {/* v1.8 (Settings in Phase 13): answer beyond your notes, labelled AI; check book answers. */}
+      {!deviceOnly && (
+        <div className="mb-3 flex flex-col gap-2 text-sm text-slate-700 dark:text-slate-300">
+          <label data-ai-fill-toggle className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={aiFill}
+              onChange={(e) => {
+                setAiFillState(e.target.checked)
+                setAiFill(e.target.checked)
+              }}
+              className="mt-0.5 size-4 cursor-pointer"
+            />
+            <span>
+              <span className="block font-medium">Let AI fill gaps</span>
+              <span className="block text-xs text-slate-600 dark:text-slate-400">
+                {aiFill
+                  ? 'On: when your notes don\u2019t cover something, the model answers from general knowledge and that part is labelled AI.'
+                  : 'Off: answers use only your notes; if they don\u2019t cover the question, it says nothing was found.'}
+              </span>
+            </span>
+          </label>
+          <label data-verify-toggle className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={verifyBook}
+              onChange={(e) => {
+                setVerifyBookState(e.target.checked)
+                setVerifyBook(e.target.checked)
+              }}
+              className="mt-0.5 size-4 cursor-pointer"
+            />
+            <span>
+              <span className="block font-medium">Check book answers (experimental)</span>
+              <span className="block text-xs text-slate-600 dark:text-slate-400">
+                For a worked answer from your notes, ask the model to solve it again (twice) and flag a result that differs. Two extra
+                requests; unreliable on badly extracted maths.
+              </span>
+            </span>
+          </label>
+        </div>
+      )}
       {hasReadyDoc && (
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex overflow-hidden rounded border border-slate-200 text-xs dark:border-slate-700">
@@ -1067,6 +1253,11 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
           streams={canStream(keyConfig, isGeminiEffective && webSearchEnabled)}
           nonStreamingNote={keyConfig.keySource === 'own' && !canStream(keyConfig, false)}
           text={streamText !== null && streamText.turnId === leaf?.id ? streamText.text : ''}
+          renderText={(t: string) => {
+            // v1.8: labels appear as each paragraph completes; raw tags never show.
+            const analysed = analyseAnswer(t, false, liveProv !== null && liveProv.turnId === leaf?.id ? liveProv.ctx : { sent: [], idf: () => 1 })
+            return <AnswerParagraphs paragraphs={analysed.paragraphs} infos={analysed.infos} cite={{ labels: new Set() }} />
+          }}
           imageIncluded={pendingImage?.turnId === leaf?.id}
           onStop={
             stage === 'searching'
@@ -1104,6 +1295,7 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
           <div className="mt-4 space-y-2 rounded border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
             {controlsFor(leaf)}
             <TurnAnswer turn={leaf} text={answerFor({ groundedSession }, leaf)} onCite={citeHandler(leaf)} />
+            {leaf.verify && <CheckLine verify={leaf.verify} />}
             <AnswerFigures state={figures} titleFor={titleFor} />
             {leaf.sourceMatch?.kind === 'method' && !unitShown && (
               <SourceExample match={leaf.sourceMatch} fileName={titleFor(leaf.sourceMatch.documentId)} />
@@ -1195,7 +1387,7 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
 
         {/* This session's own failed, timed-out or in-flight answer: its receipt sits under
             the live region (the banner above it is what gets announced). */}
-        {leaf !== null && leaf.status !== 'answered' && isLive && leaf.egress.length > 0 && <TurnReceipt turn={leaf} />}
+        {leaf !== null && leaf.status !== 'answered' && leaf.status !== 'local' && isLive && leaf.egress.length > 0 && <TurnReceipt turn={leaf} />}
       </div>
 
       {leafUnits && (leaf?.status === 'answered' || leaf?.status === 'local') && (
@@ -1317,5 +1509,18 @@ export function QueryPanel({ keyConfig, onFailureAction }: QueryPanelProps) {
 
       <SessionReceipts />
     </div>
+  )
+}
+
+/** v1.8 verify: shown only when an independent recomputation disagrees with the book. Hedged
+ * and labelled AI — the book may have a misprint, or the model may be wrong. */
+function CheckLine({ verify }: { verify: { book: number; model: number } }) {
+  const fmt = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 10000) / 10000))
+  return (
+    <p data-check-line className="rounded border-l-4 border-violet-500 bg-violet-50 px-3 py-2 text-sm text-violet-950 dark:border-violet-400 dark:bg-violet-950 dark:text-violet-100">
+      <span className="mr-2 inline-block rounded px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-violet-300 dark:ring-violet-800">AI — not from your notes</span>
+      Check this: solving it again gave {fmt(verify.model)}, where your notes give {fmt(verify.book)}. Either could be wrong — worth working through
+      the last step yourself.
+    </p>
   )
 }

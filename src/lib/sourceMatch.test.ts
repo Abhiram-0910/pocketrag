@@ -22,6 +22,18 @@ const near = [0.9, 0.436] // cosine 0.9 with v
 const kindOf = (question: string, text: string, embedding = near) =>
   classifyMatch(question, matchFeatures(question, { text, embedding }, v, idf))
 
+describe('v1.8: list markers are not values', () => {
+  it("a changed value next to a problem's own number is a method match, not verbatim", () => {
+    const passage = { text: "2. Find the limit.\n3. Use the definition of derivative to find f'(2) for f(x) = x + 1/x.\n4. Differentiate.", embedding: [1, 0] }
+    const idf = buildIdf([passage, { text: 'unrelated passage about cells' }])
+    const variant = matchFeatures("Use the definition of derivative to find f'(3) for f(x) = x + 1/x", passage, [1, 0], idf)
+    expect(variant.numberCover).toBeLessThan(1)
+    expect(classifyMatch("Use the definition of derivative to find f'(3) for f(x) = x + 1/x", variant)).toBe('method')
+    const same = matchFeatures("Use the definition of derivative to find f'(2) for f(x) = x + 1/x", passage, [1, 0], idf)
+    expect(classifyMatch("Use the definition of derivative to find f'(2) for f(x) = x + 1/x", same)).toBe('verbatim')
+  })
+})
+
 describe('sourceMatch', () => {
   it("the document's own question → verbatim", () => {
     expect(kindOf('Find the simple interest on ₹5,000 at 6% per annum for 4 years.', SI)).toBe('verbatim')

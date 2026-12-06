@@ -1,3 +1,4 @@
+import type { ParagraphInfo } from './provenance'
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import type { SourceMatch } from './sourceMatch'
 import type { DocLabel } from './answerRequest'
@@ -84,6 +85,17 @@ export interface TurnRecord {
   // pre-v1.3 meaning, set by sweepInterruptedTurns). A partial answer's text is kept in
   // `answer`, but an interrupted turn is never sent upstream as history.
   interruption?: 'stopped' | 'stream-error'
+  // v1.8 provenance (provenance.ts): one label per paragraph of `answer`, computed when the
+  // answer settled, while the passages sent were in memory (labels only: no passage text is
+  // copied here). Absent on turns saved before v1.8, which show no labels.
+  provenance?: ParagraphInfo[]
+  // v1.8: the provider stopped at its output limit.
+  truncated?: boolean
+  // v1.8 instant notes answer: the unit shown with no model call (its crops and figures).
+  instantUnitId?: string
+  // v1.8 verify: the book's value and the model's independent one, stored only when they
+  // disagree (the "Check this" line). Absent when verify was off, agreed, or couldn't parse.
+  verify?: { book: number; model: number }
 }
 
 interface HistoryDB extends DBSchema {

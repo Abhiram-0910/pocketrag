@@ -43,7 +43,7 @@ export function createSseParser(onEvent: (event: SseEvent) => void) {
 export interface StreamedAnswer {
   text: string
   meta: { provider?: unknown; model?: unknown } | null
-  done: { groundingWarning?: unknown; docLabels?: unknown } | null
+  done: { groundingWarning?: unknown; docLabels?: unknown; truncated?: unknown } | null
   error: { error?: unknown; code?: unknown } | null
 }
 

@@ -8,7 +8,15 @@ export const LOCAL_STORAGE_KEYS: readonly { key: string; holds: string }[] = [
   { key: 'pocketrag:web-search-enabled', holds: 'whether the web search switch is on' },
   { key: 'pocketrag:keep-pdf', holds: 'whether new PDFs are kept on this device (on unless you switch it off)' },
   { key: 'pocketrag:device-only', holds: 'whether This device only is on' },
+  { key: 'pocketrag:ai-fill', holds: 'whether Let AI fill gaps is on (on unless you switch it off)' },
+  { key: 'pocketrag:verify-book', holds: 'whether Check book answers is on' },
 ]
+
+// What one answer request can carry from your documents (v1.7+ units; the Worker enforces the
+// same caps: worker/src/validate.ts MAX_CHUNKS × MAX_CHUNK_TEXT_LENGTH).
+export const ANSWER_PASSAGES = 5
+export const ANSWER_PASSAGE_CHARS = 2000
+export const ANSWER_DOCUMENT_CHARS = ANSWER_PASSAGES * ANSWER_PASSAGE_CHARS
 
 // Countries where the free shared tier is refused (a copy of worker/src/region.ts's
 // RESTRICTED_COUNTRIES; the frontend never imports Worker code).

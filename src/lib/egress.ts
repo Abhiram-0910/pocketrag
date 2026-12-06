@@ -39,6 +39,12 @@ export interface EgressRecord {
   // How many of each, for plain-language receipts ("3 passages"): array length, distinct
   // document ids across chunks and docLabels, 1 for anything else.
   counts: Partial<Record<PayloadCategory, number>>
+  // v1.8: how much document text an answer request carried — the characters of passage text
+  // and the distinct (document, page) pairs they came from. Absent when no passages were sent.
+  passageChars?: number
+  passagePages?: number
+  // v1.8: set on the "Check book answers" request, so its Receipt row isn't called a retry.
+  note?: 'book-check'
   // UTF-8 bytes of the request body. Headers aren't counted (BYOK's key is in the body).
   bytesSent: number
   startedAt: number
@@ -69,6 +75,10 @@ const KEY_CATEGORIES: Record<string, readonly PayloadCategory[]> = {
   // v1.3: ask for a streamed answer — a setting, not user data.
   stream: [],
   mimeType: [],
+  // v1.8 prompt switches (allowGeneral, wholeUnit, verify) — settings, not user data.
+  allowGeneral: [],
+  wholeUnit: [],
+  verify: [],
 }
 
 const CATEGORY_ORDER: readonly PayloadCategory[] = [
@@ -100,7 +110,7 @@ function documentIdsIn(value: unknown): string[] {
 export function describePayload(
   body: Record<string, unknown>,
   mode: string = import.meta.env.MODE,
-): Pick<EgressRecord, 'categories' | 'counts'> {
+): Pick<EgressRecord, 'categories' | 'counts' | 'passageChars' | 'passagePages'> {
   const counts: Partial<Record<PayloadCategory, number>> = {}
   const documentIds = new Set<string>()
   for (const [key, value] of Object.entries(body)) {
@@ -121,7 +131,15 @@ export function describePayload(
   }
   if (documentIds.size > 0) counts['document-ids'] = documentIds.size
   const categories = CATEGORY_ORDER.filter((c) => counts[c] !== undefined)
-  return categories.length === 0 ? { categories: ['none'], counts: {} } : { categories, counts }
+  if (categories.length === 0) return { categories: ['none'], counts: {} }
+  const passages = Array.isArray(body.chunks) ? (body.chunks as { text?: unknown; documentId?: unknown; page?: unknown }[]) : []
+  if (passages.length === 0) return { categories, counts }
+  return {
+    categories,
+    counts,
+    passageChars: passages.reduce((n, c) => n + (typeof c.text === 'string' ? c.text.length : 0), 0),
+    passagePages: new Set(passages.map((c) => `${String(c.documentId)}:${String(c.page)}`)).size,
+  }
 }
 
 /** Just the categories — see describePayload. */
@@ -203,7 +221,7 @@ function newRecord(
   via: EgressRecord['via'],
   upstream: Provider | null,
   method: string,
-  payload: Pick<EgressRecord, 'categories' | 'counts'>,
+  payload: Pick<EgressRecord, 'categories' | 'counts' | 'passageChars' | 'passagePages'>,
   bytesSent: number,
 ): EgressRecord {
   return {

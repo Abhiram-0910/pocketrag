@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf'
 import type { DocLabel } from './answerRequest'
-import { GROUNDED_TEXT, NOT_RETAINED_TEXT, UNGROUNDED_TEXT } from './answerCopy'
+import { NOT_RETAINED_TEXT } from './answerCopy'
 
 const PAGE_MARGIN = 40
 const TITLE_FONT_SIZE = 16
@@ -16,9 +16,11 @@ const PARAGRAPH_GAP = 6
 
 export interface ExportTurn {
   question: string
-  // null: a web-grounded answer that wasn't retained — placeholder only, no grounding line.
+  // null: a web-grounded answer that wasn't retained — placeholder only, no status line.
   answer: string | null
-  groundingWarning: boolean
+  // v1.8: the answer's status ("Answered from your notes", …), null for a turn saved before
+  // v1.8, whose paragraphs were never checked (a note says so instead).
+  statusText: string | null
   docLabels: DocLabel[]
 }
 
@@ -100,7 +102,7 @@ export function buildConversationPdf(
     if (turn.answer === null) {
       writeWrapped(NOT_RETAINED_TEXT, BODY_FONT_SIZE)
     } else {
-      writeWrapped(turn.groundingWarning ? UNGROUNDED_TEXT : GROUNDED_TEXT, LABEL_FONT_SIZE)
+      writeWrapped(turn.statusText ?? "Answered before v1.8: its paragraphs weren't checked against your notes.", LABEL_FONT_SIZE)
       cursor.y += PARAGRAPH_GAP
       writeWrapped(turn.answer, BODY_FONT_SIZE)
     }

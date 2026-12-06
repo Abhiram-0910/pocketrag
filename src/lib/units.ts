@@ -1,3 +1,4 @@
+import { shouldRerankPassages } from './searchModels'
 // v1.7 retrieval over units. Search still runs over the stored windows (hybrid BM25 +
 // embeddings, then the reranker); each hit is mapped to its unit, units are ordered by their
 // best window with a boost for a title that matches the question, and table-of-contents
@@ -154,7 +155,9 @@ export async function rankWithUnits(
 ): Promise<ScoredChunk<ChunkRecord>[]> {
   let windows: ScoredChunk<ChunkRecord>[] = [...candidates]
   let unitScores: Map<string, number> | undefined
-  if (rerank && candidates.length > topK) {
+  // v1.8: the reranker is English-only; callers check the question (shouldRerank), this checks
+  // the passages (an English question about Spanish notes ranked worse with it).
+  if (rerank && candidates.length > topK && shouldRerankPassages(candidates.map(({ chunk }) => chunk.text))) {
     const shared = sharedWindowUnits(candidates, units)
     try {
       const scores = await rerank(question, [
@@ -328,4 +331,10 @@ export function unitPassages(ctx: UnitContext): Passage[] {
     else if (part) out.push({ text: clip(part.text, MAX_PASSAGE_CHARS, hit.chunk.text), page: part.page, score: hit.score, documentId: hit.unit.documentId })
   }
   return out.slice(0, MAX_PASSAGES)
+}
+
+/** v1.8: one whole unit as up to 5 passages (≤10,000 characters, the Worker's cap) — what
+ * "Explain this" and the verify call send. `unitCharsSent` reports how much of it fitted. */
+export function wholeUnitPassages(unit: UnitRecord): Passage[] {
+  return unitPages(unit, MAX_PASSAGES, 1, null)
 }

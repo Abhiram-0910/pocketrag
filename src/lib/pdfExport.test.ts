@@ -27,7 +27,7 @@ function makeTurn(overrides: Partial<ExportTurn> = {}): ExportTurn {
   return {
     question: 'What gives bread its chewy texture?',
     answer: 'Gluten gives bread its chewy texture.',
-    groundingWarning: false,
+    statusText: 'Answered from your notes',
     docLabels: [],
     ...overrides,
   }
@@ -40,23 +40,22 @@ describe('buildConversationPdf', () => {
     expect(pages).toHaveLength(1)
     expect(pages[0]).toContain('What gives bread its chewy texture?')
     expect(pages[0]).toContain('Gluten gives bread its chewy texture.')
-    expect(pages[0]).toContain('Grounded in your documents.')
+    expect(pages[0]).toContain('Answered from your notes')
     expect(pages[0]).not.toContain('Sources')
   })
 
-  it('shows the ungrounded warning text instead of the grounded text when flagged', async () => {
-    const doc = buildConversationPdf([makeTurn({ groundingWarning: true })], [], titleFor)
-    const [page] = await extractPages(doc)
-    expect(page).toContain('may not be fully grounded')
-    expect(page).not.toContain('Grounded in your documents.')
+  it('writes the turn status, or the not-checked note for a turn saved before v1.8', async () => {
+    const [ai] = await extractPages(buildConversationPdf([makeTurn({ statusText: 'Not in your notes — answered by AI' })], [], titleFor))
+    expect(ai).toContain('Not in your notes')
+    const [old] = await extractPages(buildConversationPdf([makeTurn({ statusText: null })], [], titleFor))
+    expect(old).toContain('checked against your notes')
   })
 
   it('writes only the not-retained text, no grounding line, for an answer that was not kept', async () => {
     const doc = buildConversationPdf([makeTurn({ answer: null })], [], titleFor)
     const [page] = await extractPages(doc)
     expect(page).toContain('Web-grounded answer, not retained (Google terms)')
-    expect(page).not.toContain('Grounded in your documents.')
-    expect(page).not.toContain('may not be fully grounded')
+    expect(page).not.toContain('Answered from your notes')
   })
 
   it('renders the Doc N legend resolved to real filenames', async () => {

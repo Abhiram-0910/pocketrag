@@ -41,3 +41,23 @@ export function shouldRerank(question: string): boolean {
   const words = question.toLowerCase().match(/\p{L}+/gu) ?? []
   return words.some((word) => ENGLISH_WORDS.has(word))
 }
+
+// v1.8 (step H): an English question about Spanish or Hindi notes passed shouldRerank, and the
+// English-only reranker then scored those passages as noise — from v1.7 also each unit sharing a
+// window, by its own text, which pushed the right Spanish unit out of the top 3 (x5,
+// eval/results/crosslang.json). Passages count as English when common English words make up at
+// least ENGLISH_SHARE of their words (English prose is ~20-25%, Spanish ~0-2%).
+// ponytail: a word share, not language detection; a multilingual reranker is the real fix.
+const ENGLISH_SHARE = 0.08
+export function isEnglishText(text: string): boolean {
+  if (/[^\P{L}\p{Script=Latin}]/u.test(text.slice(0, 2000))) return false
+  const words = text.toLowerCase().match(/\p{L}+/gu) ?? []
+  if (words.length === 0) return true
+  return words.filter((w) => ENGLISH_WORDS.has(w)).length / words.length >= ENGLISH_SHARE
+}
+
+/** Rerank only an English question over passages that are mostly English (of the top 5). */
+export function shouldRerankPassages(texts: readonly string[]): boolean {
+  const top = texts.slice(0, 5)
+  return top.filter(isEnglishText).length * 2 > top.length
+}

@@ -94,6 +94,15 @@ const DB_VERSION = 2
 
 let dbPromise: Promise<IDBPDatabase<PocketRagDB>> | null = null
 
+// v1.8: an upgrade (v1 → v2 added `units`) waits while another tab holds the old version
+// open. 'blocked' when that happens, 'ready' once the upgrade has gone through, so the UI can
+// say "Close other PocketRAG tabs to finish updating" and clear it after.
+let onUpgradeEvent: (event: 'blocked' | 'ready') => void = () => {}
+export function onDocumentsDbUpgrade(listener: (event: 'blocked' | 'ready') => void): void {
+  onUpgradeEvent = listener
+}
+let wasBlocked = false
+
 function getDB(): Promise<IDBPDatabase<PocketRagDB>> {
   dbPromise ??= openDB<PocketRagDB>(DB_NAME, DB_VERSION, {
     upgrade(db, oldVersion) {
@@ -103,12 +112,24 @@ function getDB(): Promise<IDBPDatabase<PocketRagDB>> {
       }
       if (oldVersion < 2) db.createObjectStore('units', { keyPath: 'id' }).createIndex('documentId', 'documentId')
     },
+    blocked() {
+      wasBlocked = true
+      onUpgradeEvent('blocked')
+    },
     // A newer version opened in another tab: let it upgrade; the next call here reopens.
     blocking(_current, _next, event) {
       ;(event.target as IDBDatabase).close()
       dbPromise = null
     },
-  }).catch((err: unknown) => {
+  })
+    .then((db) => {
+      if (wasBlocked) {
+        wasBlocked = false
+        onUpgradeEvent('ready')
+      }
+      return db
+    })
+    .catch((err: unknown) => {
     // Don't cache a failed open (e.g. a VersionError, or storage blocked): the next call
     // retries instead of every DB call failing for the rest of the session.
     dbPromise = null
