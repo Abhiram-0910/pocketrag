@@ -7,6 +7,44 @@ Read this at the start of every session to know what to work on next.
 
 ## 🔴 Current Sprint
 
+### v1.8.0 — answer engine (Phase 12)
+- [x] Provenance per paragraph (`provenance.ts`): notes / method / ai / uncited / plain, against
+      the pages actually sent; lexical support ≥ 0.7 (92 live paragraphs, overlap 0.5–0.75);
+      fabricated citations demoted; malformed tags fail safe; no raw tags while streaming.
+- [x] Answer status (5 states) in the UI and the PDF export; constant grounded line removed.
+- [x] Worker `allowGeneral` / `wholeUnit` / `verify` (additive); Anthropic 2,048 → 8,192;
+      `truncated` on streams; canaries for the new flags (210, 0 leaks).
+- [x] "Let AI fill gaps" (on) and "Check book answers" (off; two agreeing solves: 1/13 = 7.7%
+      disagree on math.pdf, and that one is a misread book value — **your call** whether to turn
+      it on by default).
+- [x] Instant notes answer + "Explain this"; thresholds from data (12/12 positives, 4/6
+      paraphrases, 0/10 near-misses, 0/9 general questions).
+- [x] Markdown subset + KaTeX MathML (katex 0.19.1; DOMPurify MathML profile; sink inventoried).
+- [x] Passage text neutralised (no forged `<ai>` / citations from a PDF).
+- [x] Receipts name passages, pages and characters; privacy/landing/README cap copy pinned.
+- [x] Reranker only over English passages (cross-lingual doc recall@3 40 → 80%).
+- [x] Documents-DB upgrade blocked → "Close other PocketRAG tabs to finish updating".
+- [x] Deployed: Worker `4b786cd0`, Pages `49072ce3`; `master`, `v1.7.0` and `v1.8.0` pushed.
+- [ ] **Relevance floor** for "Nothing found" (deferred: no score floor; "Nothing found" comes
+      from empty retrieval or a disclaimer-only reply).
+- [ ] Math in the PDF export (LaTeX source stays as text) — **owned by Phase 13**.
+- [ ] Move the two answer toggles into Settings — Phase 13.
+- [ ] Verify: book values from garbled maths extraction (spaced fractions "1 50", multi-value
+      "a = −3, b = 1") cause most disagreements; multi-part solutions are never checked; 17 of
+      30 pairable problems got no consistent value from two solves.
+- [ ] The f′(3)-style METHOD label depends on the model citing each step paragraph; 4/4 local runs
+      after the last prompt change, but flash-lite has dropped citations before.
+- [ ] Citation buttons (click-to-verify) only render for the single-page "(Doc N, page M)" form;
+      multi-page citations are parsed for labels but shown as text.
+- [ ] Cross-language answers can't be NOTES: lexical support compares an English paragraph with
+      Spanish/Hindi passages (fails safe to "No source cited").
+- [ ] Cross-lingual x1 (Hindi) dropped from rank 2 to outside the top 3 with the reranker gate.
+- [ ] Non-streaming answers (Grok, OpenRouter, web search) don't report truncation.
+- [ ] Nested lists, table alignment, images: not in the Markdown subset.
+- [ ] Firefox / Safari / real-phone MathML rendering unverified (Chromium desktop + Pixel 7
+      emulation only).
+- [ ] KaTeX adds ~75 kB gzip to the main bundle; lazy-load it if first paint matters.
+
 ### v1.7.0 — reading engine (Phase 11)
 - [x] `pageStructure.ts` units, markers, headers/footers, TOC, two columns, page labels.
 - [x] DB v2 `units` store; old documents keep chunks + one "Re-read for better results" line.
@@ -20,7 +58,7 @@ Read this at the start of every session to know what to work on next.
 - [ ] Firefox/WebKit check of the unit crops and Re-read line (Chromium only so far).
 - [ ] Re-read offered per document only; a "Re-read all" for libraries with many old documents?
 - [ ] Highlight read-back on real maths PDFs is 83% (math.pdf) — v1.5 limitation, investigate.
-- [ ] Push `master` and tag `v1.7.0` to GitHub (local only until you say so).
+- [x] Push `master` and tag `v1.7.0` to GitHub (pushed with v1.8.0).
 
 ### v1.6.0 — key-safety audit and hardening (Phase 10)
 - [x] Worker canaries on every path (`canary.test.ts`); central `redact()`; two leaks fixed

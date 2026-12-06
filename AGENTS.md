@@ -6,7 +6,7 @@ Claude reads this at the START of every new session to understand what happened 
 ---
 
 ## Project State
-**Last updated:** 2026-12-06 (v1.6.0, Session 49; the summary below predates v1.1 — see Sessions 43-49)
+**Last updated:** 2026-12-06 (v1.8.0, Session 51; the summary below predates v1.1 — see Sessions 43-51)
 **Current branch:** master (through Session 28's BYOK-Gemini model-default fix —
 see below)
 **Remote:** `github.com/Abhiram-0910/pocketrag` (private) — pushed through this
@@ -5035,6 +5035,124 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" \
 **Unverified:** Firefox/WebKit for the new views (Chromium only); memory on a real phone;
 whether an old v1.6 tab left open blocks the v2 upgrade in practice (a `blocking` handler is in
 v1.7 for future bumps; v1.6 has none, so its tab must be closed).
+
+---
+
+### Session 51 — 2026-12-06 (Claude Code) — Phase 12 (v1.8.0): answer engine
+
+**Goal:** answers that are complete, honest about where each part came from, never a dead end,
+with maths rendered. Worker touched (additive fields only); `public/_headers` unchanged
+(`git diff 6158529 -- public/_headers` empty). One new dependency, approved: katex (0.19.1).
+
+**What shipped**
+- `src/lib/provenance.ts` (pure): paragraphs of `<ai>` / non-AI runs (partial tags held back
+  while streaming), labels notes / method / ai / uncited / plain against the pages actually sent
+  (citations incl. "Doc 1, pages 26, 104"; every page must be sent), IDF lexical support ≥ 0.7,
+  new-number check, display equations continue the paragraph before, procedural/meta words
+  ignored, `followMethod` turns get METHOD without the word check; five-state status;
+  `neutralizePassage` (no forged `<ai>`/citations from a PDF); history sent without tags.
+- Status replaces GROUNDED_TEXT/UNGROUNDED_TEXT in the UI and the PDF export (labels per paragraph
+  in the export; maths stays LaTeX source there — Phase 13). Labels stored per turn (labels
+  only); pre-v1.8 turns say they weren't checked.
+- Worker: `allowGeneral`, `wholeUnit`, `verify` (prompt tests, canaries); Anthropic 2,048 →
+  8,192; `truncated` on stream `done`. Gemini 3.5 Flash-Lite `outputTokenLimit` 65,536 with
+  thinking on (models endpoint): left unset = the maximum.
+- "Let AI fill gaps" (on) and "Check book answers" (off) toggles beside This device only.
+- Instant notes answer (`findInstantUnit`, rank-1 unit) + "Explain this" (whole unit,
+  `wholeUnit`); `isUnitMethod` routes "same problem, new numbers" to the worked-example path;
+  v1.1 window check ignores line-start markers.
+- Markdown subset (`markdown.ts` → React), KaTeX MathML (`math.ts`) through DOMPurify; one new
+  sink, inventoried; KaTeX `style` stripped before DOMPurify (parsing it logged CSP violations).
+- Receipts: passages, pages and characters per request; verify rows "book answer check";
+  instant turns "From your notes · 0 requests". Privacy/landing/README cap copy (5 × 2,000 =
+  10,000 characters) pinned by privacyFacts.test; stale "3 passages" fixed everywhere.
+- Reranker only over English passages (`shouldRerankPassages`).
+- Documents-DB upgrade blocked → "Close other PocketRAG tabs to finish updating" (+ test).
+
+**Calibration (eval/answer.eval.ts → eval/results/answer.json; local `wrangler dev`)**
+- Instant path, rank-1 unit: unit→question cover ≥ 0.55, question→unit ≥ 0.8, numbers equal as a
+  multiset, topic words + numbers ≥ 3. Positives 12/12 (9 ids question titles, math 3/9/10),
+  paraphrases 4/6 (misses: "What are mathematical functions in R? Short notes", a P10 rewording
+  retrieval didn't rank first), near-misses 0/10, general questions 0/9. Near-misses fail on
+  question→unit cover (max 0.64) or numbers; closest general question 0.536 vs lowest
+  paraphrase 0.582 on unit→question.
+- Lexical support (final prompt, 82 live cited paragraphs vs a wrong-topic unit of the same
+  document): positives p10 0.72 / median 0.92; negatives p90 0.48 / p95 0.57 / max 0.76. No clean
+  gap (overlap 0.5–0.77). At 0.7: 8/82 positives below (3 are no-topic-word steps judged by
+  numbers), 1/82 negatives pass. Earlier runs under the older prompt: 86 and 92 paragraphs,
+  3/92 each side at 0.7.
+
+**Verify sweep (eval/verify.eval.ts → eval/results/verify.json)** — 258 linked problems; 30 pairable
+(single-part problem, plain book value). Run 1 (single solve, first parser): 21 with a value, 11
+disagree (52%) — nearly all book-value parse errors. Run 2 (parser fixed: spaced decimals, Note
+asides, next-entry cut): 18 with a value, 13 agree / 5 disagree (28%). Run 3 (shipped rule: two
+solves must agree): 13 checked, 12 agree / 1 disagree (7.7%). Disagreements printed per run:
+- run 2: P9 p27 book 9 / model 2 (garbled table; correct is 8); P10 p33 book 0.8 / model 0.016
+  (model right — book "1 50" garbled; 0.016 rad/s is correct); P4 p52 book 14 / model 2 (multi-value
+  answer); P3 p57 book 1/6 / model 15.833 (book parse took the error term; model's 95/6 is the
+  book's own answer); P4 p67 book 0 / model 7 (two-value answer "a = −3, b = 1").
+- run 3: P4 p67 book 0 / model 7 (same misread two-value answer). P9 in the sweep: solves −2 and 1
+  (garbled table, no consistent value → no line). In the app the user's full question goes with
+  the problem: P9 → 8 (Check line), P3 → 3/4, P10 → 120 (no line), runs 4–6.
+Over 10% with one solve → shipped OFF by default; with two agreeing solves 7.7%, still OFF (the one
+disagreement is false) — the user's decision whether to turn it on.
+
+**Cap (step G):** every unit of both fixtures measured: ids 17 units, 0 > 10,000 (max 7,648,
+BITS; Q1 3,505); math 709 units, 0 > 10,000 (max 3,605). Worker cap unchanged.
+
+**Cross-language (step H):** cause — an English question passes `shouldRerank`, so the
+English-only MS MARCO cross-encoder scored Spanish passages; v1.7 also scores units that share a
+window by their own text, and those noise scores pushed every page-2 unit out of the top 3 (x5:
+with reranker u1/u3/u2, without u6/u5/u2; eval/results/crosslang.json). Fix: rerank only when most
+of the top 5 passages are English (≥ 8% common English words). Cross-lingual doc scope recall@1
+20 → 60%, recall@3 40 → 80% (x5 rank 1; x2, x3 into the top 3); x1 (Hindi) rank 2 → out of the
+top 3. Other groups identical (units.eval); reading.eval acceptance identical; retrieval.eval
+sourceMatch: 0 decision changes vs `v151-after.json` (172 shared entries), 1 vs the v1.1 baseline
+in the legacy "space" extraction mode (m11 method → none). Run kept as eval/results/v18.json.
+
+**Acceptance (e2e/step-m-answers.cjs; runs 2–4 production Worker + production CSP; runs 5–6 local
+Worker; MODE=csp production headers with mocked streamed maths; production smoke on
+pocketrag.pages.dev)**
+| # | Check | Result |
+|---|---|---|
+| 1 | ids "Describe about Data Cube Aggregation" | instant: Q1 (PDF 18–19), Figs 1–3, "Answered from your notes", 0 requests. Explain this: 2 passages, 3,504 chars; all 5 unit headings present (Introduction, Example, Data Cube, Cuboids: Base, Apex and Lattice, Operations and Advantages) — runs 3, 4, 6 |
+| 2 | math 3 / 10 / 9, variant f′(3) | 3: instant, book (3)/(4); 10: instant, = 120; 9: instant + Check line "solving it again gave 8, where your notes give 9" (two solves 8, 8); no line on 3 or 10 (runs 4–6). f′(3): 8/9 with "Your notes' method, your numbers" (run 6; 4/4 targeted local runs after the last change) |
+| 3 | absent topic (blockchain, proof of stake) | "Not in your notes — answered by AI", all paragraphs AI, no notes labels (all runs, production too) |
+| 4a | gibberish, AI fill on | "Nothing found" (runs 3, 4, 6) or "Not in your notes — answered by AI" (runs 2, 5); never notes |
+| 4b | off-topic, AI fill off | "Nothing found" (every run) |
+| 5 | unit tests | fabricated/unsent-page citations demoted; missing/malformed tags → uncited; no raw or partial tag at any streaming prefix (provenance.test.ts) |
+| 6 | maths | $f^\prime(2)$ and \frac{1}{x} → MathML (msup, mfrac), no TeX leaked; 0 inline styles and 0 CSP errors under production headers, desktop + Pixel 7 (MODE=csp, run 4 desktop, production smoke) |
+| 7 | near-misses | 0/10 instant |
+| 8 | gates | frontend 578 tests, Worker 799 (210 canaries), tsc ×4, oxlint clean; client canaries Chromium + Firefox 0 findings; header diff empty; gitleaks clean; npm audit 0/0 (root + worker) |
+| 9 | egress | cap 5 × 2,000 = 10,000 characters of document text (+ question ≤ 500, history 3 × 1,500). Receipt line (production, absent-topic answer): "5 passages from 3 pages of your documents (5,980 characters)"; Explain this: "2 passages from 2 pages of your documents (3,504 characters)" |
+
+**Test-harness note:** Playwright's `page.screenshot()` defaults to `caret: 'hide'`, which writes
+`caret-color: transparent !important` into every input's style attribute (a CSP violation) and
+leaves `style=""` behind. The e2e uses `caret: 'initial'`; without it the inline-style check
+counts Playwright's attribute as the app's.
+
+**Deploys:** Worker `340d03fd` → `235cc81e` → `2a1c352a` → **`4b786cd0`** (final prompt). Pages
+**`49072ce3`** (`index-BoQvX9kY.js`), CSP byte-identical to `public/_headers`. Shared answer
+calls today: ~48 of 50 (three production e2e runs + targeted checks + smoke); later iteration ran
+against `wrangler dev`.
+
+**Rollback:** Worker — `cd worker && npx wrangler rollback 3498c96b` (the v1.6/v1.7 Worker). The
+v1.8 client keeps working against it: that validator destructures known keys and ignores the new
+`allowGeneral` / `wholeUnit` / `verify` fields, so answers just lose the AI-fill rules (no `<ai>`
+tags; paragraphs then label as notes or uncited). Pages — roll back to `a41708fa` (v1.7) with the
+API call in Session 50; the history DB stays v1 and the new turn fields are optional.
+
+**Not done / limits:** relevance floor for "Nothing found" (deferred); maths in the PDF export
+(Phase 13); toggles into Settings (Phase 13); verify on multi-part solutions; cross-language
+answers can't be NOTES (lexical support is monolingual — fails safe to "No source cited"); x1
+cross-lingual regression; truncation not reported for non-streaming providers; multi-page
+citations aren't click-to-verify buttons; nested lists/table alignment/images not in the Markdown
+subset; KaTeX adds ~75 kB gzip to the main bundle; METHOD labels depend on the model citing each
+step (flash-lite has dropped citations before).
+
+**Unverified:** Firefox / Safari / real-phone MathML rendering (Chromium desktop + Pixel 7
+emulation only; Firefox ran the key canaries only); Anthropic/Grok/OpenRouter with the new flags
+(canaries mock them; no live BYOK call).
 
 ---
 

@@ -791,6 +791,37 @@ jsdom 29.1.1 declared (it had only been an optional peer; npm 11 stopped install
 protection (free for this public repo); Dependabot alerts and security updates; private
 vulnerability reporting; a branch rule on `master` requiring the `gitleaks` check.
 
+## 13. Answer engine: a second HTML sink, untrusted maths, forged labels (Phase 12, v1.8.0, 2026-12-06)
+
+- **New raw-HTML sink, inventoried.** `components/Markdown.tsx` MathSpan is the second
+  `dangerouslySetInnerHTML` (after the grounding widget). Its only input is `lib/math.ts
+  renderMath`: KaTeX with `output: 'mathml'`, `trust: false` (no `\href`, `\url`,
+  `\includegraphics`, `\html*`), `throwOnError: false`, `strict: 'ignore'`, `maxExpand: 1000`,
+  `maxSize: 10`; KaTeX's own `style` attributes stripped; then DOMPurify with the MathML profile,
+  `FORBID_ATTR: ['style']`, annotation contents dropped. `htmlSinks.test.ts` pins the inventory
+  (Markdown 1, QueryPanel 2), the options, and renders 9 hostile TeX payloads (javascript: links,
+  `\htmlStyle`, `</math><img onerror>`, `<script>` inside `\text{}`) with no link, style, script
+  or event attribute surviving.
+- **Markdown is data, not HTML.** `lib/markdown.ts` parses to a tree rendered as React elements:
+  raw HTML shows as text, images (`![](…)`) show as text and are never fetched, bare URLs stay text,
+  links only for http(s) with `rel="noopener noreferrer nofollow"` and `target="_blank"` (opened on
+  click only). Tests: `[x](javascript:…)`, `data:`, relative and protocol-relative links inert.
+- **katex advisory.** GHSA-238p-pmpm-9mq7 (prototype pollution can bypass `trust`) covers
+  ≤ 0.18.1; the approved dependency is pinned at 0.19.1 (released 2026-10-23). `npm audit` 0 / 0.
+- **A PDF can't forge provenance.** Passage text is untrusted. Before any request,
+  `neutralizePassage` rewrites tag-like strings (`<ai>` → `‹ai›`) and citation-like strings
+  ("Doc 1, page 9" → "source 1, p. 9"); a fixture page with both is a unit test, including a model
+  copying it verbatim (no AI run, no notes label). Labels are computed client-side against the
+  pages actually sent; a citation to anything else demotes the paragraph.
+- **Egress unchanged on the wire.** ≤ 5 passages × 2,000 characters, as v1.7. New body keys
+  `allowGeneral`, `wholeUnit`, `verify` are settings (egress ledger categories: none). "Check book
+  answers" (off by default) sends two extra requests with the question and the problem text only.
+  Receipts now show passages, pages and characters per request.
+- **Canaries.** Worker: 210 canary tests (6 new for the flag paths on every provider, streamed and
+  not), 0 leaks. Client: `e2e/step-k-key-canary.cjs` re-run in Chromium and Firefox against the
+  v1.8 build: 0 findings. CSP unchanged (`git diff 6158529 -- public/_headers` empty); production
+  headers + streamed maths: 0 inline style attributes, 0 CSP console errors. gitleaks clean.
+
 ## Summary
 
 | # | Area | Verdict | Action |

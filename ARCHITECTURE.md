@@ -68,6 +68,11 @@ pocketrag/
 | `src/lib/retrieval.ts` | `rankChunks()` — pure cosine-ranking over an array of `{embedding}` objects, generic over the chunk shape |
 | `src/lib/pageStructure.ts` | v1.7 reading engine, pure: lines from pdf.js items (two columns read left then right; stacked fractions joined), body size, headings, unit markers, running headers/footers, TOC pages, page labels, units across pages, problem↔solution links, caption-driven figures, char→unit map |
 | `src/lib/units.ts` | v1.7 retrieval over units: `rankWithUnits()` (shared by QueryPanel and the evals), `rankUnits()` (title boost, TOC out of the top 3), `unitPassages()` (whole unit within the Worker budget, truncation markers, linked solution), `secondHop()`, `resolveUnits()` |
+| `src/lib/provenance.ts` | v1.8, pure: splits an answer into paragraphs of `<ai>` / non-AI runs (partial tags held back while streaming), labels each paragraph notes / method / ai / uncited / plain against the passages actually sent (valid citation + IDF lexical support ≥ 0.7 + new-number check), computes the answer status (5 states), neutralises passage text (`neutralizePassage`) and strips tags from history |
+| `src/lib/markdown.ts` + `src/components/Markdown.tsx` | v1.8 in-house Markdown subset parsed to data and rendered as React elements: headings, paragraphs, one list level, fenced code, pipe tables, bold/italic/code, http(s) links (`rel="noopener noreferrer nofollow"`), `$…$`/`$$…$$`/`\(…\)`/`\[…\]`/bare `\frac{…}` maths. No raw HTML, no images, no autolinks |
+| `src/lib/math.ts` | v1.8 KaTeX (`output: 'mathml'`, `trust: false`, `throwOnError: false`, `strict: 'ignore'`, `maxExpand: 1000`, `maxSize: 10`) → DOMPurify MathML profile (`FORBID_ATTR: ['style']`, annotation contents dropped). Feeds the one v1.8 raw-HTML sink (`Markdown.tsx` MathSpan) |
+| `src/lib/verify.ts` | v1.8 "Check book answers": book value = last `= value` of the solution's own entry; model value = its `FINAL:` line; a Check line only on a clear numeric disagreement |
+| `src/lib/answerSettings.ts` | v1.8 "Let AI fill gaps" (on by default) and "Check book answers" (off by default) — localStorage, moving to Settings in Phase 13 |
 | `src/components/UnitView.tsx` | v1.7 matched unit as page-region crops (click → CitationDialog), linked solution card, collapsed "Text view" |
 | `eval/reading.eval.ts`, `eval/units.eval.ts`, `eval/structureLoad.ts` | v1.7 acceptance on the local real-world PDFs (`math.pdf`, `ids.pdf`, gitignored) and the v1.6-vs-v1.7 regression check on the generated fixtures; `e2e/step-l-reading.cjs`, `e2e/step-l-memory.cjs` for the browser and memory |
 | `src/lib/db.ts` | IndexedDB via `idb` (v2 since v1.7: + `units` store, `documentId` index; v1 → v2 creates it and touches nothing else): `documents` + `chunks` object stores, `documentId` index on chunks. `saveDocument()`, `getChunksForDocument()` (this-document scope), `getAllChunks()` (all-documents scope), `getAllDocuments()` (restore-on-reload), `deleteDocument()` (atomic readwrite over both stores, via the `documentId` index). `requestPersistOnce()` asks for `navigator.storage.persist()` once per session, on the first document or chat-turn save. A failed open isn't cached, so the next call retries |
@@ -143,7 +148,8 @@ and persists Document + Chunk records (with embeddings) to IndexedDB.
 stored chunks back out of IndexedDB (`getChunksForDocument`) → `rankChunks()` cosine-
 ranks them → top 3 rendered with page number and real score.
 
-**Answer composition:** ranked top-3 chunks (text, page, score) POSTed to the
+**Answer composition:** (v1.7+) the top units' passages — at most 5 × 2,000 characters,
+10,000 characters of document text per request — POSTed to the
 Cloudflare Worker's `/answer` endpoint → Worker rate-limits by `CF-Connecting-IP` (KV,
 50/day) → validates and caps the input → builds a grounded-QA prompt → calls Gemini
 3.5 Flash-Lite → runs a citation-level groundedness check on the response → returns
@@ -312,7 +318,7 @@ Milestone 2 swapped in the real tokenizer. IndexedDB reads/writes happen on the
   this rate limiter exists to protect). Documented as a known limitation, not silently absent.
 - **Chunk count/text length capped server-side, not just validated:** the Worker
   truncates to 5 chunks / 2000 chars each rather than rejecting an oversized request —
-  the honest client only ever sends 3 short chunks, so this is purely an abuse/bug
+  the honest client sends at most 5 passages of ≤2,000 characters (v1.7+), so this is purely an abuse/bug
   guard, not a user-facing validation error.
 - **Rate limiter is a KV counter with `expirationTtl`, not exact:** `ponytail:`-marked
   in `rateLimit.ts` — KV `get` then `put` isn't atomic, so concurrent requests from the
@@ -637,7 +643,7 @@ Milestone 2 swapped in the real tokenizer. IndexedDB reads/writes happen on the
     ungrounded banner (`TurnAnswer.tsx`, also the PDF export).
 - **Copy and shareability (Phase 3a, production `1fd1b422` from `5efe65a`, 2026-10-23 —
   rollback target `785e99d2`).** The landing page and README say what an answer request
-  carries (question, up to 3 passages, up to 3 earlier turns, random document IDs, the
+  carries (question, up to 3 passages [v1.8: up to 5 passages, ≤10,000 characters], up to 3 earlier turns, random document IDs, the
   opt-in diagram page image on the free tier), that it goes through PocketRAG's server,
   that the BYOK key passes through unsaved, and that first-run downloads see the IP
   address. The free-tier data-use line mirrors the Gemini API Additional Terms' "Unpaid
@@ -1015,6 +1021,63 @@ Milestone 2 swapped in the real tokenizer. IndexedDB reads/writes happen on the
   re-indexed silently (`STRUCTURE_VERSION`, separate from `EXTRACTION_VERSION`).
 - **Build:** a Vite `generateBundle` hook strips the pdf.js worker's `sourceMappingURL` (the map
   isn't deployed; CSP unchanged).
+
+### v1.8 (Phase 12): answer engine
+- **Provenance per paragraph, client-side and fail-safe.** With `allowGeneral` the Worker prompt
+  asks for passages first with "(Doc N, page M)" citations and general knowledge wrapped in
+  `<ai>…</ai>`. `provenance.ts` never trusts that: a paragraph is NOTES only when every citation
+  names a (label, page) that was actually sent for this answer ("Doc 1, pages 26, 104" lists
+  several; each must be sent), its topic words are on the cited page (IDF-weighted share ≥ 0.7,
+  calibrated on 82 live paragraphs; see AGENTS.md Session 51; answer-describing and procedural
+  maths words don't count) and it introduces no numbers the page lacks (else METHOD). A cited
+  step with no topic words at all is judged by its numbers. In a worked-example turn
+  (`followMethod`) a cited paragraph with new numbers is METHOD without the word check (maths
+  solutions share few words with "lim x → 2 …"); NOTES always needs it. A display-equation-only
+  paragraph continues the paragraph before it. An unsent page, low support, no citation or a
+  malformed tag → UNCITED ("No source cited"); headings and short lead-ins are PLAIN (no
+  label). Labels are computed when the answer settles, while the passages are in memory, and
+  stored on the turn (`provenance`, labels only — no passage text in history). Turns from before
+  v1.8 show no labels and say so.
+- **Answer status** replaces the constant grounded/ungrounded line: Answered from your notes /
+  Partly from your notes, partly AI / Not in your notes — answered by AI / Nothing found /
+  Showing passages — no model asked. UI and PDF export both use it; the Worker's
+  `groundingWarning` is still sent but no longer shown.
+- **A PDF can't forge a label.** `neutralizePassage` rewrites tag-like strings (`<ai>` → `‹ai›`)
+  and citation-like strings ("Doc 1, page 3" → "source 1, p. 3") in every passage before it is
+  sent, inside `fetchAnswerFromWorker`, so every answer and verify request goes through it.
+- **Instant notes answer.** `sourceMatch.findInstantUnit` checks the rank-1 unit: unit→question
+  cover ≥ 0.55, question→unit cover ≥ 0.8 (IDF-weighted, instruction words removed), numbers equal
+  as a multiset, topic words + numbers ≥ 3. A match settles the turn as `local` with
+  `instantUnitId` — no request; "Explain this" re-runs the turn with the whole unit
+  (`wholeUnitPassages`, ≤ 5 × 2,000) and the Worker's `wholeUnit` rule (cover every part, in the
+  notes' order, every heading word for word). The same unit features decide the worked-example
+  path (`isUnitMethod`): a problem unit restated with different numbers → `followMethod` with the
+  problem and its linked solution — the v1.1 window check missed this on real PDFs, where a
+  200-token window holds several problems' numbers. Line-start markers ("3.") no longer count as
+  a passage's values in the v1.1 check either.
+- **Verify ("Check book answers", off by default).** Two parallel requests with the problem
+  statement only (`verify: true`, never the solution); `verify.ts` compares values, and a Check
+  line is stored only when both solves agree with each other and differ from the book. Sweep over
+  math.pdf: one solve disagreed on 28% of checkable problems; two agreeing solves on 1 of 13
+  (7.7%, a misread two-value book answer). Opt-in until book-value extraction is reliable. Its
+  Receipt rows say "book answer check".
+- **Egress cap (unchanged on the wire):** ≤ 5 passages × 2,000 = 10,000 characters of document
+  text, question ≤ 500, history 3 × (500 + 1,000). Every unit of both real fixtures fits (largest
+  7,648 characters). Receipts now name the passages, pages and characters each request carried;
+  PrivacyPage, LandingPage and README state the same cap, pinned by `privacyFacts.test.ts`.
+- **Reranker only over English passages** (`shouldRerankPassages`): an English question about
+  Spanish/Hindi notes no longer gets the English-only cross-encoder (it pushed the right unit out
+  of the top 3 once units sharing a window were scored by their own text).
+- **Maths and the CSP:** KaTeX error spans (half-written formulas while streaming) carry an inline
+  colour; `math.ts` strips `style` attributes from KaTeX's own output before DOMPurify, because
+  merely parsing one logs a CSP violation in Chromium. Production-header runs: 0 inline styles,
+  0 CSP console errors (desktop and Pixel 7 emulation).
+- **Output limits:** Gemini 3.5 Flash-Lite's `outputTokenLimit` is 65,536 with thinking on, and
+  unset `maxOutputTokens` already means that maximum (a lower explicit cap would add truncation
+  risk, since thinking counts against it). Anthropic BYOK 2,048 → 8,192. Streams report
+  `truncated` (Gemini `MAX_TOKENS`, OpenAI `length`, Anthropic `max_tokens`) and the UI says so.
+- **Documents DB upgrade blocked by another tab** now reaches the storage banner ("Close other
+  PocketRAG tabs to finish updating") and clears when the upgrade completes.
 
 ## Environment Variables Required
 ```bash
