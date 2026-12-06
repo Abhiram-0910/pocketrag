@@ -7,6 +7,21 @@ Read this at the start of every session to know what to work on next.
 
 ## 🔴 Current Sprint
 
+### v1.7.0 — reading engine (Phase 11)
+- [x] `pageStructure.ts` units, markers, headers/footers, TOC, two columns, page labels.
+- [x] DB v2 `units` store; old documents keep chunks + one "Re-read for better results" line.
+- [x] Unit retrieval (v1.6 window order kept; shared-window units scored; title boost; TOC out
+      of top 3); whole unit within 5 × 2,000; linked solution; second hop.
+- [x] Problem↔solution links (math.pdf: 258 links; 3, 9, 10 verified live).
+- [x] Caption-driven figures (ids Q1: Figs 1–3, uncut, no banner); page crops + Text view.
+- [x] Page quality (blank/figure-only not flagged); pdf.js worker source-map comment stripped.
+- [ ] Two answers on one row ("10." and "11." side by side) — "11." not seen as a marker.
+- [ ] Unruled tables without captions; >2 columns; nested units (sub-sections).
+- [ ] Firefox/WebKit check of the unit crops and Re-read line (Chromium only so far).
+- [ ] Re-read offered per document only; a "Re-read all" for libraries with many old documents?
+- [ ] Highlight read-back on real maths PDFs is 83% (math.pdf) — v1.5 limitation, investigate.
+- [ ] Push `master` and tag `v1.7.0` to GitHub (local only until you say so).
+
 ### v1.6.0 — key-safety audit and hardening (Phase 10)
 - [x] Worker canaries on every path (`canary.test.ts`); central `redact()`; two leaks fixed
       (non-key-shaped key in a thrown message; pasted key as model id).

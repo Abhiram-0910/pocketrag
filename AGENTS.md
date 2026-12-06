@@ -4940,4 +4940,102 @@ the GitHub settings (yours to enable).
 
 ---
 
+### Session 50 — 2026-12-06 (Claude Code) — Phase 11 (v1.7.0): reading engine
+
+**Goal:** retrieve whole structured units (a "Q1." answer, a problem and its linked solution) and
+show them as crops of the user's own pages; extracted text only for search and the model.
+Worker not touched; `public/_headers` unchanged.
+
+**Fixtures:** `math.pdf` (SFU differential calculus, 159 pp.) and `ids.pdf`
+(`IDS_Unit3-5_Answers.pdf`, 28 pp.) copied from the Windows Downloads folder to `eval/fixtures/`,
+gitignored by name, never committed (results JSON carries pages/lengths, not their text).
+
+**Built:**
+- `src/lib/pageStructure.ts` (pure): lines (gutter → left then right; stacked fractions joined by
+  ≥30% vertical overlap), body size (char-weighted mode), headings (≥1.15× body, levels by size),
+  keyword markers (`Q/Question/Problem/Exercise/Example/Definition/Theorem/Lemma/Solution/Answer N`
+  + `.):`), numbered `N.` sequences only when <3 keyword markers (gaps ≤5, restart under a
+  heading), rank: Example/Definition inside a Q/problem doesn't split it, headers/footers (top 14% /
+  bottom 8%, repeated ≥3 pages or a bare number, ≤1.1× body), TOC pages (≥6 lines, ≥40% ending in
+  a far page number or dot leaders), page labels (getPageLabels, else constant footer offset ≥3
+  pages), units across pages (split past 3 pages), links, caption-driven figures, char → unit map.
+- DB v2 (`units` store); chunks `unitId` + `unitIds`; citations `unitId`; document `structure`,
+  `pageLabels`. `src/lib/units.ts` ranking/passages/second hop; `UnitView.tsx`; Re-read line in
+  `DocumentList.tsx`; `CitationDialog` page labels, optional Doc label; `pageView` region crops and
+  unit figures; `useAnswerFigures` unit path (max 6) with v1.4 fallback; page quality rule;
+  Vite hook stripping the pdf.js worker `sourceMappingURL`. v1.1 verbatim/method text blocks hide
+  when a unit is shown (they dumped the page as text).
+
+**Why ids.pdf picked a banner and a clipped table (confirmed before replacing it):** `findFigures`
+boxed only painted paths (+8 pt pad), so labels drawn outside the shapes (cube axis labels, "0-D
+(apex) cuboid") were cut; `pickFigures` ranked by vertical distance to the cited passage, and the
+drawn box around the "Q1." heading was the nearest drawing to a passage at the top of p. 18, so
+with `MAX_FIGURES=2` it took a slot next to the left table.
+
+**Design changes made during the build (measured, not guessed):**
+1. Majority-unit mapping alone failed math.pdf: a 200-token window covers problems 1–5, so problem
+   3's window mapped to problem 5. → windows store every unit they overlap.
+2. Reranking unit texts instead of windows regressed the generated fixtures (en r@1 100 → 93.2,
+   es 100 → 77.8, hi r@3 100 → 76.5). → windows keep v1.6 order; only units sharing a window are
+   scored on their own text; without the reranker a window's best sibling takes its slot first.
+3. Tight units lost context on pages of short headed sections. → a `section` unit also sends the
+   window that matched it; problems/questions/solutions are sent alone. Title boost 5 → 3 slots.
+
+**Acceptance (actual numbers):**
+| # | Check | Result |
+|---|---|---|
+| 1 | ids "Describe about Data Cube Aggregation" | top unit Q1, PDF 18–19; figures exactly Fig. 1, 2 (p. 18), Fig. 3 (p. 19), captions included, boxes [55,353,540,538] [133,70,464,234] [165,392,462,557] — labels inside; banner not among them (eval + browser, local and production) |
+| 2 | math problems 3, 9, 10 | each: problem (PDF 26 / 27 / 27) + linked solution (PDF 104 / 104 / 105); book answers in the solution: "(3)/(4)", "g′(1) = 9", "= 120". Live shared answers on production: "= 3/4 (Doc 1, page 104)", "g′(1) = 9 (Doc 1, page 104)", "= 120 (Doc 1, page 105)", all grounded |
+| 3 | 10 ids questions, TOC in top 3 | 0 of 10 (TOC page 2 detected; math TOC pages 3–4) |
+| 4 | blank pages flagged | math 0 pages (2, 5, 6, 8, 158 no longer flagged), ids 0 |
+| 5 | gates | below |
+| 6 | 50-page PDF (Chromium-made, 200 windows), same machine, 3 alternating runs each | indexing median 27.47 s (v1.6.0) → 27.68 s (+0.8%); tab peak memory-infra median 845 → 843 MB (−0.2%); renderer RssAnon median 934 → 952 MB (+1.9%). No rise near 15%. (v1.5.1's 752 MB was another run/method; v1.6.0 measures 845 MB here.) |
+
+Regression check (`eval/units.eval.ts`, generated fixtures, v1.6 windows vs v1.7 units, answer in
+what's sent): identical recall@1/@3 in every group, doc and all scopes (en 100/100 doc, 95.5/100
+all; hi 70.6/100 doc, 52.9/94.1 all; es 100/100) except one cross-lingual question (x5, doc: rank
+2 → not in top 3; cross-lingual is reported apart).
+Structure pass: ids 37–41 ms, math 145–162 ms in one call (Node); in the app lines and clusters
+are built per page during extraction, leaving ~55–90 ms for 159 pages, ~20 ms for 50.
+
+**Gates:** tsc 0; oxlint 0; frontend **521/521** (was 497; + pageStructure 11, units 12, DB
+migration 1; history test now expects DB v2; textLayout test skips the two local PDFs); Worker
+**783 + 5 skipped of 788** (unchanged; canary file 204 + 5 skipped); build + size guard; JS
+`index-B2qZvZ-T.js` (1,265,720 B) → `index-Iu4PQ6Z7.js` (1,294,907 B), CSS → `index-8hxHeGkh.css`;
+`git diff 6158529 -- public/_headers` empty; **step-k** key canary Chromium exit 0, 0 hits on 36
+surfaces, key only in 12 Worker bodies (expected); **step-l** 16/16 local and 16/16 production
+(no source-map console error, no CSP violation); gitleaks history clean (129 commits) and the
+pre-commit hook clean (working-tree scan flags only the gitignored `worker/.dev.vars`); `npm audit`
+0 / 0.
+
+**Deployed:** Pages `90f64b8a` → **`a41708fa-eb97-4142-9098-ee2e0f4b313c`** (Production, `39c8124`);
+CSP byte-identical to `90f64b8a`, no Set-Cookie, serves `index-Iu4PQ6Z7.js`. Worker unchanged
+(`3498c96b`). Shared answer calls: 4 (problems 3, 9, 10, and 10 again after a script wait bug).
+
+**Rollback** (no wire change; the DB v2 upgrade is additive — an older build can't open v2, so
+users would need to close the tab and the old build would fail to open the DB until it is
+redeployed with v2 again; prefer fixing forward):
+```bash
+TOKEN=$(grep -oP '^oauth_token = "\K[^"]+' ~/.config/.wrangler/config/default.toml)
+curl -s -X POST -H "Authorization: Bearer $TOKEN" \
+  https://api.cloudflare.com/client/v4/accounts/da55acd99cee5a43df7d397dd80af4e3/pages/projects/pocketrag/deployments/90f64b8a-86e5-477e-8788-7ec87f0aa4bc/rollback
+```
+
+**Known limits / not done:**
+- Two answers on one row (math 6.4 "10." and "11." side by side): "11." isn't a marker, so entry
+  10's unit carries 11's text and problem 11 stays unlinked (correctly not guessed).
+- Units are flat (no nested tree); sub-headings only feed the title boost.
+- Unruled tables without a caption aren't detected; >2 columns not handled.
+- TOC demotion and units only for documents read with v1.7 (old ones: Re-read).
+- Notes-tab (OCR) documents stay on the chunk path.
+- textLayout's stored-range read-back on real math.pdf is 1,445 / 1,744 (83%) — a v1.5 highlight
+  limitation on real-world maths PDFs, unchanged by this phase; the test now covers only the
+  generated fixtures.
+
+**Unverified:** Firefox/WebKit for the new views (Chromium only); memory on a real phone;
+whether an old v1.6 tab left open blocks the v2 upgrade in practice (a `blocking` handler is in
+v1.7 for future bumps; v1.6 has none, so its tab must be closed).
+
+---
+
 <!-- Copy the block above for each new session -->
