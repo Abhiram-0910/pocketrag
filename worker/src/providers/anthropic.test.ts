@@ -28,7 +28,7 @@ describe('callAnthropic', () => {
     })
     const body = JSON.parse((init as RequestInit).body as string)
     expect(body.model).toBe('claude-sonnet-4-5')
-    expect(body.max_tokens).toBe(2048)
+    expect(body.max_tokens).toBe(8192)
     expect(body.messages[0].content).toBe('What is x?')
   })
 

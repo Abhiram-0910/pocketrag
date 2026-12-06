@@ -419,6 +419,7 @@ async function handleAnswer(
     image !== undefined,
     enableWebSearch,
     validation.followMethod,
+    validation.flags,
   )
 
   // BYOK: the key lives only in this local, request-scoped variable — passed straight
@@ -476,7 +477,7 @@ async function handleAnswer(
     ctx.waitUntil(
       pump(upstream.body!, ADAPTERS[streamingProvider], writable.getWriter(), { provider, model }, {
         // The citation check needs the whole answer, so its verdict arrives with `done`.
-        onComplete: (text) => ({ groundingWarning: checkGrounding(text, providedPairs).groundingWarning, docLabels }),
+        onComplete: (text, truncated) => ({ groundingWarning: checkGrounding(text, providedPairs).groundingWarning, docLabels, ...(truncated ? { truncated: true } : {}) }),
         onFailure: (reason) => {
           // A fixed reason (stream.ts), never provider text or answer content.
           const failure: ProviderFailure = {

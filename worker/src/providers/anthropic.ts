@@ -6,7 +6,7 @@ const ANTHROPIC_API_VERSION = '2023-06-01'
 // provider-side default) — capped generously above what a grounded-QA answer needs.
 // This is a new failure mode the other two providers don't have (a truncated answer
 // or citation), but it's the BYOK user's own cost to bear, not the shared tier's.
-const ANTHROPIC_MAX_OUTPUT_TOKENS = 2048
+const ANTHROPIC_MAX_OUTPUT_TOKENS = 8192
 
 interface AnthropicMessageResponse {
   content?: { type?: string; text?: string }[]

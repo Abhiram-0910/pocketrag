@@ -500,3 +500,26 @@ describe('shared-tier canary (GEMINI_API_KEY, DISCORD_WEBHOOK_URL)', () => {
     }
   })
 })
+
+// v1.8: the answer engine's prompt switches change only the prompt text; every secret stays in
+// its one documented place on each of them, streamed or not, shared or BYOK.
+describe('v1.8 prompt flags canary (allowGeneral, wholeUnit, verify)', () => {
+  const FLAGS = [{ allowGeneral: true }, { wholeUnit: true, allowGeneral: true }, { verify: true }]
+  it.each(FLAGS)('shared tier %o, non-stream and stream, ok and failing', async (flags) => {
+    for (const [mode, stream] of [['ok', false], ['reject401', false], ['ok', true], ['streamError', true]] as [Mode, boolean][]) {
+      stubHostileFetch(mode)
+      const out = await run(req('/answer', { ...sharedAnswer(stream), ...flags }), env())
+      expectAllCanaries(out, null, true)
+    }
+  })
+  it.each(FLAGS)('BYOK %o on every provider', async (flags) => {
+    for (const provider of PROVIDERS) {
+      for (const mode of ['ok', 'reject401'] as Mode[]) {
+        stubHostileFetch(mode)
+        const key = SHAPED[provider]
+        const out = await run(req('/answer', { ...byokAnswer(provider, key), ...flags }), env())
+        expectAllCanaries(out, { provider, key }, false)
+      }
+    }
+  })
+})

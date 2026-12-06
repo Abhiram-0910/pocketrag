@@ -1,4 +1,4 @@
-import type { HistoryTurn, InputChunk } from './validate'
+import type { HistoryTurn, InputChunk, PromptFlags } from './validate'
 
 // Joins rule fragments into a natural-language list: "A", "A and B", "A, B, and C".
 function joinWithAnd(items: string[]): string {
@@ -48,7 +48,9 @@ export function buildPrompt(
   hasImage: boolean = false,
   enableWebSearch: boolean = false,
   followMethod: boolean = false,
+  flags: Partial<PromptFlags> = {},
 ): string {
+  if (flags.verify) return buildVerifyPrompt(question, chunks, labelOf)
   const passages = chunks
     .map((chunk) => `[Doc ${labelOf.get(chunk.documentId)}, Page ${chunk.page}]\n${chunk.text}`)
     .join('\n\n')
@@ -78,23 +80,64 @@ ${history.map((turn) => `Q: ${turn.question}\nA: ${turn.answer}`).join('\n\n')}
   // that it follows with different values. Method and notation come from the passage; only
   // the values change. The refusal and citation rules above still apply.
   const methodRules = followMethod
-    ? `- The question asks for the same calculation as the worked example in the first passage, with different values. Solve it with the SAME method, steps and notation as that worked example: substitute the question's values, show every step, and name the steps of the example you followed (for example "following Step 2 of the worked example (Doc 1, page 2)"). Never switch to a different method.
-- If the passages contain no worked example of this method, say so instead of solving it another way.
+    ? `- The question asks for the same calculation as the worked example in the passages (the problem and its book answer, or the first passage), with different values. Solve it with the SAME method, steps and notation as that worked example: substitute the question's values, show every step, and name the steps of the example you followed (for example "following Step 2 of the worked example (Doc 1, page 2)"). Put that citation in every paragraph that follows the example, including each sentence that introduces an equation. These steps follow the passages: never put them inside <ai>…</ai>. Never switch to a different method.
+${flags.allowGeneral ? "- If the passages show only the problem and its final answer, use the approach the problem names (for example the definition of the derivative), and still cite the problem's page on each step that follows it." : '- If the passages contain no worked example of this method, say so instead of solving it another way.'}
 `
     : ''
 
-  return `You are answering a question using ONLY the passages below, extracted from one or more PDF documents.${imageNote}
+  // v1.8 allowGeneral: passages first and cited; general knowledge only inside <ai>…</ai>,
+  // which the client labels "AI — not from your notes" (src/lib/provenance.ts). The client
+  // never trusts the tags alone: an untagged, uncited paragraph is shown as "No source cited".
+  const intro = flags.allowGeneral
+    ? `You are answering a question about the passages below, extracted from one or more PDF documents of the user's notes.${imageNote}`
+    : `You are answering a question using ONLY the passages below, extracted from one or more PDF documents.${imageNote}`
+  const sourceRules = flags.allowGeneral
+    ? `- Use ${sourceRule} first. Each passage is labelled with its document ("Doc N") and page. Cite every claim taken from them inline, in the form "(Doc N, page M)", using only those labels, and give every paragraph that uses a passage its own citation (a citation in an earlier paragraph does not carry over).${imageCitationRule} Never cite a passage for something it does not say.
+- If ${sourceRule} do not contain what the question needs, answer from general knowledge and wrap every such sentence, step or list in <ai>…</ai>. Never put a citation inside <ai>…</ai>.
+- If every value the question needs is given in the question itself, solve it; never refuse it for not being in the passages. Steps that do not come from a passage go inside <ai>…</ai>.
+- Applying a method, formula or steps shown in a passage to the question's own values counts as using the passages: cite that passage on those steps and do not wrap them in <ai>…</ai>.`
+    : `- Answer using only information found in ${sourceRule}. Do not use outside knowledge, even if you know the answer.
+- Each passage is labelled with its document ("Doc N") and page. Cite both inline for every claim, in the form "(Doc N, page M)".${imageCitationRule}
+- If ${sourceRule} do not contain enough information to answer, say so explicitly instead of guessing.`
+  // v1.8 wholeUnit: the client sent one whole unit of the notes first (a section, question or
+  // problem with its solution) and the question asks about it.
+  const unitRule = flags.wholeUnit
+    ? `- The first passages are one complete section of the notes. Cover EVERY part of it (definitions, lists, steps, operations, advantages, disadvantages, examples) in the notes' own order. Use every heading that appears in it, word for word and in the same order, as a Markdown heading — including an opening heading such as "Introduction". Do not condense, merge or skip any part.
+`
+    : ''
+
+  return `${intro}
 
 Rules:
-- Answer using only information found in ${sourceRule}. Do not use outside knowledge, even if you know the answer.
-- Each passage is labelled with its document ("Doc N") and page. Cite both inline for every claim, in the form "(Doc N, page M)".${imageCitationRule}
-- If ${sourceRule} do not contain enough information to answer, say so explicitly instead of guessing.
+${sourceRules}
 - Write the answer in the language of the question. When you quote a passage, quote it word for word in its original language.
-${methodRules}
+- Write Markdown (headings, lists, bold, simple tables). Write mathematics as LaTeX between $…$ (inline) or $$…$$ (display).
+${unitRule}${methodRules}
 ${historySection}Passages:
 ${passages}
 
 Question: ${question}
 
 Answer:`
+}
+
+/**
+ * v1.8 verify: a second, independent solve of a problem whose book answer the client already
+ * shows. The client sends only the problem statement (never the book's solution) and compares
+ * the FINAL line with the book's value itself; a disagreement becomes a hedged "Check this"
+ * line labelled AI. No history, no citations: this is a recomputation, not an answer.
+ */
+export function buildVerifyPrompt(question: string, chunks: InputChunk[], labelOf: Map<string, number>): string {
+  const passages = chunks
+    .map((chunk) => `[Doc ${labelOf.get(chunk.documentId)}, Page ${chunk.page}]\n${chunk.text}`)
+    .join('\n\n')
+  return `You are checking the answer to a textbook problem. Solve the problem in the passage below yourself, from its statement alone, using standard mathematics. Show brief working. End with exactly one line of the form:
+FINAL: <the final value only>
+
+Passage:
+${passages}
+
+Task: ${question}
+
+Solution:`
 }

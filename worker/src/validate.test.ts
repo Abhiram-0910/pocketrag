@@ -760,3 +760,28 @@ describe('validateAnswerRequest — followMethod (v1.1)', () => {
   })
 })
 
+
+describe('validateAnswerRequest — v1.8 prompt flags', () => {
+  const base = { question: 'q', chunks: [validChunk] }
+  const own = { ...base, keySource: 'own', apiKey: 'user-supplied-key', provider: 'openai', model: 'gpt-5' }
+
+  it('default to false on both tiers (older clients never send them)', () => {
+    const flags = { allowGeneral: false, wholeUnit: false, verify: false }
+    expect(validateAnswerRequest(base)).toMatchObject({ ok: true, flags })
+    expect(validateAnswerRequest(own)).toMatchObject({ ok: true, flags })
+  })
+
+  it('accept true on both tiers', () => {
+    const flags = { allowGeneral: true, wholeUnit: true, verify: true }
+    expect(validateAnswerRequest({ ...base, ...flags })).toMatchObject({ ok: true, flags })
+    expect(validateAnswerRequest({ ...own, ...flags })).toMatchObject({ ok: true, flags })
+  })
+
+  it('reject anything but a boolean', () => {
+    for (const name of ['allowGeneral', 'wholeUnit', 'verify']) {
+      for (const value of ['true', 1, null, {}]) {
+        expect(validateAnswerRequest({ ...base, [name]: value })).toEqual({ ok: false, error: `${name} must be a boolean.` })
+      }
+    }
+  })
+})

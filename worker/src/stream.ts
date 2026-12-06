@@ -6,7 +6,7 @@
 // Our events (text/event-stream):
 //   meta  {provider, model}            first, before any text
 //   delta {t}                          answer text, in order
-//   done  {groundingWarning, docLabels} after the citation check on the complete text
+//   done  {groundingWarning, docLabels, truncated?} after the citation check on the complete text
 //   error {error, code}                fixed copy; the stream ends after it
 
 export interface SseEvent {
@@ -56,6 +56,8 @@ export interface AdapterResult {
   text?: string
   done?: boolean
   failure?: string
+  // v1.8: the provider stopped at its output-token limit (the answer is cut short).
+  truncated?: boolean
 }
 
 type Adapter = (event: SseEvent) => AdapterResult
@@ -80,7 +82,7 @@ const gemini: Adapter = ({ data }) => {
     .filter((p) => !p.thought)
     .map((p) => p.text ?? '')
     .join('')
-  return { text: text || undefined, done: candidate?.finishReason !== undefined }
+  return { text: text || undefined, done: candidate?.finishReason !== undefined, truncated: candidate?.finishReason === 'MAX_TOKENS' || undefined }
 }
 
 // OpenAI Chat Completions with stream: true: deltas in choices[0].delta.content, then
@@ -90,8 +92,8 @@ const openai: Adapter = ({ data }) => {
   const json = parse(data)
   if (!json) return { failure: 'malformed event' }
   if (json.error) return { failure: 'provider error event' }
-  const choice = (json.choices as { delta?: { content?: string | null } }[] | undefined)?.[0]
-  return { text: choice?.delta?.content || undefined }
+  const choice = (json.choices as { delta?: { content?: string | null }; finish_reason?: string | null }[] | undefined)?.[0]
+  return { text: choice?.delta?.content || undefined, truncated: choice?.finish_reason === 'length' || undefined }
 }
 
 // Anthropic Messages with stream: true: named events; text in content_block_delta /
@@ -100,6 +102,10 @@ const anthropic: Adapter = ({ event, data }) => {
   if (event === 'ping') return {}
   if (event === 'error') return { failure: 'provider error event' }
   if (event === 'message_stop') return { done: true }
+  if (event === 'message_delta') {
+    const stop = (parse(data)?.delta as { stop_reason?: string } | undefined)?.stop_reason
+    return stop === 'max_tokens' ? { truncated: true } : {}
+  }
   if (event !== 'content_block_delta') return {}
   const json = parse(data)
   if (!json) return { failure: 'malformed event' }
@@ -116,7 +122,7 @@ export function encodeEvent(event: string, data: unknown): Uint8Array {
 
 export interface PumpHooks {
   // The citation check etc. on the complete text; becomes the `done` event's data.
-  onComplete(text: string): unknown
+  onComplete(text: string, truncated: boolean): unknown
   // A mid-stream failure: the copy for the `error` event (also logs and alerts).
   onFailure(reason: string): { error: string; code: string }
 }
@@ -145,6 +151,7 @@ export async function pump(
   const reader = upstream.getReader()
   const decoder = new TextDecoder()
   let text = ''
+  let truncated = false
   let outcome: { done: true } | { failure: string } | null = null
   let clientGone = false
   let pendingText = ''
@@ -175,6 +182,7 @@ export async function pump(
     const result = adapter(event)
     if (result.failure) outcome = { failure: result.failure }
     else {
+      if (result.truncated) truncated = true
       if (result.text) {
         text += result.text
         pendingText += result.text
@@ -204,7 +212,7 @@ export async function pump(
   }
   if (!outcome) outcome = { failure: 'stream ended early' }
   else await reader.cancel().catch(() => {})
-  if ('done' in outcome && text.trim()) await send(encodeEvent('done', hooks.onComplete(text)))
+  if ('done' in outcome && text.trim()) await send(encodeEvent('done', hooks.onComplete(text, truncated)))
   else await send(encodeEvent('error', hooks.onFailure('failure' in outcome ? outcome.failure : 'empty answer')))
   await writer.close().catch(() => {})
 }

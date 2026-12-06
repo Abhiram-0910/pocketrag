@@ -85,6 +85,20 @@ export interface AnswerRequestBody {
   // still answers with JSON when the provider can't stream (Grok, OpenRouter) or web search
   // is on, and the client handles either.
   stream?: boolean
+  // v1.8 answer engine, all optional and additive (absent = false = the v1.7 prompt):
+  // allowGeneral — passages first, general knowledge allowed when wrapped in <ai>…</ai>;
+  // wholeUnit — the first passages are one whole unit of the notes: cover every part of it;
+  // verify — solve the problem in the passages independently and end with "FINAL: <value>".
+  allowGeneral?: boolean
+  wholeUnit?: boolean
+  verify?: boolean
+}
+
+// The v1.8 prompt switches, resolved to booleans.
+export interface PromptFlags {
+  allowGeneral: boolean
+  wholeUnit: boolean
+  verify: boolean
 }
 
 export type ValidationResult =
@@ -102,6 +116,7 @@ export type ValidationResult =
       image: ImageAttachment | undefined
       followMethod: boolean
       stream: boolean
+      flags: PromptFlags
       // Milestone 12: deliberately NOT present on the shared branch at all — grounding
       // is BYOK-gemini-only in this project's final scope (see AnswerRequestBody's
       // enableWebSearch doc comment for why), so there is nothing for a shared-tier
@@ -124,10 +139,11 @@ export type ValidationResult =
       enableWebSearch: boolean
       followMethod: boolean
       stream: boolean
+      flags: PromptFlags
     }
   | { ok: false; error: string }
 
-// Server-side caps — the frontend only ever sends 3 short chunks, but the
+// Server-side caps — the frontend sends at most 5 passages of ≤2,000 characters (v1.7+), but the
 // client can't be trusted to keep it that way (bug, tampering, or abuse).
 export const MAX_CHUNKS = 5
 export const MAX_CHUNK_TEXT_LENGTH = 2000
@@ -247,7 +263,7 @@ export function validateAnswerRequest(body: unknown): ValidationResult {
   if (typeof body !== 'object' || body === null) {
     return { ok: false, error: 'Request body must be a JSON object.' }
   }
-  const { question, chunks, keySource, apiKey, provider, model, docLabels, history, image, enableWebSearch, followMethod, stream } =
+  const { question, chunks, keySource, apiKey, provider, model, docLabels, history, image, enableWebSearch, followMethod, stream, allowGeneral, wholeUnit, verify } =
     body as Record<string, unknown>
 
   if (typeof question !== 'string' || question.trim().length === 0) {
@@ -336,6 +352,11 @@ export function validateAnswerRequest(body: unknown): ValidationResult {
   }
   const resolvedStream = stream ?? false
 
+  for (const [name, value] of [['allowGeneral', allowGeneral], ['wholeUnit', wholeUnit], ['verify', verify]] as const) {
+    if (value !== undefined && typeof value !== 'boolean') return { ok: false, error: `${name} must be a boolean.` }
+  }
+  const flags: PromptFlags = { allowGeneral: allowGeneral === true, wholeUnit: wholeUnit === true, verify: verify === true }
+
   const trimmedQuestion = question.trim()
   const resolvedKeySource = keySource ?? 'shared'
   if (resolvedKeySource !== 'shared' && resolvedKeySource !== 'own') {
@@ -368,6 +389,7 @@ export function validateAnswerRequest(body: unknown): ValidationResult {
       image: validatedImage,
       followMethod: resolvedFollowMethod,
       stream: resolvedStream,
+      flags,
     }
   }
 
@@ -404,6 +426,7 @@ export function validateAnswerRequest(body: unknown): ValidationResult {
     enableWebSearch: resolvedEnableWebSearch,
     followMethod: resolvedFollowMethod,
     stream: resolvedStream,
+    flags,
   }
 }
 

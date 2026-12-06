@@ -173,7 +173,9 @@ describe('buildPrompt', () => {
       const plain = buildPrompt('q', chunks, labelOf)
       const method = buildPrompt('q', chunks, labelOf, [], false, false, true)
       expect(plain).not.toContain('worked example')
-      expect(method).toContain('the worked example in the first passage')
+      expect(method).toContain('the worked example in the passages (the problem and its book answer, or the first passage)')
+    expect(method).toContain('Put that citation in every paragraph that follows the example')
+    expect(method).toContain('These steps follow the passages: never put them inside <ai>…</ai>.')
       expect(method).toContain('SAME method, steps and notation')
       expect(method).toContain('show every step')
       expect(method).toContain('name the steps of the example you followed')
@@ -186,3 +188,58 @@ describe('buildPrompt', () => {
   })
 })
 
+
+describe('buildPrompt — v1.8 flags', () => {
+  const chunks = [{ text: 'Data cube aggregation reduces data.', page: 18, score: 1, documentId: 'a' }]
+  const labels = new Map([['a', 1]])
+
+  it('without flags keeps the passages-only rules (today\'s behavior)', () => {
+    const prompt = buildPrompt('q', chunks, labels)
+    expect(prompt).toMatch(/do not use outside knowledge/i)
+    expect(prompt).toMatch(/say so explicitly instead of guessing/i)
+    expect(prompt).not.toContain('<ai>')
+    expect(prompt).not.toMatch(/cover every part/i)
+  })
+
+  it('allowGeneral: passages first and cited, general knowledge wrapped in <ai>, no refusing self-contained questions', () => {
+    const prompt = buildPrompt('q', chunks, labels, [], false, false, false, { allowGeneral: true })
+    expect(prompt).not.toMatch(/do not use outside knowledge/i)
+    expect(prompt).toMatch(/first/)
+    expect(prompt).toContain('(Doc N, page M)')
+    expect(prompt).toContain('<ai>…</ai>')
+    expect(prompt).toMatch(/Never put a citation inside <ai>/)
+    expect(prompt).toMatch(/give every paragraph that uses a passage its own citation/)
+    // With followMethod: no refusing when the book shows only the final answer.
+    const method = buildPrompt('q', chunks, labels, [], false, false, true, { allowGeneral: true })
+    expect(method).not.toMatch(/say so instead of solving it another way/)
+    expect(method).toMatch(/use the approach the problem names/)
+    expect(buildPrompt('q', chunks, labels, [], false, false, true)).toMatch(/say so instead of solving it another way/)
+    expect(prompt).toMatch(/every value the question needs is given in the question itself, solve it; never refuse/i)
+    expect(prompt).toMatch(/Applying a method, formula or steps shown in a passage to the question's own values counts as using the passages/)
+  })
+
+  it('wholeUnit: cover every part in the notes\' order and headings, without condensing', () => {
+    const prompt = buildPrompt('q', chunks, labels, [], false, false, false, { wholeUnit: true })
+    expect(prompt).toMatch(/Cover EVERY part/)
+    expect(prompt).toMatch(/definitions, lists, steps, operations, advantages/)
+    expect(prompt).toMatch(/notes' own order/)
+    expect(prompt).toMatch(/Use every heading that appears in it, word for word and in the same order/)
+    expect(prompt).toMatch(/including an opening heading such as "Introduction"/)
+    expect(prompt).toMatch(/Do not condense/)
+  })
+
+  it('asks for Markdown and LaTeX maths in every prompt', () => {
+    for (const flags of [{}, { allowGeneral: true }]) {
+      expect(buildPrompt('q', chunks, labels, [], false, false, false, flags)).toMatch(/LaTeX between \$…\$/)
+    }
+  })
+
+  it('verify: an independent solve ending in FINAL, no history and no citation rules', () => {
+    const prompt = buildPrompt('Problem 9', chunks, labels, [{ question: 'old', answer: 'older' }], false, false, false, { verify: true })
+    expect(prompt).toContain('FINAL: <the final value only>')
+    expect(prompt).toContain('[Doc 1, Page 18]')
+    expect(prompt).toContain('Task: Problem 9')
+    expect(prompt).not.toContain('older')
+    expect(prompt).not.toContain('(Doc N, page M)')
+  })
+})

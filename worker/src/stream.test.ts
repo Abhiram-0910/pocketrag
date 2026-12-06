@@ -163,3 +163,33 @@ describe('pump: coalescing (v1.5.1)', () => {
     expect(parseAll(seen).filter((e) => e.event === 'delta').map((e) => JSON.parse(e.data).t)).toEqual(['first ', 'held ', 'end'])
   })
 })
+
+describe('pump: truncation (v1.8)', () => {
+  const run = async (provider: StreamingProvider, body: string) => {
+    const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>()
+    let seen: boolean | undefined
+    const upstream = new Response(body).body!
+    const done = pump(upstream, ADAPTERS[provider], writable.getWriter(), {}, {
+      onComplete: (_text, truncated) => ((seen = truncated), {}),
+      onFailure: () => ({ error: '', code: '' }),
+    })
+    await new Response(readable).text()
+    await done
+    return seen
+  }
+  const gem = (finishReason: string) => `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'hi' }] }, finishReason }] })}\n\n`
+
+  it('reports a Gemini MAX_TOKENS stop, and not a normal STOP', async () => {
+    expect(await run('gemini', gem('MAX_TOKENS'))).toBe(true)
+    expect(await run('gemini', gem('STOP'))).toBe(false)
+  })
+
+  it('reports an OpenAI length stop and an Anthropic max_tokens stop', async () => {
+    const oa = `data: ${JSON.stringify({ choices: [{ delta: { content: 'hi' } }] })}\n\ndata: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'length' }] })}\n\ndata: [DONE]\n\n`
+    expect(await run('openai', oa)).toBe(true)
+    const an =
+      `event: content_block_delta\ndata: ${JSON.stringify({ delta: { type: 'text_delta', text: 'hi' } })}\n\n` +
+      `event: message_delta\ndata: ${JSON.stringify({ delta: { stop_reason: 'max_tokens' } })}\n\nevent: message_stop\ndata: {}\n\n`
+    expect(await run('anthropic', an)).toBe(true)
+  })
+})
