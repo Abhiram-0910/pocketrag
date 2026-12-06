@@ -4900,7 +4900,7 @@ SECURITY_REVIEW.md §12.
 - **H.** SECURITY_REVIEW §12, README Security section, privacy page (+ drift tests).
 
 **Gates:** tsc 0 (root) and 0 (worker); oxlint exit 0; frontend **497/497** (was 448); Worker
-**783/783** (was 571); build + size guard; JS `index-DjrWNk9g.js` → `index-B2qZvZ-T.js`, CSS
+**783 passed + 5 skipped of 788** (was 571/571; the 5 are canary cases where a key can't be a model id); build + size guard; JS `index-DjrWNk9g.js` → `index-B2qZvZ-T.js`, CSS
 unchanged `index-cVBTQ3Lp.css`; `git diff 6158529 -- public/_headers` empty; step-b Chromium
 exit 0, 36 scenarios, 0 failures, 0 page errors; step-c Chromium and Firefox exit 0, 17/17, 29/29
 matched, 0 unexpected, 0 page errors, 5 streamed answers; **step-k** Chromium and Firefox exit 0,
@@ -4930,7 +4930,9 @@ rollback, read `/workers/scripts/pocketrag-answer/script-settings` and redeploy 
 **Deviations:** gitleaks run from a checksum-verified binary (copied to `~/.local/bin`, hooks
 path set in this clone), not the gitleaks GitHub Action (license terms for orgs; the workflow
 downloads the same pinned binary). jsdom declared as a devDependency (same version as before) —
-needed because npm 11 dropped it. `npm run eval` not re-run after the Node-side overrides.
+needed because npm 11 dropped it. **Eval re-run 2026-12-06** (e5, rerank policy, space + rebuild,
+both scopes): every recall@1/3/5 and MRR per language identical to `v151-after.json`, source-match
+identical, fidelity/highlight unchanged — no regression from the dependency bumps.
 Global Playwright 1.62.1 used (no install).
 
 **Unverified:** what Cloudflare's edge/analytics retain; Safari/WebKit; browser extensions;

@@ -21,7 +21,7 @@ Read this at the start of every session to know what to work on next.
 - [ ] **Every clone/agent:** `git config core.hooksPath .githooks` (and gitleaks on PATH).
 - [ ] Trusted Types (`require-trusted-types-for 'script'`) would make the one remaining
       `dangerouslySetInnerHTML` sink policy-enforced — a CSP change, only on your decision.
-- [ ] `npm run eval` not re-run after the sharp/adm-zip overrides (Node-side transformers).
+- [x] `npm run eval` re-run after the dependency bumps: identical to v1.5.1 in every group.
 - [ ] npm 10.9.8 fails on this lockfile (`edgesOut` arborist bug); use `npx npm@11 install`.
 - [ ] OpenRouter `/models` sends the key twice to openrouter.ai (key check + catalog); the
       catalog is public — drop the header there if OpenRouter's catalog doesn't filter by key.

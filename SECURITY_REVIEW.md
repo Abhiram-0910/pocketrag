@@ -774,7 +774,7 @@ dompurify 3.5.1; vite 8.4.1, vitest 4.1.12, plugin-react 6.3.1; postcss 8.5.34, 
 3.3.20, source-map-js 1.3.0, undici updated; npm `overrides` adm-zip 0.6.1 and sharp
 0.35.6 (transformers stays pinned at 4.2.0 — 4.3.x's ORT wasm exceeds Pages' 25 MiB cap;
 these two are Node-only and never in the browser bundle; the eval harness, which runs
-transformers in Node, was not re-run); wrangler 4.171.0, workers-types 5.20261203.1.
+transformers in Node, was re-run afterwards and matches v1.5.1 exactly); wrangler 4.171.0, workers-types 5.20261203.1.
 jsdom 29.1.1 declared (it had only been an optional peer; npm 11 stopped installing it).
 
 **What is proven and what is not.**
@@ -809,7 +809,14 @@ vulnerability reporting; a branch rule on `master` requiring the `gitleaks` chec
 | 11 | Public-repo history scan, privacy page facts, Anthropic (Phase 6, v1.0.1) | **PASS** | no secret in any commit; 3 privacy-page claims corrected + drift-tested; Anthropic BYOK verified live; HSTS low priority (`.dev` preload, unverified) |
 | 12 | Key safety (Phase 10, v1.6.0) | **2 GAPS FOUND — FIXED; PASS, with listed limits** | Worker canaries on every path (log/alert leak of non-key-shaped keys and pasted-key model ids fixed); invocation logs off; client canaries in Chromium/Firefox/production, 0 hits on 32-33 surfaces; key input uncontrolled + cleared on provider change; sinks hardened, CSP unchanged; gitleaks CI + hook, history clean; 0 advisories; key readable by the Worker in transit (not cryptographic) |
 
-**Status: audit complete, both gaps found this session are fixed, verified, and
-committed (`9ace2ff`).** Nothing outstanding from the approved plan. Re-confirmed
-current as of the Milestone 16 retest (Sessions 28-31): both fixes remain live in
-production, no new dependency/CORS/trust-boundary drift found in later sessions.
+**Status (v1.6.0, 2026-12-06): every gap found in §§1-12 is fixed; the rest carry listed
+limits.** Milestone 15's two gaps (1.1, 4) were fixed in `9ace2ff`. Phase 10's fixes are in
+`2ea67ae` and `8ad2ef6` and live in production: the Worker log/alert leaks of non-key-shaped
+keys and of pasted-key model ids, the key input's mirrored `value` attribute, and the key
+carried over to the next provider. That is Worker `3498c96b`, Pages `90f64b8a`, re-checked
+with a fake key against production. `npm audit` reports 0 for both packages, and the gitleaks
+CI check passes on the full history. Open by design or outside this repo: the BYOK key is
+readable by the Worker in transit (protected by code and tests, not cryptographically); what
+Cloudflare's edge and analytics keep is unverified; Safari/WebKit is unverified; GitHub secret
+scanning and push protection await the owner (§12); Trusted Types is a CSP change awaiting a
+decision.
