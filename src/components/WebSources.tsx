@@ -4,7 +4,7 @@ import { safeExternalUrl } from '../lib/sanitizeHtml'
 // (safeExternalUrl) — anything else (javascript:, data:, relative) renders as plain text.
 export function WebSources({ sources }: { sources: readonly { uri: string; title: string }[] }) {
   return (
-    <div className="text-xs text-slate-500 dark:text-slate-400">
+    <div className="text-xs text-muted">
       <p>🌐 Includes results from a live web search:</p>
       <ul className="ml-4 list-disc">
         {sources.map((source, i) => {
@@ -12,7 +12,7 @@ export function WebSources({ sources }: { sources: readonly { uri: string; title
           return (
             <li key={i}>
               {href ? (
-                <a href={href} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline dark:text-blue-400">
+                <a href={href} target="_blank" rel="noopener noreferrer" className="text-accent underline">
                   {source.title}
                 </a>
               ) : (

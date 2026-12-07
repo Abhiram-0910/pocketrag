@@ -15,15 +15,15 @@ import { EMBEDDING_MODEL, RERANK_MODEL } from '../lib/searchModels'
 const regionNames = new Intl.DisplayNames(['en'], { type: 'region' })
 const countryNames = REGION_RESTRICTED_COUNTRIES.map((c) => regionNames.of(c) ?? c).sort((a, b) => a.localeCompare(b))
 
-const H2 = 'mt-10 text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-50'
-const P = 'mt-3 text-sm leading-relaxed text-slate-700 dark:text-slate-300'
-const UL = 'mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-700 dark:text-slate-300'
+const H2 = 'mt-10 text-lg font-semibold tracking-tight text-fg'
+const P = 'mt-3 text-sm leading-relaxed text-fg'
+const UL = 'mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-fg'
 const LINK =
-  'font-medium text-blue-700 underline underline-offset-2 hover:text-blue-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:text-blue-300 dark:hover:text-blue-100'
+  'font-medium text-accent underline underline-offset-2 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 
 function Code({ children }: { children: ReactNode }) {
   return (
-    <code className="wrap-anywhere rounded bg-slate-100 px-1 py-0.5 font-mono text-[0.8125rem] text-slate-800 dark:bg-slate-800 dark:text-slate-200">
+    <code className="wrap-anywhere rounded bg-subtle px-1 py-0.5 font-mono text-[0.8125rem] text-fg">
       {children}
     </code>
   )
@@ -43,7 +43,7 @@ export function PrivacyPage() {
         <ArrowLeft className="size-4" weight="bold" aria-hidden="true" />
         Back to PocketRAG
       </a>
-      <h1 ref={heading} tabIndex={-1} className="mt-4 text-2xl font-semibold tracking-tight text-slate-900 focus:outline-none dark:text-slate-50">
+      <h1 ref={heading} tabIndex={-1} className="mt-4 text-2xl font-semibold tracking-tight text-fg focus:outline-none">
         Privacy and terms
       </h1>
       <p className={P}>
@@ -283,7 +283,7 @@ export function PrivacyPage() {
         </p>
       </section>
 
-      <p className="mt-10 border-t border-slate-200 pt-4 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
+      <p className="mt-10 border-t border-line pt-4 text-xs text-muted">
         A plain-language description, not legal advice.
       </p>
     </article>

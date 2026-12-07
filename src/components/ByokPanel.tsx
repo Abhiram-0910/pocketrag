@@ -176,12 +176,12 @@ export function ByokPanel({ onChange, ref }: ByokPanelProps) {
 
   return (
     <div className="text-left text-sm">
-      <label className="flex min-h-11 cursor-pointer items-center gap-2 text-slate-700 dark:text-slate-300">
+      <label className="flex min-h-11 cursor-pointer items-center gap-2 text-fg">
         <input
           type="checkbox"
           checked={useOwnKey}
           onChange={(e) => handleToggle(e.target.checked)}
-          className="size-4 cursor-pointer accent-blue-600"
+          className="size-4 cursor-pointer accent-accent"
         />
         Use your own API key
       </label>
@@ -189,20 +189,20 @@ export function ByokPanel({ onChange, ref }: ByokPanelProps) {
       {/* Shared tier only. Same meaning as LandingPage's free-tier line (Gemini API terms,
           "Unpaid Services"); hidden once the user switches to their own key. */}
       {!useOwnKey && (
-        <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+        <p className="mt-1 text-xs text-muted">
           Free shared tier: Google uses what's sent and the answers to improve its products, and human reviewers may
           read them. Use your own paid key to avoid that.
         </p>
       )}
 
       {useOwnKey && (
-        <div className="mt-2 space-y-2 rounded border border-slate-200 p-3 dark:border-slate-700">
+        <div className="mt-2 space-y-2 rounded border border-line p-3">
           <select
             ref={providerSelectRef}
             aria-label="Provider"
             value={provider}
             onChange={(e) => handleProviderChange(e.target.value as Provider)}
-            className="min-h-11 w-full rounded border border-slate-300 px-2 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            className="min-h-11 w-full rounded border border-line-strong px-2 py-1.5 text-sm text-fg"
           >
             {(Object.keys(PROVIDER_LABELS) as Provider[]).map((p) => (
               <option key={p} value={p}>
@@ -240,13 +240,13 @@ export function ByokPanel({ onChange, ref }: ByokPanelProps) {
                 data-lpignore="true"
                 data-bwignore="true"
                 data-form-type="other"
-                className="min-h-11 w-full rounded border border-slate-300 py-1.5 pr-9 pl-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="min-h-11 w-full rounded border border-line-strong py-1.5 pr-9 pl-2 text-sm text-fg"
               />
               <button
                 type="button"
                 onClick={() => setShowKey((v) => !v)}
                 aria-label={showKey ? 'Hide API key' : 'Show API key'}
-                className="absolute inset-y-0 right-0 flex w-9 cursor-pointer items-center justify-center text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
+                className="absolute inset-y-0 right-0 flex w-9 cursor-pointer items-center justify-center text-muted hover:text-fg"
               >
                 {showKey ? <EyeSlash className="size-4" weight="bold" /> : <Eye className="size-4" weight="bold" />}
               </button>
@@ -257,13 +257,13 @@ export function ByokPanel({ onChange, ref }: ByokPanelProps) {
           </div>
 
           {picker.rejected !== null && picker.confirmed === null && (
-            <p className="text-slate-700 dark:text-slate-300">
+            <p className="text-fg">
               The provider rejected the last request with <span className="font-mono break-all">{picker.rejected}</span>.
             </p>
           )}
           {/* Always mounted while own-key is on, so the first proposal is announced too. Holds
               only the sentence: each step is announced once, never the buttons. */}
-          <p aria-live="polite" aria-atomic="true" className="break-words font-medium text-slate-900 empty:hidden dark:text-slate-100">
+          <p aria-live="polite" aria-atomic="true" className="break-words font-medium text-fg empty:hidden">
             {pickerSentence(picker)}
           </p>
 
@@ -287,7 +287,7 @@ export function ByokPanel({ onChange, ref }: ByokPanelProps) {
                 if (open !== picker.manualOpen) dispatch({ type: 'toggle-manual', open })
               }}
             >
-              <summary className="min-h-11 cursor-pointer py-2 text-slate-700 dark:text-slate-300">
+              <summary className="min-h-11 cursor-pointer py-2 text-fg">
                 Enter a model ID yourself
               </summary>
               <div className="flex gap-2">
@@ -307,14 +307,14 @@ export function ByokPanel({ onChange, ref }: ByokPanelProps) {
                   }}
                   spellCheck={false}
                   autoComplete="off"
-                  className="min-h-11 min-w-0 flex-1 rounded border border-slate-300 px-2 py-1.5 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  className="min-h-11 min-w-0 flex-1 rounded border border-line-strong px-2 py-1.5 font-mono text-sm text-fg"
                 />
                 <Button variant="secondary" onClick={handleManualSubmit} disabled={!manualId.trim()}>
                   Use this ID
                 </Button>
               </div>
               {manualError && (
-                <p id="byok-manual-error" className="mt-1 text-xs text-red-700 dark:text-red-400">
+                <p id="byok-manual-error" className="mt-1 text-xs text-danger">
                   {manualError}
                 </p>
               )}
@@ -400,11 +400,11 @@ function ModelPicker({ picker, confirmRef, changeRef, onHigher, onLower, onConfi
               )}
             </div>
             {ladder.routerChooses ? (
-              <p className="text-xs text-slate-600 dark:text-slate-400">
+              <p className="text-xs text-muted">
                 OpenRouter chooses the model for each question, so there's no higher or lower option.
               </p>
             ) : (
-              <p className="text-xs text-slate-600 dark:text-slate-400">
+              <p className="text-xs text-muted">
                 {top && 'This is the highest model we found for your key. '}
                 {bottom && 'This is the lowest model we found for your key. '}
                 Higher models usually cost more per question.

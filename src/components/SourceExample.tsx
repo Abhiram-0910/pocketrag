@@ -58,23 +58,23 @@ export function SourceExample({ match, fileName }: { match: SourceMatch; fileNam
   return (
     <section
       data-source-match={match.kind}
-      className="rounded border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-700 dark:bg-slate-950"
+      className="rounded border border-line bg-subtle p-3 text-sm"
     >
-      <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
+      <p className="text-xs font-medium text-fg">
         {match.kind === 'verbatim' ? `From your notes (${where})` : `Method from your notes (${where})`}
-        <span className="font-normal text-slate-500 dark:text-slate-400"> · {fileName}</span>
+        <span className="font-normal text-muted"> · {fileName}</span>
       </p>
       <div className={region?.key === key ? 'mt-2 grid gap-3 sm:grid-cols-2' : ''}>
-        <blockquote className="mt-2 whitespace-pre-wrap text-slate-800 dark:text-slate-200 sm:mt-0">{passage.text}</blockquote>
+        <blockquote className="mt-2 whitespace-pre-wrap text-fg sm:mt-0">{passage.text}</blockquote>
         {region?.key === key && (
-          <figure data-source-region className="rounded border border-slate-200 bg-white p-1 dark:border-slate-700">
+          <figure data-source-region className="rounded border border-line bg-surface p-1">
             <BitmapCanvas bitmap={region.bitmap} label={`Page ${passage.pages[0]} of ${fileName}, the region this passage comes from`} className="mx-auto" />
-            <figcaption className="mt-1 text-xs text-slate-600 dark:text-slate-400">As it appears on page {passage.pages[0]} of your file.</figcaption>
+            <figcaption className="mt-1 text-xs text-muted">As it appears on page {passage.pages[0]} of your file.</figcaption>
           </figure>
         )}
       </div>
       {match.kind === 'method' && (
-        <p className="mt-2 text-xs text-amber-800 dark:text-amber-300">
+        <p className="mt-2 text-xs text-warn">
           Check the arithmetic: the model can make calculation mistakes.
         </p>
       )}
