@@ -35,7 +35,7 @@ export async function keepPdf(id: string, file: File): Promise<DocEntry['pdf']> 
  * chunks don't show different text (they lose their passages, as after a delete).
  */
 export function ingestPdf(file: File, id: string, previous?: DocumentRecord): Promise<void> {
-  const { updateDocument, selectDocument, setModelProgress, setBackend } = useDocumentStore.getState()
+  const { updateDocument, setModelProgress, setBackend } = useDocumentStore.getState()
   const working: DocEntry['status'] = previous ? 'reextracting' : 'extracting-text'
   const fail = (err: unknown, fallback: string) =>
     updateDocument(id, { status: 'error', error: err instanceof Error ? err.message : fallback, embedProgress: null })
@@ -135,7 +135,6 @@ export function ingestPdf(file: File, id: string, previous?: DocumentRecord): Pr
                       pageLabels: record.pageLabels,
                     })
                     // Auto-select the first ready upload so a single upload is queryable at once.
-                    if (!previous && useDocumentStore.getState().selectedId == null) selectDocument(id)
                     if (!previous) await keepPdf(id, file)
                   })
                   .catch((err: unknown) => fail(err, 'Failed to save document.'))

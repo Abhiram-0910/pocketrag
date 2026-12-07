@@ -35,3 +35,6 @@ eval/.cache/
 # Phase 11 real-world fixtures (third-party PDFs, never committed)
 eval/fixtures/math.pdf
 eval/fixtures/ids.pdf
+
+# v1.9 acceptance screenshots (local only)
+eval/screens/

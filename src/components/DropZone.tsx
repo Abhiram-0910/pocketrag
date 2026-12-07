@@ -1,8 +1,6 @@
 import { useCallback, useState, type ChangeEvent, type DragEvent } from 'react'
 import { UploadSimple } from '@phosphor-icons/react'
 import { ingestPdf } from '../lib/ingest'
-import { deleteAllStoredFiles, MAX_STORED_BYTES } from '../lib/fileStore'
-import { getKeepPdf, setKeepPdf } from '../lib/keepPdfSetting'
 import { rememberSessionFile } from '../lib/sessionFiles'
 import { useDocumentStore } from '../store/documentStore'
 import { StatusBanner } from './ui/StatusBanner'
@@ -10,7 +8,6 @@ import { StatusBanner } from './ui/StatusBanner'
 export function DropZone() {
   const [isDragging, setIsDragging] = useState(false)
   const [rejectMsg, setRejectMsg] = useState<string | null>(null)
-  const [keep, setKeep] = useState(getKeepPdf)
   const documents = useDocumentStore((s) => s.documents)
   const addDocument = useDocumentStore((s) => s.addDocument)
 
@@ -73,15 +70,13 @@ export function DropZone() {
         }}
         onDragLeave={() => setIsDragging(false)}
         onDrop={handleDrop}
-        className={`flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-6 text-center transition-colors duration-150 sm:p-10 ${
-          isDragging
-            ? 'border-blue-500 bg-blue-50 dark:border-blue-400 dark:bg-blue-950'
-            : 'border-slate-300 dark:border-slate-700'
+        className={`flex flex-col items-center justify-center gap-1 rounded-md border border-dashed p-5 text-center text-sm transition-colors duration-150 ${
+          isDragging ? 'border-accent bg-accent-soft' : 'border-line-strong'
         }`}
       >
-        <UploadSimple className="size-6 text-slate-400 dark:text-slate-500" weight="bold" aria-hidden="true" />
-        <p className="text-slate-600 dark:text-slate-400">Drag PDFs here, or</p>
-        <label className="inline-flex min-h-11 cursor-pointer items-center rounded text-blue-600 underline underline-offset-2 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-blue-600 dark:text-blue-400 dark:focus-within:outline-blue-400">
+        <UploadSimple className="size-5 text-muted" aria-hidden="true" />
+        <p className="text-muted">Drag PDFs here, or</p>
+        <label className="inline-flex min-h-9 cursor-pointer items-center rounded-sm font-medium text-accent underline underline-offset-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
           browse
           {/* sr-only (not `hidden`/display:none) so the native file input stays keyboard-
               focusable and tabbable — display:none removes an element from the tab order
@@ -100,34 +95,6 @@ export function DropZone() {
             {rejectMsg}
           </StatusBanner>
         )}
-      </div>
-      {/* v1.5: the original PDF is kept in this browser (fileStore.ts) unless switched off. */}
-      <div className="mt-2 text-left text-xs text-slate-600 dark:text-slate-400">
-        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2">
-          <input
-            type="checkbox"
-            checked={keep}
-            className="size-4"
-            onChange={(e) => {
-              const on = e.target.checked
-              setKeep(on)
-              setKeepPdf(on)
-              if (!on) {
-                void deleteAllStoredFiles()
-                  .then(() => {
-                    const { documents: docs, updateDocument } = useDocumentStore.getState()
-                    for (const d of docs) if (d.source === 'document' && d.pdf) updateDocument(d.id, { pdf: { kept: false, reason: 'off' } })
-                  })
-                  .catch(() => {})
-              }
-            }}
-          />
-          Keep each PDF on this device
-        </label>
-        <p data-keep-pdf-disclosure>
-          Kept only in this browser&apos;s storage, never uploaded, so figures and highlights work after a reload. Up to{' '}
-          {MAX_STORED_BYTES / 1024 / 1024} MB per file. Turning this off removes the kept copies.
-        </p>
       </div>
     </div>
   )

@@ -393,3 +393,19 @@ describe('chatStore', () => {
     expect(useChatStore.getState().turns[0]).toMatchObject({ provider: 'gemini', model: 'gemini-3.5-flash-lite' })
   })
 })
+
+describe('renameConversation (v1.9)', () => {
+  beforeEach(() => useChatStore.setState(useChatStore.getInitialState()))
+
+  it('renames in memory and on disk, trims, caps at 120 characters and ignores a blank title', async () => {
+    await useChatStore.getState().startTurn(newTurn('What is ATP?'))
+    const ctx = { conversationId: useChatStore.getState().activeConversationId as string }
+    await useChatStore.getState().renameConversation(ctx.conversationId, '  Biology notes  ')
+    expect(useChatStore.getState().conversations.find((c) => c.id === ctx.conversationId)?.title).toBe('Biology notes')
+    await useChatStore.getState().renameConversation(ctx.conversationId, '   ')
+    await useChatStore.getState().renameConversation(ctx.conversationId, 'x'.repeat(200))
+    useChatStore.setState(useChatStore.getInitialState())
+    await useChatStore.getState().restore()
+    expect(useChatStore.getState().conversations.find((c) => c.id === ctx.conversationId)?.title).toBe('x'.repeat(120))
+  })
+})

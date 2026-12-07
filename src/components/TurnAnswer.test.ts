@@ -6,6 +6,8 @@ import { NOT_RETAINED_TEXT } from '../lib/answerCopy'
 import { makeTurn } from '../lib/historyFixtures'
 import { LABEL_TEXT, STATUS_TEXT } from '../lib/provenance'
 import { TurnAnswer } from './TurnAnswer'
+import { AnswerStatus } from './AnswerStatus'
+import { turnStatus } from '../lib/turnStatus'
 
 const render = (props: Parameters<typeof TurnAnswer>[0]) => renderToStaticMarkup(createElement(TurnAnswer, props))
 const parse = (html: string) => {
@@ -23,8 +25,10 @@ describe('TurnAnswer (v1.8 status and labels)', () => {
         { kind: 'ai', hasAi: true },
       ],
     })
-    const html = render({ turn, text: 'From notes (Doc 1, page 2).\n\nMore notes (Doc 1, page 2).\n\n<ai>General knowledge.</ai>' })
-    expect(html).toContain(STATUS_TEXT.mixed)
+    const text = 'From notes (Doc 1, page 2).\n\nMore notes (Doc 1, page 2).\n\n<ai>General knowledge.</ai>'
+    const html = render({ turn, text })
+    expect(turnStatus(turn, text)).toBe('mixed')
+    expect(renderToStaticMarkup(createElement(AnswerStatus, { status: 'mixed' }))).toContain(STATUS_TEXT.mixed)
     expect(html.match(new RegExp(LABEL_TEXT.notes, 'g'))).toHaveLength(1)
     expect(html).toContain(LABEL_TEXT.ai)
     // Raw tags are never shown.
@@ -32,14 +36,16 @@ describe('TurnAnswer (v1.8 status and labels)', () => {
   })
 
   it('an all-notes answer says "Answered from your notes"', () => {
-    const html = render({ turn: makeTurn({ provenance: [{ kind: 'notes', hasAi: false }] }), text: 'Gluten (Doc 1, page 2).' })
-    expect(html).toContain(STATUS_TEXT.notes)
+    const turn = makeTurn({ provenance: [{ kind: 'notes', hasAi: false }] })
+    expect(turnStatus(turn, 'Gluten (Doc 1, page 2).')).toBe('notes')
+    expect(renderToStaticMarkup(createElement(AnswerStatus, { status: 'notes' }))).toContain(STATUS_TEXT.notes)
   })
 
   it('a turn saved before v1.8 shows no status and says it was not checked', () => {
     const html = render({ turn: makeTurn(), text: 'Gluten.' })
     expect(html).not.toContain('data-answer-status')
-    expect(html).toContain('weren&#x27;t checked')
+    expect(turnStatus(makeTurn(), 'Gluten.')).toBeNull()
+    expect(renderToStaticMarkup(createElement(AnswerStatus, { status: 'unchecked' }))).toContain('not checked against your notes')
   })
 
   it('shows only the not-retained text when the answer was not kept', () => {
@@ -53,9 +59,8 @@ describe('TurnAnswer citations (v1.4)', () => {
   const turn = makeTurn({ docLabels: [{ label: 1, documentId: 'd1' }] })
   const text = 'ATP is made in mitochondria (Doc 1, page 2) and also (Doc 3, page 1).'
 
-  it('makes each citation of a known document a dialog button, keeping the text intact', () => {
+  it('makes each citation of a known document a button (opens the source panel), keeping the text intact', () => {
     const html = render({ turn, text, onCite: () => {} })
-    expect(html).toContain('aria-haspopup="dialog"')
     expect(html).toContain('>Doc 1, page 2</button>')
     expect(html.match(/<button/g)).toHaveLength(1)
     expect(html.replace(/<[^>]+>/g, '')).toContain(text)

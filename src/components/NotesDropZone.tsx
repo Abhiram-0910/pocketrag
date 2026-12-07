@@ -51,7 +51,6 @@ export function NotesDropZone() {
   const documents = useDocumentStore((s) => s.documents)
   const addDocument = useDocumentStore((s) => s.addDocument)
   const updateDocument = useDocumentStore((s) => s.updateDocument)
-  const selectDocument = useDocumentStore((s) => s.selectDocument)
   const setModelProgress = useDocumentStore((s) => s.setModelProgress)
   const setBackend = useDocumentStore((s) => s.setBackend)
 
@@ -128,7 +127,6 @@ export function NotesDropZone() {
                 )
                   .then(() => {
                     updateDocument(id, { status: 'ready', chunkCount: msg.chunks.length, embedProgress: null })
-                    if (useDocumentStore.getState().selectedId == null) selectDocument(id)
                   })
                   .catch((err) =>
                     updateDocument(id, {
@@ -158,7 +156,7 @@ export function NotesDropZone() {
             resolve()
           })
       }),
-    [updateDocument, selectDocument, setModelProgress, setBackend],
+    [updateDocument, setModelProgress, setBackend],
   )
 
   const processFiles = useCallback((fileList: FileList) => {
@@ -209,15 +207,13 @@ export function NotesDropZone() {
         }}
         onDragLeave={() => setIsDragging(false)}
         onDrop={handleDrop}
-        className={`flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-6 text-center transition-colors duration-150 sm:p-10 ${
-          isDragging
-            ? 'border-blue-500 bg-blue-50 dark:border-blue-400 dark:bg-blue-950'
-            : 'border-slate-300 dark:border-slate-700'
+        className={`flex flex-col items-center justify-center gap-1 rounded-md border border-dashed p-5 text-center text-sm transition-colors duration-150 ${
+          isDragging ? 'border-accent bg-accent-soft' : 'border-line-strong'
         }`}
       >
-        <UploadSimple className="size-6 text-slate-400 dark:text-slate-500" weight="bold" aria-hidden="true" />
-        <p className="text-slate-600 dark:text-slate-400">Drag photos or PDFs of handwritten or scanned notes here, or</p>
-        <label className="inline-flex min-h-11 cursor-pointer items-center rounded text-blue-600 underline underline-offset-2 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-blue-600 dark:text-blue-400 dark:focus-within:outline-blue-400">
+        <UploadSimple className="size-5 text-muted" aria-hidden="true" />
+        <p className="text-muted">Drag photos or PDFs of handwritten or scanned notes here, or</p>
+        <label className="inline-flex min-h-9 cursor-pointer items-center rounded-sm font-medium text-accent underline underline-offset-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
           browse
           <input
             type="file"
@@ -240,7 +236,7 @@ export function NotesDropZone() {
           <span className="flex flex-col gap-2">
             <span>
               <strong>{pendingConsent.name}</strong> will be uploaded to Google's Gemini API to extract its text
-              (OCR). Unlike the Documents tab, this file's actual content leaves your browser — not just a
+              (OCR). Unlike a PDF added above, this file's actual content leaves your browser — not just a
               snippet. PocketRAG's server never stores it.
             </span>
             <span className="flex flex-wrap gap-2">

@@ -1,4 +1,5 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
+import { useCached } from './useCached'
 import type { ChunkRecord, UnitRecord } from '../lib/db'
 import { isDiagramLikely } from '../lib/diagramHeuristic'
 import { citedPages } from '../lib/figures'
@@ -22,79 +23,77 @@ export interface FiguresState {
  * The figures for an answered turn. v1.7: when the top match is a unit with figures, all of
  * them in reading order (at most 6), each with its caption (pageStructure.ts). Otherwise
  * (v1.4 point 2), for each page the answer cites, in order, what figures.ts picks there. Cut
- * from the user's own PDF in this browser: no network, no model. Bitmaps are closed when
- * the answer changes or the panel unmounts.
+ * from the user's own PDF in this browser: no network, no model. v1.9: drawn once per turn
+ * into the LRU bitmap cache (lib/bitmapCache.ts); `active` false (off-screen) releases them.
  */
 export function useAnswerFigures(
   turn: Pick<TurnRecord, 'id' | 'docLabels'> | null,
   text: string | null,
   chunks: readonly { chunk: ChunkRecord }[] | null,
   topUnit: UnitRecord | null = null,
-): FiguresState | null {
+  active = true,
+): (FiguresState & { released: boolean }) | null {
   const version = useSyncExternalStore(subscribeSessionFiles, sessionFilesVersion)
-  const [state, setState] = useState<FiguresState | null>(null)
   const turnId = turn?.id ?? null
   const docLabels = turn?.docLabels
   const key = `${turnId}:${version}:${topUnit?.id ?? ''}`
+  // The unit's figures need no answer text ("This device only" turns show them too).
+  const ready = turnId !== null && chunks !== null && docLabels !== undefined && (text !== null || (topUnit?.figures.length ?? 0) > 0)
+  const { value, released } = useCached<FiguresState>(
+    ready && active ? `figures:${key}:${text?.length ?? 0}:${chunks.length}` : null,
+    () => drawFigures(key, text, chunks ?? [], docLabels ?? [], topUnit),
+    (v) => v.figures.map((f) => f.bitmap),
+  )
+  return value && value.key === key ? { ...value, released } : null
+}
 
-  useEffect(() => {
-    // The unit's figures need no answer text ("This device only" turns show them too).
-    if (turnId === null || !chunks || !docLabels || (text === null && !topUnit?.figures.length)) return
-    let cancelled = false
-    const made: FigureImage[] = []
-    void (async () => {
-      const missing = new Set<string>()
-      const unitFigures = topUnit?.figures.slice(0, MAX_UNIT_FIGURES) ?? []
-      if (topUnit && unitFigures.length > 0) {
-        const file = getSessionFile(topUnit.documentId)
-        if (!file) missing.add(topUnit.documentId)
-        else {
-          try {
-            made.push(...(await figuresForUnit(file, topUnit.documentId, unitFigures, (page) => unitPageName(topUnit, page))))
-          } catch {
-            // An unreadable page: no figures for it.
-          }
-        }
-        if (cancelled) made.forEach((f) => f.bitmap.close())
-        else setState({ key: `${turnId}:${version}:${topUnit.id}`, figures: made, missing: [...missing] })
-        return
+async function drawFigures(
+  key: string,
+  text: string | null,
+  chunks: readonly { chunk: ChunkRecord }[],
+  docLabels: TurnRecord['docLabels'],
+  topUnit: UnitRecord | null,
+): Promise<FiguresState> {
+  const made: FigureImage[] = []
+  const missing = new Set<string>()
+  const unitFigures = topUnit?.figures.slice(0, MAX_UNIT_FIGURES) ?? []
+  if (topUnit && unitFigures.length > 0) {
+    const file = getSessionFile(topUnit.documentId)
+    if (!file) missing.add(topUnit.documentId)
+    else {
+      try {
+        made.push(...(await figuresForUnit(file, topUnit.documentId, unitFigures, (page) => unitPageName(topUnit, page))))
+      } catch {
+        // An unreadable page: no figures for it.
       }
-      for (const { documentId, page } of citedPages(text ?? '', docLabels)) {
-        if (made.length >= MAX_FIGURES || cancelled) break
-        const onPage = chunks.map((c) => c.chunk).filter((c) => c.documentId === documentId && c.page === page)
-        const doc = useDocumentStore.getState().documents.find((d) => d.id === documentId)
-        if (onPage.length === 0 || !doc) continue
-        const diagramLikely = onPage.some(isDiagramLikely)
-        const file = getSessionFile(documentId)
-        if (!file) {
-          if (diagramLikely) missing.add(documentId)
-          continue
-        }
-        try {
-          made.push(
-            ...(await figuresForPage(file, documentId, page, {
-              note: doc.source === 'note',
-              passages: onPage.map((c) => ({ text: c.text, itemRange: c.itemRange })),
-              diagramLikely,
-              max: MAX_FIGURES - made.length,
-            })),
-          )
-        } catch {
-          // An unreadable page (or an image format the browser can't decode): nothing for it.
-        }
-      }
-      if (cancelled) made.forEach((f) => f.bitmap.close())
-      else setState({ key: `${turnId}:${version}:`, figures: made, missing: [...missing] })
-    })()
-    return () => {
-      cancelled = true
     }
-  }, [turnId, text, chunks, docLabels, version, topUnit])
-
-  // Close a set of bitmaps once it's replaced or the panel goes away.
-  useEffect(() => () => state?.figures.forEach((f) => f.bitmap.close()), [state])
-
-  return state?.key === key ? state : null
+    return { key, figures: made, missing: [...missing] }
+  }
+  for (const { documentId, page } of citedPages(text ?? '', docLabels)) {
+    if (made.length >= MAX_FIGURES) break
+    const onPage = chunks.map((c) => c.chunk).filter((c) => c.documentId === documentId && c.page === page)
+    const doc = useDocumentStore.getState().documents.find((d) => d.id === documentId)
+    if (onPage.length === 0 || !doc) continue
+    const diagramLikely = onPage.some(isDiagramLikely)
+    const file = getSessionFile(documentId)
+    if (!file) {
+      if (diagramLikely) missing.add(documentId)
+      continue
+    }
+    try {
+      made.push(
+        ...(await figuresForPage(file, documentId, page, {
+          note: doc.source === 'note',
+          passages: onPage.map((c) => ({ text: c.text, itemRange: c.itemRange })),
+          diagramLikely,
+          max: MAX_FIGURES - made.length,
+        })),
+      )
+    } catch {
+      // An unreadable page (or an image format the browser can't decode): nothing for it.
+    }
+  }
+  return { key, figures: made, missing: [...missing] }
 }
 
 export const figureCaption = (f: FigureImage, fileName: string) =>

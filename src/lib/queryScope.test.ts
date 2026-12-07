@@ -1,34 +1,30 @@
 import { describe, expect, it } from 'vitest'
 import type { DocEntry } from '../store/documentStore'
-import { canRunQuery } from './queryScope'
+import { canRunQuery, readyInScope } from './queryScope'
 
 function doc(id: string, status: DocEntry['status']): DocEntry {
   return { id, fileName: `${id}.pdf`, status, error: null, embedProgress: null, chunkCount: 1, source: 'document' }
 }
 
-describe('canRunQuery', () => {
-  it('is false for both scopes with no documents', () => {
-    expect(canRunQuery([], null, 'document')).toBe(false)
-    expect(canRunQuery([], null, 'all')).toBe(false)
+describe('canRunQuery / readyInScope', () => {
+  it('is false with no documents, whatever the scope', () => {
+    expect(canRunQuery([], [])).toBe(false)
+    expect(canRunQuery([], ['a'])).toBe(false)
   })
 
-  it('is true for "all" scope when any document is ready, regardless of selection', () => {
+  it('all documents (empty scope): any ready document', () => {
     const documents = [doc('a', 'ready'), doc('b', 'embedding')]
-    expect(canRunQuery(documents, null, 'all')).toBe(true)
+    expect(canRunQuery(documents, [])).toBe(true)
+    expect(readyInScope(documents, []).map((d) => d.id)).toEqual(['a'])
   })
 
-  it('is false for "document" scope with no selection', () => {
-    const documents = [doc('a', 'ready')]
-    expect(canRunQuery(documents, null, 'document')).toBe(false)
+  it('chosen documents: only the chosen ones that are ready', () => {
+    const documents = [doc('a', 'ready'), doc('b', 'embedding'), doc('c', 'ready')]
+    expect(readyInScope(documents, ['b', 'c']).map((d) => d.id)).toEqual(['c'])
+    expect(canRunQuery(documents, ['b'])).toBe(false)
   })
 
-  it('is false for "document" scope when the selected document is not ready', () => {
-    const documents = [doc('a', 'embedding')]
-    expect(canRunQuery(documents, 'a', 'document')).toBe(false)
-  })
-
-  it('is true for "document" scope when the selected document is ready', () => {
-    const documents = [doc('a', 'ready'), doc('b', 'embedding')]
-    expect(canRunQuery(documents, 'a', 'document')).toBe(true)
+  it('a chosen id that no longer exists drops out', () => {
+    expect(canRunQuery([doc('a', 'ready')], ['gone'])).toBe(false)
   })
 })

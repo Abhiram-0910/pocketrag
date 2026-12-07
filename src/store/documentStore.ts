@@ -48,8 +48,8 @@ export interface DocEntry {
 
 interface DocumentState {
   documents: DocEntry[]
-  // The document the query panel runs against in "this document" scope.
-  selectedId: string | null
+  // v1.9: the documents questions search (the composer's scope chip). Empty = all documents.
+  scopeIds: string[]
   // Global/session state — the model loads once, and the backend is a property of
   // the environment, not of any single document.
   backend: BackendState | null
@@ -61,14 +61,14 @@ interface DocumentState {
   updateDocument: (id: string, patch: Partial<Omit<DocEntry, 'id'>>) => void
   removeDocument: (id: string) => void
   restoreDocuments: (entries: DocEntry[]) => void
-  selectDocument: (id: string | null) => void
+  setScopeIds: (ids: string[]) => void
   setBackend: (backend: BackendState, detail: string) => void
   setModelProgress: (percent: number, loaded?: number, total?: number) => void
 }
 
 export const useDocumentStore = create<DocumentState>((set) => ({
   documents: [],
-  selectedId: null,
+  scopeIds: [],
   backend: null,
   backendDetail: null,
   modelProgress: null,
@@ -85,7 +85,7 @@ export const useDocumentStore = create<DocumentState>((set) => ({
   removeDocument: (id) =>
     set((s) => ({
       documents: s.documents.filter((doc) => doc.id !== id),
-      selectedId: s.selectedId === id ? null : s.selectedId,
+      scopeIds: s.scopeIds.filter((scoped) => scoped !== id),
     })),
   // Merge by id (append only ids not already present) rather than replace, so a restore on
   // mount can't clobber a document a user dropped in the same instant, and it's idempotent
@@ -95,7 +95,7 @@ export const useDocumentStore = create<DocumentState>((set) => ({
       const have = new Set(s.documents.map((doc) => doc.id))
       return { documents: [...s.documents, ...entries.filter((entry) => !have.has(entry.id))] }
     }),
-  selectDocument: (id) => set({ selectedId: id }),
+  setScopeIds: (scopeIds) => set({ scopeIds }),
   setBackend: (backend, backendDetail) => set({ backend, backendDetail }),
   setModelProgress: (percent, loaded, total) =>
     set({ modelProgress: percent, modelBytes: loaded !== undefined && total ? { loaded, total } : null }),

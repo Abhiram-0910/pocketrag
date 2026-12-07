@@ -7,7 +7,7 @@ function entry(id: string): DocEntry {
 
 describe('restoreDocuments', () => {
   beforeEach(() => {
-    useDocumentStore.setState({ documents: [], selectedId: null })
+    useDocumentStore.setState({ documents: [], scopeIds: [] })
   })
 
   it('adds restored documents to an empty list', () => {
@@ -31,26 +31,26 @@ describe('restoreDocuments', () => {
 
 describe('removeDocument', () => {
   beforeEach(() => {
-    useDocumentStore.setState({ documents: [], selectedId: null })
+    useDocumentStore.setState({ documents: [], scopeIds: [] })
   })
 
-  it('clears selectedId when the removed document was selected', () => {
+  it('drops the removed document from the scope', () => {
     useDocumentStore.getState().restoreDocuments([entry('a'), entry('b')])
-    useDocumentStore.getState().selectDocument('a')
+    useDocumentStore.getState().setScopeIds(['a', 'b'])
 
     useDocumentStore.getState().removeDocument('a')
 
     expect(useDocumentStore.getState().documents.map((d) => d.id)).toEqual(['b'])
-    expect(useDocumentStore.getState().selectedId).toBeNull()
+    expect(useDocumentStore.getState().scopeIds).toEqual(['b'])
   })
 
-  it('leaves selectedId untouched when a different document is removed', () => {
+  it('leaves the scope untouched when a document outside it is removed', () => {
     useDocumentStore.getState().restoreDocuments([entry('a'), entry('b')])
-    useDocumentStore.getState().selectDocument('a')
+    useDocumentStore.getState().setScopeIds(['a'])
 
     useDocumentStore.getState().removeDocument('b')
 
     expect(useDocumentStore.getState().documents.map((d) => d.id)).toEqual(['a'])
-    expect(useDocumentStore.getState().selectedId).toBe('a')
+    expect(useDocumentStore.getState().scopeIds).toEqual(['a'])
   })
 })

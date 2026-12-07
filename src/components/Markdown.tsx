@@ -34,9 +34,8 @@ function CitedText({ text, cite }: { text: string; cite: CiteProps }) {
           <button
             key={i}
             type="button"
-            aria-haspopup="dialog"
             aria-label={`${part}: show it on the page`}
-            className="cursor-pointer rounded text-blue-700 underline underline-offset-2 hover:text-blue-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:text-blue-400 dark:hover:text-blue-300"
+            className="cursor-pointer rounded-sm text-accent underline decoration-1 underline-offset-2 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             onClick={() => cite.onCite?.(Number(m[1]), Number(m[2]))}
           >
             {part}
@@ -66,14 +65,14 @@ function Inlines({ nodes, cite }: { nodes: Inline[]; cite: CiteProps }): ReactNo
         )
       case 'code':
         return (
-          <code key={i} className="rounded bg-slate-100 px-1 font-mono text-[0.9em] dark:bg-slate-800">
+          <code key={i} className="rounded bg-subtle px-1 font-mono text-[0.9em]">
             {n.v}
           </code>
         )
       case 'link':
         // A plain link: nothing fetched until the user clicks; no opener, referrer or SEO credit.
         return (
-          <a key={i} href={n.href} target="_blank" rel="noopener noreferrer nofollow" className="text-blue-700 underline underline-offset-2 dark:text-blue-400">
+          <a key={i} href={n.href} target="_blank" rel="noopener noreferrer nofollow" className="text-accent underline underline-offset-2">
             <Inlines nodes={n.c} cite={cite} />
           </a>
         )
@@ -81,7 +80,7 @@ function Inlines({ nodes, cite }: { nodes: Inline[]; cite: CiteProps }): ReactNo
         return <MathSpan key={i} tex={n.tex} display={n.display} />
       case 'ai':
         return (
-          <span key={i} data-ai-inline className="rounded bg-violet-50 px-0.5 text-violet-950 ring-1 ring-violet-200 dark:bg-violet-950 dark:text-violet-100 dark:ring-violet-800">
+          <span key={i} data-ai-inline className="underline decoration-line-strong decoration-dashed underline-offset-4">
             <span className="sr-only">(AI, not from your notes:) </span>
             <Inlines nodes={n.c} cite={cite} />
           </span>
@@ -125,7 +124,7 @@ function BlockView({ block, cite }: { block: Block; cite: CiteProps }) {
     }
     case 'code':
       return (
-        <pre className="overflow-x-auto rounded bg-slate-100 p-3 font-mono text-xs dark:bg-slate-800">
+        <pre className="overflow-x-auto rounded bg-subtle p-3 font-mono text-xs">
           <code>{block.v}</code>
         </pre>
       )
@@ -138,7 +137,7 @@ function BlockView({ block, cite }: { block: Block; cite: CiteProps }) {
             <thead>
               <tr>
                 {block.head.map((c, i) => (
-                  <th key={i} className="border-b border-slate-300 px-2 py-1 font-semibold dark:border-slate-600">
+                  <th key={i} className="border-b border-line-strong px-2 py-1 font-semibold">
                     <Inlines nodes={c} cite={cite} />
                   </th>
                 ))}
@@ -148,7 +147,7 @@ function BlockView({ block, cite }: { block: Block; cite: CiteProps }) {
               {block.rows.map((row, r) => (
                 <tr key={r}>
                   {row.map((c, i) => (
-                    <td key={i} className="border-b border-slate-200 px-2 py-1 align-top dark:border-slate-700">
+                    <td key={i} className="border-b border-line px-2 py-1 align-top">
                       <Inlines nodes={c} cite={cite} />
                     </td>
                   ))}

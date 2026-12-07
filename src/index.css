@@ -19,6 +19,73 @@
     'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
+/* v1.9 design tokens. Utilities read the variables (bg-canvas, text-fg, border-line, …), and
+   the variables switch with the colour scheme below. Contrast measured in
+   scripts/contrast.mjs (text ≥ 4.5:1, control borders and focus rings ≥ 3:1); `line` is the
+   decorative divider (exempt), `line-strong` bounds controls. */
+@theme inline {
+  --color-canvas: var(--pr-canvas);
+  --color-surface: var(--pr-surface);
+  --color-sidebar: var(--pr-sidebar);
+  --color-subtle: var(--pr-subtle);
+  --color-line: var(--pr-line);
+  --color-line-strong: var(--pr-line-strong);
+  --color-fg: var(--pr-fg);
+  --color-muted: var(--pr-muted);
+  --color-accent: var(--pr-accent);
+  --color-accent-hover: var(--pr-accent-hover);
+  --color-on-accent: var(--pr-on-accent);
+  --color-accent-soft: var(--pr-accent-soft);
+  --color-method: var(--pr-method);
+  --color-uncited: var(--pr-uncited);
+  --color-danger: var(--pr-danger);
+  --color-warn: var(--pr-warn);
+  --color-ok: var(--pr-ok);
+  --radius-sm: 6px;
+  --radius-md: 8px;
+}
+
+:root {
+  --pr-canvas: #fafaf9;
+  --pr-surface: #ffffff;
+  --pr-sidebar: #f4f4f2;
+  --pr-subtle: #efeeeb;
+  --pr-line: #e7e5e0;
+  --pr-line-strong: #8a847d;
+  --pr-fg: #1c1917;
+  --pr-muted: #57534e;
+  --pr-accent: #1e4d8c;
+  --pr-accent-hover: #173d70;
+  --pr-on-accent: #ffffff;
+  --pr-accent-soft: #e8eef7;
+  --pr-method: #b45309;
+  --pr-uncited: #78716c;
+  --pr-danger: #b42318;
+  --pr-warn: #92400e;
+  --pr-ok: #166534;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --pr-canvas: #141413;
+    --pr-surface: #1c1b1a;
+    --pr-sidebar: #181716;
+    --pr-subtle: #262523;
+    --pr-line: #2e2c29;
+    --pr-line-strong: #6f6a64;
+    --pr-fg: #eceae6;
+    --pr-muted: #a8a29e;
+    --pr-accent: #7da7db;
+    --pr-accent-hover: #9dbce3;
+    --pr-on-accent: #141413;
+    --pr-accent-soft: #1f2a38;
+    --pr-method: #e0a040;
+    --pr-uncited: #8a847e;
+    --pr-danger: #f97066;
+    --pr-warn: #f0b45a;
+    --pr-ok: #6fcf8f;
+  }
+}
+
 /* Lets native controls (checkboxes, scrollbars) render in the browser's own dark
    theme instead of always defaulting to a stark light-mode widget. */
 :root {
@@ -27,61 +94,79 @@
 
 body {
   font-family: var(--font-sans);
-  @apply bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-50;
+  font-size: 14px;
+  @apply bg-canvas text-fg antialiased;
 }
 
-/* Form fields in both themes (v1.2). Stylesheet only — the CSP has no 'unsafe-inline' for
-   styles. Placeholders: slate-500 on white 4.76:1, slate-400 on slate-900 6.96:1. */
+/* Tabular numerals wherever numbers line up (counts, sizes, page numbers). */
+.tabular-nums,
+time {
+  font-variant-numeric: tabular-nums;
+}
+
+/* v1.9 composer: the textarea grows with its text without any inline style (the CSP has no
+   'unsafe-inline' for styles). The wrapper mirrors the value in data-value; its ::after takes
+   the same box as the textarea, so the grid row is as tall as the text. */
+.grow-wrap {
+  display: grid;
+}
+.grow-wrap::after {
+  content: attr(data-value) ' ';
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  visibility: hidden;
+}
+.grow-wrap > textarea,
+.grow-wrap::after {
+  grid-area: 1 / 1 / 2 / 2;
+  max-height: 12rem;
+  font: inherit;
+  line-height: 1.5;
+  padding: 0.625rem 0.75rem;
+}
+.grow-wrap > textarea {
+  resize: none;
+  overflow-y: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* Form fields in both themes. Stylesheet only — the CSP has no 'unsafe-inline' for styles.
+   Placeholder = muted (≥ 4.5:1 on every surface, src/lib/contrast.test.ts). */
 ::placeholder {
-  color: --theme(--color-slate-500);
+  color: var(--pr-muted);
   opacity: 1;
 }
-@media (prefers-color-scheme: dark) {
-  ::placeholder {
-    color: --theme(--color-slate-400);
-  }
-  /* Firefox paints a native <select>'s options with the select's (light) text colour on the
-     system's light list background; give the options the field's own colours. */
-  select option {
-    background-color: --theme(--color-slate-900);
-    color: --theme(--color-slate-100);
-  }
+/* Firefox paints a native <select>'s options with the select's text colour on the system's
+   list background; give the options the field's own colours. */
+select option {
+  background-color: var(--pr-surface);
+  color: var(--pr-fg);
 }
 
 /* Autofill (a saved key offered for the password-type key field). Browsers repaint an
-   autofilled field with their own pale background, which left light dark-mode text on a
-   light fill. An inset shadow covers that background in both engines; Chromium also takes
-   -webkit-text-fill-color; Firefox forces FieldText, which follows color-scheme (light text
-   in dark mode), so matching the shadow to the theme keeps it readable there too. */
+   autofilled field with their own pale background; an inset shadow covers it in both engines,
+   and Chromium also takes -webkit-text-fill-color. */
 input:-webkit-autofill,
 input:-webkit-autofill:hover,
 input:-webkit-autofill:focus {
-  -webkit-text-fill-color: --theme(--color-slate-900);
-  caret-color: --theme(--color-slate-900);
-  box-shadow: 0 0 0 1000px --theme(--color-white) inset;
+  -webkit-text-fill-color: var(--pr-fg);
+  caret-color: var(--pr-fg);
+  box-shadow: 0 0 0 1000px var(--pr-surface) inset;
 }
 input:autofill {
-  box-shadow: 0 0 0 1000px --theme(--color-white) inset;
-}
-@media (prefers-color-scheme: dark) {
-  input:-webkit-autofill,
-  input:-webkit-autofill:hover,
-  input:-webkit-autofill:focus {
-    -webkit-text-fill-color: --theme(--color-slate-100);
-    caret-color: --theme(--color-slate-100);
-    box-shadow: 0 0 0 1000px --theme(--color-slate-900) inset;
-  }
-  input:autofill {
-    box-shadow: 0 0 0 1000px --theme(--color-slate-900) inset;
-  }
+  box-shadow: 0 0 0 1000px var(--pr-surface) inset;
 }
 
-/* v1.3 download and indexing bars (native <progress>, so screen readers get the value). */
+/* Download and indexing bars (native <progress>, so screen readers get the value). */
 progress {
-  accent-color: --theme(--color-blue-600);
+  accent-color: var(--pr-accent);
 }
-@media (prefers-color-scheme: dark) {
-  progress {
-    accent-color: --theme(--color-blue-400);
-  }
-}
+

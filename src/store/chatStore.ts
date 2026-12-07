@@ -110,6 +110,8 @@ interface ChatState {
   // v1.8: the verify disagreement, added after the turn settled.
   setTurnVerify: (turnId: string, verify: NonNullable<TurnRecord['verify']>) => Promise<void>
   selectBranch: (turnId: string) => Promise<void>
+  // v1.9: a user-chosen title (the first question's is only the default).
+  renameConversation: (id: string, title: string) => Promise<void>
   deleteConversation: (id: string) => Promise<void>
   deleteAllHistory: () => Promise<void>
 }
@@ -329,6 +331,19 @@ export const useChatStore = create<ChatState>((set, get) => {
       if (!conversation) return
       const updated = { ...conversation, activeLeafId: latestLeafUnder(s.turns, turnId) }
       set((st) => ({ conversations: st.conversations.map((c) => (c.id === updated.id ? updated : c)) }))
+      try {
+        await saveConversation(updated)
+      } catch (err) {
+        set({ storage: storageStateFor(err) })
+      }
+    },
+
+    renameConversation: async (id, title) => {
+      const conversation = get().conversations.find((c) => c.id === id)
+      const clean = title.trim().slice(0, 120)
+      if (!conversation || !clean) return
+      const updated = { ...conversation, title: clean }
+      set((st) => ({ conversations: st.conversations.map((c) => (c.id === id ? updated : c)) }))
       try {
         await saveConversation(updated)
       } catch (err) {

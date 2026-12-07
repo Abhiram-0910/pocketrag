@@ -8,7 +8,8 @@ import { type RerankScore } from '../lib/reranker'
 import { shouldRerank } from '../lib/searchModels'
 import { buildIdf, exampleForRequest, findInstantUnit, findSourceMatch, isUnitMethod, type SourceMatch } from '../lib/sourceMatch'
 import { analyseAnswer, assignDocLabels, labelledPlainText, neutralizePassage, STATUS_TEXT, turnStatusText, type ClassifyContext } from '../lib/provenance'
-import { getAiFill, getVerifyBook } from '../lib/answerSettings'
+import { getAiFill, getVerifyBook, setAiFill } from '../lib/answerSettings'
+import { PAGE_IMAGE_UI, VERIFY_UI, WEB_SEARCH_UI } from '../lib/featureFlags'
 import { bookValue, disagrees, modelValue } from '../lib/verify'
 import type { RerankCandidate } from '../workers/embedding.types'
 import { STREAM_CUT_MESSAGE, attemptAnswer, fetchAnswerFromWorker, type ImageAttachment, type KeyConfig } from '../lib/answerRequest'
@@ -16,10 +17,10 @@ import { buildRetrievalQuery, pathTo, previousQuestionFor } from '../lib/convers
 import { isDiagramLikely } from '../lib/diagramHeuristic'
 import { getDiagramImagesEnabled, setDiagramImagesEnabled } from '../lib/diagramImageSetting'
 import { getWebSearchEnabled, setWebSearchEnabled } from '../lib/webSearchSetting'
-import { getDeviceOnly } from '../lib/deviceOnlySetting'
+import { getDeviceOnly, setDeviceOnly } from '../lib/deviceOnlySetting'
 import { renderPageToImage } from '../lib/pageRender'
 import { buildConversationPdf, type ExportSource } from '../lib/pdfExport'
-import { canRunQuery } from '../lib/queryScope'
+import { readyInScope } from '../lib/queryScope'
 import { classify, classifyEmbeddingError, type TaxonomyResult } from '../lib/errorTaxonomy'
 import { failureAction, type FailureAction } from '../lib/apiError'
 import { retryCopy, retryTimingFor, type RetryTiming } from '../lib/retryTiming'
@@ -29,7 +30,7 @@ import type { TurnRecord } from '../lib/historyDb'
 import { useDocumentStore } from '../store/documentStore'
 import { answerFor, useChatStore, type HistoryStorageState, type TurnKey, type TurnRequestContext } from '../store/chatStore'
 import { figureCaption, useAnswerFigures } from './useAnswerFigures'
-import type { CitationTarget } from './CitationDialog'
+import { useUiStore } from '../store/uiStore'
 
 const TOP_K = 3
 // Wider candidate pool handed to the cross-encoder reranker — hybrid search narrows
@@ -124,14 +125,15 @@ export interface TurnSources {
 /** QueryPanel's ask / stream / retry / branch logic (v1.9 split: moved here unchanged). */
 export function useAskFlow(keyConfig: KeyConfig | null) {
   const [query, setQuery] = useState('')
+  // v1.9: a sent question leaves the composer and shows in the thread while it's searched.
+  const [pendingQuestion, setPendingQuestion] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [awaitingAnswer, setAwaitingAnswer] = useState(false)
-  const queryInputRef = useRef<HTMLInputElement>(null)
+  const queryInputRef = useRef<HTMLTextAreaElement>(null)
   // Focus target after a retry when the question input can't take focus (disabled — e.g.
   // a restored conversation with no document selected): never leave focus on <body>.
   const answerAreaRef = useRef<HTMLDivElement>(null)
   const [error, setError] = useState<string | null>(null)
-  const [scope, setScope] = useState<'document' | 'all'>('document')
   const [rerankModelProgress, setRerankModelProgress] = useState<{ percent: number; loaded?: number; total?: number } | null>(null)
   // v1.3 loading stages for this session's live question, the streamed text so far, the
   // user's Stop, and the start/end announcement (polite; never per token).
@@ -171,11 +173,9 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
   // silent: a diagram-likely chunk matched, but the file isn't in memory to render it
   // (most commonly a document restored from a prior session — see sessionFiles.ts).
   const [diagramFallbackNote, setDiagramFallbackNote] = useState<string | null>(null)
-  // v1.4 click-to-verify: the citation whose page is open in the dialog.
-  const [citeTarget, setCiteTarget] = useState<CitationTarget | null>(null)
 
   const documents = useDocumentStore((s) => s.documents)
-  const selectedId = useDocumentStore((s) => s.selectedId)
+  const scopeIds = useDocumentStore((s) => s.scopeIds)
   const conversations = useChatStore((s) => s.conversations)
   const activeConversationId = useChatStore((s) => s.activeConversationId)
   const turns = useChatStore((s) => s.turns)
@@ -203,9 +203,13 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
   // same model, so cosine scores are directly comparable across documents — see
   // ARCHITECTURE.md — and BM25's IDF/avgdl are recomputed fresh over whichever pool is
   // passed in, so keyword scores are always relative to the current scope too).
-  const selectedReadyId = documents.find((d) => d.id === selectedId && d.status === 'ready')?.id ?? null
+  // v1.9: the composer's scope chip — no ids = all documents (the turn records 'all'), else
+  // the chosen ones that are ready (the turn records 'document').
+  const scope: 'document' | 'all' = scopeIds.length === 0 ? 'all' : 'document'
+  const scopedReady = useMemo(() => readyInScope(documents, scopeIds), [documents, scopeIds])
+  const scopedReadyIds = useMemo(() => scopedReady.map((d) => d.id), [scopedReady])
   const hasReadyDoc = documents.some((d) => d.status === 'ready')
-  const docsReady = canRunQuery(documents, selectedId, scope)
+  const docsReady = scopedReady.length > 0
   const canQuery = docsReady && (deviceOnly || keyConfig !== null)
 
   // A restored turn can cite a document deleted since — label it rather than show its id.
@@ -296,17 +300,21 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
   )
 
   // v1.7: a unit crop opens its whole page, with this turn's passages there highlighted.
+  // v1.9: in the source panel, for any turn of the thread.
   const openUnitPage = useCallback(
-    (documentId: string, page: number) => {
-      if (!leaf) return
-      setCiteTarget({
-        label: leaf.docLabels.find((d) => d.documentId === documentId)?.label,
-        documentId,
-        page,
-        citations: leaf.citations.filter((c) => c.documentId === documentId && c.page === page),
+    (turn: TurnRecord) => (documentId: string, page: number) => {
+      useUiStore.getState().openSource({
+        turnId: turn.id,
+        tab: 'page',
+        target: {
+          label: turn.docLabels.find((d) => d.documentId === documentId)?.label,
+          documentId,
+          page,
+          citations: turn.citations.filter((c) => c.documentId === documentId && c.page === page),
+        },
       })
     },
-    [leaf],
+    [],
   )
 
   // v1.4 point 4: a citation button opens its page with the cited passages highlighted.
@@ -314,7 +322,11 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
     (turn: TurnRecord) => (label: number, page: number) => {
       const documentId = turn.docLabels.find((d) => d.label === label)?.documentId
       if (!documentId) return
-      setCiteTarget({ label, documentId, page, citations: turn.citations.filter((c) => c.documentId === documentId && c.page === page) })
+      useUiStore.getState().openSource({
+        turnId: turn.id,
+        tab: 'page',
+        target: { label, documentId, page, citations: turn.citations.filter((c) => c.documentId === documentId && c.page === page) },
+      })
     },
     [],
   )
@@ -489,7 +501,7 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
           webSources: result.webSources,
           searchEntryPointHtml: result.searchEntryPointHtml,
         })
-        if (verifyBook && !webGrounded && (status === 'notes' || status === 'mixed')) void runVerify(turnId, question, chunks, activeKeyConfig)
+        if (VERIFY_UI && verifyBook && !webGrounded && (status === 'notes' || status === 'mixed')) void runVerify(turnId, question, chunks, activeKeyConfig)
       } else if (result.outcome === 'timeout') {
         if (isRetry) {
           setAnswerError({
@@ -538,7 +550,7 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
   const ask = useCallback(
     (question: string, parentId?: string | null) => {
       const useAll = scope === 'all'
-      if (!canQuery || (!deviceOnly && keyConfig === null) || (!useAll && !selectedReadyId) || !question || busy) return
+      if (!canQuery || (!deviceOnly && keyConfig === null) || scopedReadyIds.length === 0 || !question || busy) return false
       // In "This device only" no key is used; the turn records the shared tier, never shown.
       const local = deviceOnly
       const activeKeyConfig: KeyConfig = keyConfig ?? { keySource: 'shared' }
@@ -551,7 +563,7 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
       const retrievalQuery = buildRetrievalQuery(previousQuestionFor(ancestors), question)
       // Milestone 12: captured once at submit time — a retry resends this exact choice,
       // even if the checkbox changes in between.
-      const activeWebSearchEnabled = !local && isGeminiEffective && webSearchEnabled
+      const activeWebSearchEnabled = WEB_SEARCH_UI && !local && isGeminiEffective && webSearchEnabled
       setBusy(true)
       setStage('searching')
       setError(null)
@@ -562,7 +574,9 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
         onModelProgress: () => {},
         onModelReady: () => {},
         onQueryEmbedding: (msg) => {
-          const chunkSource = useAll ? getAllChunks() : getChunksForDocument(selectedReadyId as string)
+          const chunkSource = useAll
+            ? getAllChunks()
+            : Promise.all(scopedReadyIds.map((id) => getChunksForDocument(id))).then((lists) => lists.flat())
           chunkSource
             .then(async (stored) => {
               // Only 'ready' documents' vectors come from the current model: one still being
@@ -601,7 +615,7 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
               // toggle's own conditional rendering — the Worker independently enforces
               // this too, but this avoids even attempting a pointless render/request).
               let image: ImageAttachment | undefined
-              if (!local && diagramImagesEnabled && activeKeyConfig.keySource === 'shared' && ranked.length > 0) {
+              if (PAGE_IMAGE_UI && !local && diagramImagesEnabled && activeKeyConfig.keySource === 'shared' && ranked.length > 0) {
                 const topChunk = ranked[0].chunk
                 if (isDiagramLikely(topChunk)) {
                   // Notes keep their file in memory too (v1.4, for showing it), but this
@@ -679,7 +693,7 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
               if (instantUnit) {
                 await settleTurn(turnId, { status: 'local', instantUnitId: instantUnit.id })
                 setAnswerNote('Showing the matching part of your notes. No model was asked.')
-                if (verifyBook && !local) void runVerify(turnId, question, ranked, activeKeyConfig)
+                if (VERIFY_UI && verifyBook && !local) void runVerify(turnId, question, ranked, activeKeyConfig)
                 return
               }
               if (local) {
@@ -690,24 +704,32 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
               }
               await runAnswerAttempt(turnId, context, question, ranked, false, activeKeyConfig, image, activeWebSearchEnabled, sourceMatch)
             })
-            .catch((err) => setError(err instanceof Error ? err.message : 'Failed to retrieve chunks.'))
+            .catch((err) => {
+              setError(err instanceof Error ? err.message : 'Failed to retrieve chunks.')
+              // v1.9: the composer was cleared on send; give the question back.
+              setQuery((q) => q || question)
+            })
             .finally(() => {
               setBusy(false)
               setStage(null)
+              setPendingQuestion(null)
             })
         },
         onError: (msg) => {
           setError(classifyEmbeddingError(msg).message)
+          setQuery((q) => q || question)
           setBusy(false)
           setStage(null)
+          setPendingQuestion(null)
         },
       })
+      return true
     },
     [
       canQuery,
       keyConfig,
       scope,
-      selectedReadyId,
+      scopedReadyIds,
       busy,
       path,
       turns,
@@ -724,9 +746,13 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
   )
 
   const handleSubmit = useCallback(
-    (e: FormEvent) => {
-      e.preventDefault()
-      ask(query.trim())
+    (e?: FormEvent) => {
+      e?.preventDefault()
+      const question = query.trim()
+      if (ask(question)) {
+        setPendingQuestion(question)
+        setQuery('')
+      }
     },
     [ask, query],
   )
@@ -786,7 +812,7 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
     }
     const image = pendingImage?.turnId === turnId ? pendingImage.image : undefined
     const enableWebSearch =
-      pendingWebSearch?.turnId === turnId ? pendingWebSearch.enabled : leaf.webSearchRequested && isGeminiEffective
+      pendingWebSearch?.turnId === turnId ? pendingWebSearch.enabled : WEB_SEARCH_UI && leaf.webSearchRequested && isGeminiEffective
     await runAnswerAttempt(turnId, context, leaf.question, leafSources.chunks, wasLive, keyConfig, image, enableWebSearch, leaf.sourceMatch)
     // The banner holding "Try again" unmounts when the retry starts, dropping focus to
     // <body>; the input is disabled while busy, so re-enable it first, then focus it —
@@ -886,21 +912,34 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
 
   const placeholder = canQuery
     ? scope === 'all'
-      ? 'Ask a question across all documents…'
-      : 'Ask a question about the selected document…'
+      ? 'Ask about your documents'
+      : scopedReady.length === 1
+        ? `Ask about ${scopedReady[0].fileName}`
+        : `Ask about ${scopedReady.length} documents`
     : !docsReady
       ? !hasReadyDoc
-        ? 'Upload a document first'
-        : 'Select a document first'
-      : 'Finish setting up your API key first'
+        ? 'Add a document to start'
+        : 'The chosen documents are still being read'
+      : 'Finish setting up your API key in Settings'
 
+
+  // v1.9: the composer chip and Settings share these two switches.
+  const toggleDeviceOnly = useCallback((on: boolean) => {
+    setDeviceOnlyState(on)
+    setDeviceOnly(on)
+  }, [])
+  const toggleAiFill = useCallback((on: boolean) => {
+    setAiFillState(on)
+    setAiFill(on)
+  }, [])
 
   return {
-    keyConfig, query, setQuery, busy, awaitingAnswer, queryInputRef, answerAreaRef, error, scope, setScope,
+    toggleDeviceOnly, toggleAiFill, pendingQuestion,
+    keyConfig, query, setQuery, busy, awaitingAnswer, queryInputRef, answerAreaRef, error, scope, scopeIds, scopedReady,
     rerankModelProgress, stage, streamText, stopRef, answerNote, liveTurnId, timedOutTurnId,
     diagramImagesEnabled, handleToggleDiagramImages, pendingImage, webSearchEnabled, handleToggleWebSearch,
     deviceOnly, setDeviceOnlyState, aiFill, setAiFillState, verifyBook, setVerifyBookState, liveProv,
-    diagramFallbackNote, citeTarget, setCiteTarget, documents, turns, groundedSession, storage,
+    diagramFallbackNote, documents, turns, groundedSession, storage,
     path, leaf, pastTurns, isLive, leafSources, hasReadyDoc, canQuery, titleFor, sourceFor, isGeminiEffective,
     leafUnits, unitShown, figures, openUnitPage, citeHandler, handleSubmit, branchNote, handleEdit, handleRegenerate,
     handleNavigate, handleRetry, handleExplain, handleAskAgain, handleNewConversation, handleExportPdf,

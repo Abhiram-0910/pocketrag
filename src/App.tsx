@@ -1,26 +1,25 @@
-import { useEffect, useRef, useState } from 'react'
-import { DropZone } from './components/DropZone'
-import { NotesDropZone } from './components/NotesDropZone'
-import { DocumentList } from './components/DocumentList'
-import { QueryPanel } from './components/QueryPanel'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { ByokPanel, type ByokPanelHandle } from './components/ByokPanel'
-import { ConversationList } from './components/ConversationList'
 import { LandingPage } from './components/LandingPage'
+import { TopBar } from './components/TopBar'
+import { Sidebar } from './components/Sidebar'
+import { ChatThread, ThreadLiveRegions, ThreadScroller } from './components/ChatThread'
+import { Composer } from './components/Composer'
+import { SettingsDrawer } from './components/SettingsDrawer'
+import { SourcePanel } from './components/SourcePanel'
+import { useAskFlow } from './components/useAskFlow'
+import type { FailureAction } from './lib/apiError'
+import { useUiStore } from './store/uiStore'
 import { PrivacyPage } from './components/PrivacyPage'
 import { REPO_URL } from './lib/privacyFacts'
 import { getAllDocuments } from './lib/db'
 import { isCurrentModel, reindexOutdated } from './lib/reindex'
 import { startReextraction } from './lib/reextract'
 import { storedFileSizes } from './lib/fileStore'
-import { RERANK_DOWNLOAD_BYTES, SEARCH_DOWNLOAD_BYTES, isSearchModelCached } from './lib/downloadSize'
-import { formatBytes } from './lib/receipts'
-import { EMBEDDING_MODEL } from './lib/searchModels'
 import type { KeyConfig } from './lib/answerRequest'
 import { getHasVisitedApp, setHasVisitedApp } from './lib/landingVisitSetting'
 import { useChatStore } from './store/chatStore'
 import { useDocumentStore } from './store/documentStore'
-
-type Tab = 'documents' | 'notes'
 
 // #privacy and its in-page anchors (#privacy-…) show the privacy + terms view.
 const isPrivacyHash = () => window.location.hash.startsWith('#privacy')
@@ -47,31 +46,6 @@ function Footer() {
   )
 }
 
-/**
- * v1.5: the real size of the one-time download, before the first model fetch. Informational
- * only (never a gate); not shown when the model is already cached, or once a document is
- * ready (the model has loaded by then).
- */
-function FirstRunNotice() {
-  const [cached, setCached] = useState<boolean | null>(null)
-  const anyReady = useDocumentStore((s) => s.documents.some((d) => d.status === 'ready'))
-  useEffect(() => {
-    let live = true
-    void isSearchModelCached(EMBEDDING_MODEL.id, EMBEDDING_MODEL.revision).then((c) => live && setCached(c))
-    return () => {
-      live = false
-    }
-  }, [])
-  if (cached !== false || anyReady) return null
-  return (
-    <p data-first-run-notice className="rounded border border-slate-200 p-3 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-400">
-      Your first upload downloads the search model and AI runtime: one-time, about {formatBytes(SEARCH_DOWNLOAD_BYTES)}, then
-      cached in this browser. The first English question adds about {formatBytes(RERANK_DOWNLOAD_BYTES)} for re-ranking. They
-      come from Hugging Face and jsDelivr; nothing of yours is sent.
-    </p>
-  )
-}
-
 function App() {
   const restoreDocuments = useDocumentStore((s) => s.restoreDocuments)
   const restoreHistory = useChatStore((s) => s.restore)
@@ -82,10 +56,6 @@ function App() {
   // The key and chosen model live only in ByokPanel's local state (never shared state), so
   // QueryPanel's answer-failure actions reach them through this handle.
   const byokPanel = useRef<ByokPanelHandle>(null)
-  // Milestone 9: the tab only gates which upload/list UI is shown — QueryPanel below
-  // stays visible and searches the combined pool regardless of the active tab (the
-  // trust-sensitive step already happened at OCR-consent time, not at query time).
-  const [tab, setTab] = useState<Tab>('documents')
   // Milestone 14: computed synchronously from localStorage at mount — zero flash, no
   // async race against the IndexedDB restore below. A returning visitor must have set
   // this flag on an earlier visit to have gotten anywhere at all, so they skip landing
@@ -175,60 +145,58 @@ function App() {
     )
   }
 
-  // Below lg: one column, the conversation list as a disclosure under the header. From lg
-  // up: the list becomes a sticky left rail beside the existing max-w-2xl column.
   return (
     <>
       {privacy}
-      <div hidden={privacyOpen} className="mx-auto max-w-2xl px-4 py-8 sm:px-8 lg:max-w-6xl">
-        <header className="lg:ml-[17.5rem]">
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">PocketRAG</h1>
-          <p className="mt-1 text-slate-500 dark:text-slate-400">
-            {tab === 'documents' ? 'Drop a PDF, then ask a question about it.' : 'Upload a photo or PDF of handwritten or scanned notes.'}
-          </p>
-        </header>
-        <div className="mt-6 lg:grid lg:grid-cols-[15rem_minmax(0,42rem)] lg:gap-10">
-          <aside className="mb-6 lg:sticky lg:top-8 lg:mb-0 lg:self-start">
-            <ConversationList />
-          </aside>
-          <main className="min-w-0">
-            <div className="inline-flex overflow-hidden rounded border border-slate-200 text-sm dark:border-slate-700">
-              {(['documents', 'notes'] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => setTab(option)}
-                  className={`min-h-11 cursor-pointer px-4 transition-colors duration-150 ${
-                    tab === option
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-white text-slate-600 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  {option === 'documents' ? 'Documents' : 'Notes'}
-                </button>
-              ))}
-            </div>
-            <div className="mt-6 space-y-6">
-              <FirstRunNotice />
-              {tab === 'documents' ? (
-                <>
-                  <DropZone />
-                  <DocumentList source="document" />
-                </>
-              ) : (
-                <>
-                  <NotesDropZone />
-                  <DocumentList source="note" />
-                </>
-              )}
-              <ByokPanel ref={byokPanel} onChange={setKeyConfig} />
-              <QueryPanel keyConfig={keyConfig} onFailureAction={(action) => byokPanel.current?.handleFailureAction(action)} />
-            </div>
-          </main>
-        </div>
-        <Footer />
-      </div>
+      <AppShell hidden={privacyOpen} keyConfig={keyConfig} byok={<ByokPanel ref={byokPanel} onChange={setKeyConfig} />} byokPanel={byokPanel} />
     </>
+  )
+}
+
+/**
+ * v1.9 three-pane shell: top bar; sidebar (conversations, documents); the thread, centred, with
+ * the composer pinned under it; the source panel on the right. ≥1280: sidebar 280px and
+ * panel 420px side by side. 1024–1279: the panel overlays the thread. <1024: the sidebar is
+ * a drawer; <768: the panel is a bottom sheet. Settings is a drawer that stays mounted (the
+ * API key lives only in ByokPanel's state).
+ */
+function AppShell({
+  hidden,
+  keyConfig,
+  byok,
+  byokPanel,
+}: {
+  hidden: boolean
+  keyConfig: KeyConfig | null
+  byok: ReactNode
+  byokPanel: RefObject<ByokPanelHandle | null>
+}) {
+  const f = useAskFlow(keyConfig)
+  const onFailureAction = (action: FailureAction) => {
+    // Key, model and own-key actions live in the API key section of Settings.
+    useUiStore.getState().setSettingsOpen(true)
+    byokPanel.current?.handleFailureAction(action)
+  }
+  return (
+    <div hidden={hidden} className="flex h-dvh flex-col overflow-hidden bg-canvas text-fg">
+      <TopBar f={f} />
+      <div className="relative flex min-h-0 flex-1">
+        <Sidebar />
+        <main aria-label="Conversation" className="flex min-w-0 flex-1 flex-col">
+          <ThreadScroller f={f}>
+            <ThreadLiveRegions f={f} />
+            <ChatThread f={f} onFailureAction={onFailureAction} />
+          </ThreadScroller>
+          <div className="shrink-0 bg-canvas pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <div className="mx-auto w-full max-w-[720px] px-4 sm:px-6">
+              <Composer f={f} />
+            </div>
+          </div>
+        </main>
+        <SourcePanel f={f} />
+      </div>
+      <SettingsDrawer f={f} byok={byok} />
+    </div>
   )
 }
 

@@ -12,35 +12,24 @@ interface StatusBannerProps {
   inLiveRegion?: boolean
 }
 
-const VARIANT_CONFIG: Record<StatusVariant, { icon: Icon; classes: string }> = {
-  error: {
-    icon: XCircle,
-    classes: 'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-400',
-  },
-  warning: {
-    icon: Warning,
-    classes: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-400',
-  },
-  success: {
-    icon: CheckCircle,
-    classes: 'border-green-200 bg-green-50 text-green-700 dark:border-green-900 dark:bg-green-950 dark:text-green-400',
-  },
-  info: {
-    icon: Info,
-    classes: 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300',
-  },
+// v1.9: one quiet surface for every variant; the icon (and its colour) tells them apart.
+const VARIANT_CONFIG: Record<StatusVariant, { icon: Icon; iconClass: string; border: string }> = {
+  error: { icon: XCircle, iconClass: 'text-danger', border: 'border-danger' },
+  warning: { icon: Warning, iconClass: 'text-warn', border: 'border-line' },
+  success: { icon: CheckCircle, iconClass: 'text-ok', border: 'border-line' },
+  info: { icon: Info, iconClass: 'text-muted', border: 'border-line' },
 }
 
-/** Shared status/error/warning/success/info banner — one visual convention, replaces every ad-hoc colored box. */
+/** Shared status/error/warning/success/info banner — one visual convention. */
 export function StatusBanner({ variant, children, className = '', inLiveRegion = false }: StatusBannerProps) {
-  const { icon: VariantIcon, classes } = VARIANT_CONFIG[variant]
+  const { icon: VariantIcon, iconClass, border } = VARIANT_CONFIG[variant]
   return (
     <div
       role={inLiveRegion ? undefined : variant === 'error' ? 'alert' : 'status'}
-      className={`flex items-start gap-2 rounded border p-2 text-xs ${classes} ${className}`}
+      className={`flex items-start gap-2 rounded-sm border bg-surface px-3 py-2 text-sm text-fg ${border} ${className}`}
     >
-      <VariantIcon className="mt-0.5 size-4 shrink-0" weight="bold" aria-hidden="true" />
-      <p>{children}</p>
+      <VariantIcon className={`mt-0.5 size-4 shrink-0 ${iconClass}`} weight="bold" aria-hidden="true" />
+      <div className="min-w-0">{children}</div>
     </div>
   )
 }
