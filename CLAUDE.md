@@ -9,9 +9,9 @@ IndexedDB, Cloudflare Worker + Gemini 3.5 Flash-Lite (`gemini-2.5-flash-lite` is
 longer available to new API keys — pinned to 3.5 instead, see ARCHITECTURE.md)
 **Current phase:** MVP feature-complete and deployed. Frontend:
 https://pocketrag.pages.dev — API: https://pocketrag-answer.abhiram-dev.workers.dev
-**Primary goal this sprint:** none queued — ask the user for direction (candidates in
-TODO.md Backlog: Milestone 14's landing page, BYOK success-path verification for
-Anthropic/Grok/OpenRouter, or milestones 9-13/15-16)
+**Primary goal this sprint:** Phase 13b (export redesign, landing page, empty states, "Try
+asking" chips) after v1.9.0's app shell — confirm with the user; the three feature flags in
+`src/lib/featureFlags.ts` need a decision (TODO.md v1.9.0)
 
 ---
 
@@ -79,3 +79,5 @@ Before starting any new feature, ask these questions:
 - Worker tests mock KV and `fetch` — no live Gemini call or Wrangler runtime required
 - Playwright is used for one-off real-browser verification each session (installed,
   used, then uninstalled — not a standing dependency; see AGENTS.md session logs)
+- v1.9: `e2e/step-n-shell.cjs` is the app-shell acceptance (axe-core installed with
+  `--no-save` for it, removed after)

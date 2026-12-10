@@ -111,9 +111,8 @@ function Progress({ f }: { f: AskFlow }) {
   )
 }
 
-/** The leaf's live parts: the streaming answer, the slow-answer prompt, the failure region. */
-function LiveParts({ f, onFailureAction }: { f: AskFlow; onFailureAction?: (action: FailureAction) => void }) {
-  const answerAction = f.answerAction
+/** The leaf's live parts: the streaming answer and the slow-answer prompt. */
+function LiveParts({ f }: { f: AskFlow }) {
   return (
     <>
       {f.stage !== null && f.stage !== 'searching' && f.awaitingAnswer && !f.leafTimedOut && f.isLive && <Progress f={f} />}
@@ -127,7 +126,19 @@ function LiveParts({ f, onFailureAction }: { f: AskFlow; onFailureAction?: (acti
           </span>
         </StatusBanner>
       )}
-      <div aria-live="polite" aria-atomic="true">
+    </>
+  )
+}
+
+/**
+ * This session's live failure, in an always-mounted polite region after the leaf (mounted
+ * before any answer can fail, so the failure is announced once; a restored one renders in
+ * its turn, outside every live region).
+ */
+function LiveFailure({ f, onFailureAction }: { f: AskFlow; onFailureAction?: (action: FailureAction) => void }) {
+  const answerAction = f.answerAction
+  return (
+    <div aria-live="polite" aria-atomic="true">
         {f.liveError && (
           <StatusBanner variant={f.liveError.severity} inLiveRegion>
             <span className="block">{f.liveCopy?.message ?? f.liveError.message}</span>
@@ -170,8 +181,7 @@ function LiveParts({ f, onFailureAction }: { f: AskFlow; onFailureAction?: (acti
             )}
           </StatusBanner>
         )}
-      </div>
-    </>
+    </div>
   )
 }
 
@@ -183,11 +193,12 @@ export function ChatThread({ f, onFailureAction }: { f: AskFlow; onFailureAction
         <TurnView key={turn.id} f={f} turn={turn} isLeaf={false} onFailureAction={onFailureAction} />
       ))}
       {f.leaf ? (
-        <TurnView key={f.leaf.id} f={f} turn={f.leaf} isLeaf live={<LiveParts f={f} onFailureAction={onFailureAction} />} onFailureAction={onFailureAction} />
+        <TurnView key={f.leaf.id} f={f} turn={f.leaf} isLeaf live={<LiveParts f={f} />} onFailureAction={onFailureAction} />
       ) : (
         // Focus fallback target when there's no turn yet (see useAskFlow's handleRetry / Stop).
         <div id="answer-area" ref={f.answerAreaRef} tabIndex={-1} className="focus:outline-none" />
       )}
+      <LiveFailure f={f} onFailureAction={onFailureAction} />
       {f.stage === 'searching' && (
         <div className="space-y-4" data-pending-question>
           {f.pendingQuestion && (

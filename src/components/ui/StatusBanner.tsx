@@ -29,7 +29,7 @@ export function StatusBanner({ variant, children, className = '', inLiveRegion =
       className={`flex items-start gap-2 rounded-sm border bg-surface px-3 py-2 text-sm text-fg ${border} ${className}`}
     >
       <VariantIcon className={`mt-0.5 size-4 shrink-0 ${iconClass}`} weight="bold" aria-hidden="true" />
-      <div className="min-w-0">{children}</div>
+      <p className="min-w-0">{children}</p>
     </div>
   )
 }

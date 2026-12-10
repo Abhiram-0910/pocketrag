@@ -175,7 +175,7 @@ function ReceiptPopover({ subtitle, summary, children }: { title?: string; subti
       >
         <Receipt className="size-4" aria-hidden="true" />
         Receipt
-        <span className="sr-only">: {summary}</span>
+        <span className="sr-only">: {subtitle} · {summary}</span>
       </summary>
       <div className="absolute top-full left-0 z-30 mt-1 w-[min(28rem,calc(100vw-2rem))] rounded-md border border-line bg-surface p-3 text-fg shadow-lg max-sm:-left-24">
         <p className="text-sm font-medium">{subtitle}</p>

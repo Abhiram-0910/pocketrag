@@ -805,6 +805,9 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
     const wasLive = liveTurnId === turnId
     setLiveTurnId(turnId)
     setBusy(true)
+    // v1.9: the question box stays enabled while busy, so it can take focus now — the banner
+    // holding "Try again" unmounts as the retry starts and would leave focus on <body>.
+    if (queryInputRef.current && !queryInputRef.current.disabled) queryInputRef.current.focus()
     const context = await retryTurn(turnId, turnKeyFor(keyConfig))
     if (!context) {
       setBusy(false)

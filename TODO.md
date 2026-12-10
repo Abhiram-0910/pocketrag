@@ -7,6 +7,33 @@ Read this at the start of every session to know what to work on next.
 
 ## 🔴 Current Sprint
 
+### v1.9.0 — app shell, thread, composer, source panel, settings (Phase 13a)
+- [x] Step 1: QueryPanel split (useAskFlow + ChatThread / TurnView / Composer / AnswerStatus /
+      SourcePanel / SettingsDrawer), behaviour unchanged (step-b output identical to v1.8.0).
+- [x] Three-pane shell: sidebar 280px (collapsible ≥1024, drawer below), thread 720px, source
+      panel 420px (column ≥1280, overlay 768–1279, bottom sheet <768 ≤85dvh), sticky composer.
+- [x] Full thread (every turn of the active branch); past turns' crops/figures lazy from the kept
+      PDF via an LRU bitmap cache; off-screen canvases release their pixels.
+- [x] Composer: CSS-only auto-grow, Enter / Shift+Enter, Ask / Stop, scope chip (multi-select,
+      `documentStore.scopeIds`), This device only chip, countdown line.
+- [x] Source panel replaces CitationDialog (page + highlight, prev/next, Page/Text/Sources tabs,
+      "p. 20 · PDF page 26", Esc + focus return).
+- [x] Sidebar (New chat, search, rename, delete; one documents library with row menu) and
+      Settings drawer (Privacy, Answers, Your API key, About); InfoTip for explanations.
+- [x] Design tokens with measured contrast (`src/lib/contrast.test.ts`).
+- [x] e2e suites migrated to the new UI; new `e2e/step-n-shell.cjs` (acceptance + axe + latency).
+- [ ] **Removed controls kept behind `false` flags** (`src/lib/featureFlags.ts`) — decide each:
+      `WEB_SEARCH_UI` (Milestone 12, never verified live with a billing key), `PAGE_IMAGE_UI`
+      (Milestone 10 page-image opt-in), `VERIFY_UI` ("Check book answers", 7.7% false
+      disagreements). With a flag off the feature never runs, not just its control.
+- [ ] Phase 13b: Export redesign (top-bar Export calls the existing PDF export today), landing
+      page, empty states, "Try asking" chips.
+- [ ] step-b "worked numbers / worked exact" (4 checks) fail on v1.8.0 too: the v1.8 instant-answer
+      and unit routing preempt the v1.1 verbatim/method path on that fixture. Re-baseline or fix.
+- [ ] Bundle +21.5 kB gzip vs v1.8.0 (icons + shell); KaTeX lazy-loading would win more back.
+- [ ] Thread virtualisation not done (20-turn typing p95 32 ms didn't need it); revisit at 100+.
+- [ ] Settings › Answers "model": shows the active model; picking happens in Your API key.
+
 ### v1.8.0 — answer engine (Phase 12)
 - [x] Provenance per paragraph (`provenance.ts`): notes / method / ai / uncited / plain, against
       the pages actually sent; lexical support ≥ 0.7 (92 live paragraphs, overlap 0.5–0.75);
@@ -28,7 +55,7 @@ Read this at the start of every session to know what to work on next.
 - [ ] **Relevance floor** for "Nothing found" (deferred: no score floor; "Nothing found" comes
       from empty retrieval or a disclaimer-only reply).
 - [ ] Math in the PDF export (LaTeX source stays as text) — **owned by Phase 13**.
-- [ ] Move the two answer toggles into Settings — Phase 13.
+- [x] Move the two answer toggles into Settings — v1.9 (Let AI fill gaps in Settings › Answers; Check book answers behind `VERIFY_UI`).
 - [ ] Verify: book values from garbled maths extraction (spaced fractions "1 50", multi-value
       "a = −3, b = 1") cause most disagreements; multi-part solutions are never checked; 17 of
       30 pairable problems got no consistent value from two solves.

@@ -35,6 +35,18 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 
+// v1.9: BYOK, the answer switches and Delete everything live in the Settings drawer (a modal
+// <dialog>, so the composer is inert behind it); these open or close it as a step needs.
+async function openSettings(page) {
+  if (await page.locator('dialog[data-settings][open]').count()) return
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.locator('dialog[data-settings][open]').waitFor()
+}
+async function closeSettings(page) {
+  if (await page.locator('dialog[data-settings][open]').count()) await page.getByRole('button', { name: 'Close settings' }).click()
+}
+
+
 const APP = (process.env.APP_URL || 'http://localhost:4173').replace(/\/$/, '')
 // The Worker the build talks to (VITE_API_BASE_URL); mocks are routed there.
 const API = (process.env.API_URL || 'https://pocketrag-answer.abhiram-dev.workers.dev').replace(/\/$/, '')
@@ -78,23 +90,26 @@ function helpers(page, consoleLines) {
   const styles = []
   const upload = async (file) => {
     await page.setInputFiles('input[type="file"][accept="application/pdf"]', path.join(FIX, file))
-    await page.waitForFunction((n) => [...document.querySelectorAll('li button')].some((b) => b.textContent.includes(n) && !b.disabled), file, { timeout: 900_000 })
+    await page.waitForFunction((n) => [...document.querySelectorAll('li[data-document]')].some((li) => li.textContent.includes(n) && li.querySelector('[aria-label^="Options for"]')), file, { timeout: 900_000 })
   }
   const fresh = async () => {
-    const btn = page.getByRole('button', { name: 'New conversation' }).first()
-    if (await btn.count()) await btn.click()
+    const btn = page.getByRole('button', { name: 'New chat' }).first()
+    // v1.9: below 1024px the sidebar is a drawer; open it first.
+    if (!(await btn.isVisible())) await page.getByRole('button', { name: /sidebar/i }).first().click()
+    await btn.click()
   }
   // Ask on a fresh conversation; resolves when the leaf is settled (instant, answered, local).
   const ask = async (q) => {
+    await closeSettings(page)
     await fresh()
-    await page.locator('form input[type="text"]').fill(q)
-    await page.getByRole('button', { name: 'Search' }).click()
+    await page.locator('#question-input').fill(q)
+    await page.getByRole('button', { name: 'Ask', exact: true }).click()
     await page.waitForFunction(
       () => {
         const area = document.querySelector('#answer-area')
         if (!area) return false
         const settled = area.querySelector('[data-instant-turn], [data-answer-status], [data-local-turn], [role="alert"]')
-        return settled && !document.querySelector('[data-streamed-answer]') && ![...document.querySelectorAll('button')].some((b) => b.textContent === 'Searching…')
+        return settled && !document.querySelector('[data-streamed-answer]') && !document.querySelector('[data-answer-progress]')
       },
       null,
       { timeout: 180_000 },
@@ -144,11 +159,11 @@ async function main() {
   await h.upload('ids.pdf')
   await h.ask(Q.cube)
   check('1 instant notes answer shown', (await page.locator('[data-instant-turn]').count()) === 1)
-  check('1 status "Answered from your notes"', (await h.status()) === 'notes', await page.locator('[data-instant-turn] [data-answer-status]').textContent())
-  const top = page.locator('[data-matched-unit] [data-unit]').first()
+  check('1 status "Answered from your notes"', (await h.status()) === 'notes', await page.locator('#answer-area [data-answer-status]').first().textContent())
+  const top = page.locator('#answer-area [data-matched-unit] [data-unit]').first()
   check('1 unit is Q1 (PDF 18–19)', (await top.getAttribute('data-unit-pages')) === '18-19')
-  await page.locator('[data-answer-figures] figure').first().waitFor({ timeout: 60_000 })
-  const captions = await page.locator('[data-answer-figures] figcaption').allTextContents()
+  await page.locator('#answer-area [data-answer-figures] figure').first().waitFor({ timeout: 60_000 })
+  const captions = await page.locator('#answer-area [data-answer-figures] figcaption').allTextContents()
   check('1 Figs 1–3', captions.length === 3 && captions.every((c, i) => c.startsWith(`Fig. ${i + 1} `)), captions.map((c) => c.slice(0, 12)).join(' | '))
   const instantTurn = await h.latestTurn()
   check('1 nothing sent for the instant answer', instantTurn.egress.length === 0 && instantTurn.status === 'local', `${instantTurn.egress.length} requests`)
@@ -196,40 +211,34 @@ async function main() {
   check('4a gibberish: never "Answered from your notes"', report.gibberish.status !== 'notes' && !report.gibberish.kinds.some((k) => k === 'notes' || k === 'method'), JSON.stringify(report.gibberish))
 
   // 4b. off-topic, AI fill off.
+  await openSettings(page)
   await page.locator('[data-ai-fill-toggle] input').uncheck()
   await h.ask(Q.offTopic)
   report.offTopic = { status: await h.status(), answer: ((await h.latestTurn()).answer ?? '').slice(0, 200) }
   check('4b off-topic with AI fill off: "Nothing found"', report.offTopic.status === 'nothing', JSON.stringify(report.offTopic))
   await page.screenshot({ path: path.join(OUT, 'desktop-4b-nothing.png'), fullPage: true, caret: 'initial' })
+  await openSettings(page)
   await page.locator('[data-ai-fill-toggle] input').check()
+  await closeSettings(page)
 
   // 2. math.pdf
   await h.upload('math.pdf')
-  await page.getByRole('button', { name: /math\.pdf/ }).first().click()
-  await page.locator('[data-verify-toggle] input').check()
+  // v1.9: search only math.pdf (the composer's scope chip). "Check book answers" is gone from
+  // the UI (lib/featureFlags.ts VERIFY_UI), so no Check line is expected any more.
+  await page.locator('[data-scope-chip]').click()
+  await page.getByRole('checkbox', { name: 'math.pdf' }).check()
+  await page.keyboard.press('Escape')
+  check('2 Check book answers control removed', (await page.locator('[data-verify-toggle]').count()) === 0)
   for (const [key, book] of [['p3', /\(3\)\/\(4\s*\)/], ['p10', /= 120/], ['p9', /g\^\(′\)\(1\) = 9/]]) {
     await h.ask(Q[key])
-    const units = page.locator('[data-matched-unit] [data-unit]')
+    const units = page.locator('#answer-area [data-matched-unit] [data-unit]')
     const sol = (await units.count()) > 1 ? await units.nth(1).textContent() : ''
     check(`2 ${key} instant notes answer`, (await page.locator('[data-instant-turn]').count()) === 1 && (await h.status()) === 'notes')
     check(`2 ${key} book answer in the linked solution`, book.test(sol), sol.slice(0, 120))
-    // Verify runs after the instant answer; give it time to come back.
-    await page.waitForFunction(() => {
-      const turnReq = document.querySelectorAll('#answer-area details summary')
-      return turnReq.length > 0
-    })
-    let turn = await h.latestTurn()
-    for (let i = 0; i < 40 && !turn.egress.some((r) => r.note === 'book-check' && r.outcome !== 'in-flight'); i++) {
-      await page.waitForTimeout(1000)
-      turn = await h.latestTurn()
-    }
-    const checkLine = await page.locator('[data-check-line]').count()
-    report[`verify_${key}`] = { verify: turn.verify ?? null, checkLine, requests: turn.egress.map((r) => r.note ?? 'answer') }
-    if (key === 'p9') check('2 p9 Check line (book 9 vs model 8)', checkLine === 1 && turn.verify?.book === 9 && turn.verify?.model === 8, JSON.stringify(report[`verify_${key}`]))
-    else check(`2 ${key} no Check line`, checkLine === 0, JSON.stringify(report[`verify_${key}`]))
+    const turn = await h.latestTurn()
+    check(`2 ${key} nothing sent (instant, verify off)`, turn.egress.length === 0, turn.egress.map((r) => r.note ?? 'answer').join(','))
     await page.screenshot({ path: path.join(OUT, `desktop-2-${key}.png`), fullPage: true, caret: 'initial' })
   }
-  await page.locator('[data-verify-toggle] input').uncheck()
   await h.ask(Q.p3v)
   const v = await h.latestTurn()
   const k2 = await h.kinds()

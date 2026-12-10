@@ -20,6 +20,18 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 
+// v1.9: BYOK, the answer switches and Delete everything live in the Settings drawer (a modal
+// <dialog>, so the composer is inert behind it); these open or close it as a step needs.
+async function openSettings(page) {
+  if (await page.locator('dialog[data-settings][open]').count()) return
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.locator('dialog[data-settings][open]').waitFor()
+}
+async function closeSettings(page) {
+  if (await page.locator('dialog[data-settings][open]').count()) await page.getByRole('button', { name: 'Close settings' }).click()
+}
+
+
 const APP = process.env.APP_URL || 'http://localhost:4173'
 const API = 'https://pocketrag-answer.abhiram-dev.workers.dev'
 const SHOTS_DIR = process.env.SHOTS_DIR
@@ -161,13 +173,13 @@ async function main() {
   await context.addInitScript(() => localStorage.setItem('pocketrag:has-visited-app', 'true'))
   await page.goto(APP)
   await page.setInputFiles('input[type="file"][accept="application/pdf"]', writeTestPdf())
-  const queryInput = page.locator('form input[type="text"]')
-  await page.waitForFunction(() => document.querySelector('form input[type="text"]')?.disabled === false, null, {
+  const queryInput = page.locator('#question-input')
+  await page.waitForFunction(() => document.querySelector('#question-input')?.disabled === false, null, {
     timeout: 300_000,
   })
 
   const byokToggle = page.getByLabel('Use your own API key')
-  const search = page.getByRole('button', { name: 'Search' })
+  const search = page.getByRole('button', { name: 'Ask', exact: true })
   // The picker's sentence (always-mounted live region) and its buttons.
   const proposal = page.locator('p[aria-live="polite"]').filter({ hasText: /We'll use|Using |Couldn't pick/ })
   const proposalText = async () => (await proposal.innerText()).replace(/\s+/g, ' ').trim()
@@ -180,14 +192,14 @@ async function main() {
   // Polls briefly: the key config reaches QueryPanel through an effect, a tick after the click.
   const questionDisabled = (want = true) =>
     page
-      .waitForFunction((w) => document.querySelector('form input[type="text"]').disabled === w, want, { timeout: 3000 })
+      .waitForFunction((w) => document.querySelector('#question-input').disabled === w, want, { timeout: 3000 })
       .then(() => want, () => !want)
   const searchDisabled = () => search.isDisabled()
   const focused = () =>
     page.evaluate(() => {
       const a = document.activeElement
       if (!a) return null
-      if (a === document.querySelector('form input[type="text"]')) return 'question input'
+      if (a === document.querySelector('#question-input')) return 'question input'
       return a.getAttribute('aria-label') || a.tagName
     })
   const retryAnswer = (tag) =>
@@ -221,6 +233,7 @@ async function main() {
     const before = answerCalls
     // Mark the always-mounted live containers before the error appears.
     await page.evaluate(() => document.querySelectorAll('[aria-live]').forEach((el) => el.setAttribute('data-pre', '1')))
+    await closeSettings(page)
     await queryInput.fill(`What does the mitochondrion do? (${name})`)
     await search.click()
     // The previous banner may carry the same text; wait for this question's request first.
@@ -286,14 +299,17 @@ async function main() {
     focus: 'Provider',
     after: async () => ({ byokChecked: await byokToggle.isChecked(), searchDisabledAfter: await searchDisabled() }),
   })
+  await openSettings(page)
   await byokToggle.uncheck()
 
   // The shared tier's EEA/CH/UK refusal: a 403, not a 502, with the same action.
   const disclosure = page.getByText(DISCLOSURE, { exact: true })
   {
     const row = { scenario: 'shared-tier disclosure', visibleOnShared: await disclosure.isVisible() }
+    await openSettings(page)
     await byokToggle.check()
     row.visibleOnOwnKey = await disclosure.isVisible()
+    await openSettings(page)
     await byokToggle.uncheck()
     row.visibleAgainOnShared = await disclosure.isVisible()
     check(row.visibleOnShared && !row.visibleOnOwnKey && row.visibleAgainOnShared, `disclosure visibility ${JSON.stringify(row)}`)
@@ -307,7 +323,8 @@ async function main() {
     after: async () => ({ byokChecked: await byokToggle.isChecked(), disclosureVisibleAfter: await disclosure.isVisible() }),
   })
   check(results.at(-1).byokChecked === true && results.at(-1).disclosureVisibleAfter === false, 'region_restricted: own key not switched on')
-  check(results.at(-1).text === COPY.region + ' Showing raw matched passages below. Use your own key', `region_restricted: banner not verbatim: ${results.at(-1).text}`)
+  check(results.at(-1).text === COPY.region + ' The matched passages are under Sources. Use your own key', `region_restricted: banner not verbatim: ${results.at(-1).text}`)
+  await openSettings(page)
   await byokToggle.uncheck()
 
   await ask('provider_unavailable / shared copy', err(502, { error: COPY.sharedUn, code: 'provider_unavailable' }), {
@@ -317,6 +334,7 @@ async function main() {
 
   // The pre-existing timeout banner's "Try again" goes through the same retry path.
   answerHandler = () => HANG
+  await closeSettings(page)
   await queryInput.fill('What does the mitochondrion do? (timeout)')
   await search.click()
   const timeoutBanner = page.getByText('This is taking longer than expected.')
@@ -325,7 +343,7 @@ async function main() {
   // Try again, outside every live region.
   {
     const tab = await newTab()
-    const restored = tab.locator('p', { hasText: 'This answer timed out.' }).first()
+    const restored = tab.locator('#answer-area p', { hasText: 'This answer timed out.' }).last()
     await restored.waitFor({ timeout: 30_000 })
     const row = {
       scenario: 'restored timed-out turn (second tab)',
@@ -354,17 +372,22 @@ async function main() {
   await ask('old Worker body, no code', err(502, { error: COPY.exp }), { text: COPY.exp })
 
   // ---- BYOK OpenAI (mocked /models + /answer): the automatic model picker ----
+  await openSettings(page)
   await byokToggle.check()
+  await openSettings(page)
   await page.getByLabel('Provider', { exact: true }).selectOption('openai')
   const keyInput = page.getByLabel('OpenAI API key')
   await keyInput.fill('sk-fake-stepb-0000000000')
   // Every text the picker's live region is handed, in order.
   await page.evaluate(() => {
-    const el = document.querySelector('p[aria-live="polite"]')
+    // v1.9: the picker's region is inside Settings (the thread's announcement regions come first).
+    const el = document.querySelector('dialog[data-settings] p[aria-live="polite"]')
     window.__pickerLive = []
     new MutationObserver(() => window.__pickerLive.push(el.textContent)).observe(el, { childList: true, characterData: true, subtree: true })
   })
+  await openSettings(page)
   await findModel()
+  await openSettings(page)
   await useModel.waitFor()
   {
     const row = { scenario: 'picker: propose → higher → lower → confirm (openai, mocked)' }
@@ -390,6 +413,7 @@ async function main() {
       if (process.env.README_SHOTS) await panel.screenshot({ path: path.join(process.env.README_SHOTS, `byok-model-proposal-${width}.png`) })
     }
     await page.setViewportSize({ width: 1280, height: 900 })
+    await openSettings(page)
     await higher.click()
     row.higher = await proposalText()
     row.higherDisabledAtTop = await higher.isDisabled()
@@ -398,7 +422,9 @@ async function main() {
     row.searchDisabledAfterHigher = await questionDisabled()
     check(row.higher === "We'll use gpt-5.1 (Large)" && row.higherDisabledAtTop && row.topNote, `picker: top ${JSON.stringify(row)}`)
     check(row.focusAfterHigher === 'Use this model', `picker: focus after higher on ${row.focusAfterHigher}`)
+    await openSettings(page)
     await lower.click()
+    await openSettings(page)
     await lower.click()
     row.bottom = await proposalText()
     row.lowerDisabledAtBottom = await lower.isDisabled()
@@ -436,10 +462,13 @@ async function main() {
       const r = { proposalAfter: await proposal.count(), searchDisabledAfter: await questionDisabled() }
       // Same key, no retyping — Find a model must still work.
       r.keyUnchanged = (await keyInput.inputValue()) === 'sk-fake-stepb-0000000000'
+      await openSettings(page)
       await findModel()
+      await openSettings(page)
       await useModel.waitFor()
       r.refindSameKeyWorked = (await proposalText()).startsWith("We'll use gpt-5-mini")
       check(r.keyUnchanged && r.refindSameKeyWorked && r.proposalAfter === 0 && r.searchDisabledAfter, `key_rejected: key/model reset ${JSON.stringify(r)}`)
+      await openSettings(page)
       await useModel.click()
       return r
     },
@@ -459,6 +488,7 @@ async function main() {
       }
       check(r.proposalAfterReject === "We'll use gpt-5-nano (Light)" && r.focusText === 'Use this model', `request_rejected: step down ${JSON.stringify(r)}`)
       check(r.rejectedNote && r.searchDisabledUntilConfirm, `request_rejected: note/search ${JSON.stringify(r)}`)
+      await openSettings(page)
       await useModel.click()
       r.confirmedLower = await proposalText()
       check(r.confirmedLower === 'Using gpt-5-nano.', `request_rejected: confirm ${r.confirmedLower}`)
@@ -468,10 +498,12 @@ async function main() {
   // Manual entry: validated by the model-id pattern; a rejected manual model reopens the input.
   {
     const row = { scenario: 'picker: manual model ID' }
+    await openSettings(page)
     await changeModel.click()
     await page.getByText('Enter a model ID yourself').click()
     const manual = page.getByLabel('Model ID')
     await manual.fill('bad id!')
+    await openSettings(page)
     await page.getByRole('button', { name: 'Use this ID' }).click()
     row.invalidError = await page.getByText('A model ID is 1-128 letters').isVisible()
     row.searchDisabledOnInvalid = await questionDisabled()
@@ -487,7 +519,9 @@ async function main() {
     click: 'Choose another model',
     focus: 'Model ID',
   })
+  await openSettings(page)
   await page.getByLabel('Model ID').fill('gpt-5-mini')
+  await openSettings(page)
   await page.getByRole('button', { name: 'Use this ID' }).click()
   await ask('provider_rate_limited / own', err(502, { error: COPY.ownRl, code: 'provider_rate_limited', source: 'own' }), {
     text: COPY.ownRl,
@@ -498,8 +532,11 @@ async function main() {
   })
 
   // ---- No rung qualifies → manual entry, focused ----
+  await openSettings(page)
   await page.getByLabel('Provider', { exact: true }).selectOption('grok')
+  await openSettings(page)
   await page.getByLabel('Grok API key').fill('xai-fake-stepb-000000000')
+  await openSettings(page)
   await findModel()
   await proposal.waitFor()
   {
@@ -510,11 +547,15 @@ async function main() {
   }
 
   // ---- Experimental provider, unclassified ----
+  await openSettings(page)
   await page.getByLabel('Provider', { exact: true }).selectOption('anthropic')
   await page.getByLabel('Claude API key').fill('sk-ant-fake-stepb-000000')
+  await openSettings(page)
   await findModel()
+  await openSettings(page)
   await useModel.waitFor()
   check((await proposalText()) === "We'll use claude-sonnet-5-5 (Balanced) · Recommended", `anthropic proposal: ${await proposalText()}`)
+  await openSettings(page)
   await useModel.click()
   await ask('Experimental unclassified (anthropic)', err(502, { error: COPY.exp, code: 'provider_unavailable' }), {
     text: COPY.exp,
@@ -536,10 +577,14 @@ async function main() {
     const live = await liveContext.newPage()
     live.on('pageerror', (e) => pageErrors.push(`live tab: ${String(e)}`))
     await live.goto(APP)
+    await openSettings(live)
     await live.getByLabel('Use your own API key').check()
+    await openSettings(live)
     await live.getByLabel('Provider', { exact: true }).selectOption('openai')
+    await openSettings(live)
     await live.getByLabel('OpenAI API key').fill('sk-fake-stepb-live-0000000000')
     const liveResp = live.waitForResponse((r) => r.url() === `${API}/models` && r.request().method() === 'POST')
+    await openSettings(live)
     await live.getByRole('button', { name: 'Find a model' }).click()
     const resp = await liveResp
     const liveBody = await resp.json()
@@ -564,7 +609,8 @@ async function main() {
   // (shared tier — the BYOK key never persists) restores it outside every live region.
   {
     const tab = await newTab()
-    const banner = tab.locator('p', { hasText: COPY.exp.slice(0, 30) }).first()
+    // v1.9: every turn is in the thread, so earlier copies of this failure show too; the leaf's is last.
+    const banner = tab.locator('#answer-area p', { hasText: COPY.exp.slice(0, 30) }).last()
     await banner.waitFor({ timeout: 30_000 })
     const row = {
       scenario: 'restored failure (fresh tab)',
@@ -590,10 +636,8 @@ async function main() {
       const id = document.activeElement?.id
       return id === 'question-input' ? 'question input' : id === 'answer-area' ? 'answer area' : document.activeElement?.tagName
     })
-    const receiptRows = tab
-      .locator('div.rounded.border', { hasText: 'Retried answer restored' })
-      .first()
-      .locator('details[data-receipt] [data-egress-id]')
+    // v1.9: the retried turn is the leaf; its receipt is the Receipt popover in #answer-area.
+    const receiptRows = tab.locator('#answer-area details[data-receipt] [data-egress-id]')
     row.receiptRowOutcomes = await receiptRows.evaluateAll((els) => els.map((el) => el.getAttribute('data-outcome')))
     check(row.retryRequestsSent === 1, `restored retry: ${row.retryRequestsSent} requests`)
     check(row.focusAfterClick === (row.inputDisabled ? 'answer area' : 'question input'), `restored retry: focus on ${row.focusAfterClick}`)
@@ -607,14 +651,14 @@ async function main() {
     // clock 6 minutes on (past STALE_PENDING_MS) sweeps it to "interrupted".
     answerHandler = () => HANG
     const pendingBefore = answerCalls
-    // Restoring selects no document; a new question needs one.
-    await tab.locator('li button', { hasText: 'cells.pdf' }).first().click()
+    // v1.9: questions search all documents by default; nothing to select.
+    await closeSettings(tab)
     await tab.locator('#question-input').fill('What does the mitochondrion do? (interrupted)')
-    await tab.getByRole('button', { name: 'Search' }).click()
+    await tab.getByRole('button', { name: 'Ask', exact: true }).click()
     for (let i = 0; i < 100 && answerCalls === pendingBefore; i++) await tab.waitForTimeout(300)
     await tab.close()
     const later = await newTab((t) => t.clock.install({ time: Date.now() + 6 * 60_000 }))
-    const interrupted = later.locator('p', { hasText: 'This answer was interrupted' }).first()
+    const interrupted = later.locator('#answer-area p', { hasText: 'This answer was interrupted' }).last()
     await interrupted.waitFor({ timeout: 30_000 })
     const irow = {
       scenario: 'interrupted (tab closed mid-request, reopened 6 min later)',
@@ -681,14 +725,18 @@ async function figures(browser, pageErrors) {
   })
   await page.goto(APP)
   await page.setInputFiles('input[type="file"][accept="application/pdf"]', FIXTURE)
-  await page.waitForFunction(() => document.querySelector('form input[type="text"]')?.disabled === false, null, { timeout: 300_000 })
+  await page.waitForFunction(() => document.querySelector('#question-input')?.disabled === false, null, { timeout: 300_000 })
   const row = { scenario: 'v1.4 diagram crop + click-to-verify (figures fixture)' }
   const answerArea = page.locator('#answer-area')
   const ask = async (q) => {
     const n = bodies.length
-    await page.locator('form input[type="text"]').fill(q)
-    await page.getByRole('button', { name: 'Search' }).click()
-    await page.waitForFunction((k) => (document.querySelector('#answer-area')?.textContent || '').includes(k), CITES.find(([re]) => re.test(q))[2], { timeout: 120_000 })
+    await closeSettings(page)
+    await page.locator('#question-input').fill(q)
+    await page.getByRole('button', { name: 'Ask', exact: true }).click()
+    // v1.9: the unit card (and its Text view) is inside #answer-area too: wait for this
+    // question's request, then for the answer text itself.
+    for (let i = 0; i < 1200 && bodies.length === n; i++) await page.waitForTimeout(100)
+    await page.waitForFunction((k) => [...document.querySelectorAll('#answer-area [data-answer-text]')].some((el) => el.textContent.includes(k)), CITES.find(([re]) => re.test(q))[2], { timeout: 120_000 })
     await page.waitForTimeout(1500) // figures render after the answer
     return bodies[n]
   }
@@ -707,7 +755,8 @@ async function figures(browser, pageErrors) {
       return { w: c.width, h: c.height, ink, yellow }
     }, sel)
   const figureKinds = () => answerArea.locator('[data-figure-kind]').evaluateAll((els) => els.map((e) => e.getAttribute('data-figure-kind')))
-  const focused = () => page.evaluate(() => ({ text: document.activeElement?.textContent?.trim(), inDialog: !!document.activeElement?.closest('dialog') }))
+  // v1.9: the source panel (non-modal; a bottom sheet under 768px) replaced the modal dialog.
+  const focused = () => page.evaluate(() => ({ text: document.activeElement?.textContent?.trim(), inDialog: !!document.activeElement?.closest('[data-source-panel]') }))
 
   // Raster figure next to the cited text.
   const b1 = await ask('What happens in the light reactions?')
@@ -719,25 +768,23 @@ async function figures(browser, pageErrors) {
   // Click-to-verify on the citation.
   const cite = answerArea.getByRole('button', { name: /Doc 1, page 1/ })
   await cite.click()
-  const dialog = page.locator('dialog[data-citation-dialog]')
+  const dialog = page.locator('[data-source-panel]')
   await dialog.locator('[data-verify-status]').waitFor({ timeout: 30_000 })
-  row.dialog = { open: await dialog.evaluate((d) => d.open), status: await dialog.locator('[data-verify-status]').getAttribute('data-verify-status'), focus: await focused() }
-  for (let i = 0; i < 3; i++) await page.keyboard.press('Tab')
-  row.dialog.focusAfterTabs = await focused()
-  await page.keyboard.press('Shift+Tab')
-  row.dialog.focusAfterShiftTab = await focused()
-  check(row.dialog.focusAfterShiftTab.inDialog, 'figures dialog: Shift+Tab left the dialog')
-  row.dialog.pixels = await pixels('dialog canvas')
+  row.dialog = { open: await dialog.isVisible(), status: await dialog.locator('[data-verify-status]').getAttribute('data-verify-status'), focus: await focused() }
+  row.dialog.pixels = await pixels('[data-source-panel] canvas')
   row.dialog.alt = await dialog.locator('canvas').getAttribute('aria-label')
-  check(row.dialog.open && row.dialog.status === 'highlight', `figures dialog: ${JSON.stringify(row.dialog)}`)
-  check(row.dialog.focus.text === 'Close' && row.dialog.focus.inDialog, `figures dialog: initial focus ${JSON.stringify(row.dialog.focus)}`)
-  check(row.dialog.focusAfterTabs.inDialog, 'figures dialog: Tab left the dialog')
+  row.dialog.label = await dialog.locator('h2 + p').innerText()
+  check(row.dialog.open && row.dialog.status === 'highlight', `figures panel: ${JSON.stringify(row.dialog)}`)
+  // Focus moves to the panel's heading (it names the document); the panel is non-modal.
+  check(/figures-notes\.pdf/.test(row.dialog.focus.text || '') && row.dialog.focus.inDialog, `figures panel: initial focus ${JSON.stringify(row.dialog.focus)}`)
+  check(/PDF page 1/.test(row.dialog.label), `figures panel: page label ${row.dialog.label}`)
   check(row.dialog.pixels && row.dialog.pixels.yellow > 200, `figures dialog: highlight ${JSON.stringify(row.dialog.pixels)}`)
   check(/with the cited passage highlighted/.test(row.dialog.alt || ''), `figures dialog: alt ${row.dialog.alt}`)
   if (SHOTS_DIR) await page.screenshot({ path: path.join(SHOTS_DIR, 'verify-1280.jpg'), type: 'jpeg', quality: 70 })
   await page.setViewportSize({ width: 360, height: 780 })
   await page.waitForTimeout(300)
-  row.dialog.overflow360 = await dialog.evaluate((d) => ({ dialog: d.scrollWidth - d.clientWidth, page: document.documentElement.scrollWidth - document.documentElement.clientWidth, width: d.getBoundingClientRect().width }))
+  row.dialog.overflow360 = await dialog.evaluate((d) => ({ dialog: d.scrollWidth - d.clientWidth, page: document.documentElement.scrollWidth - document.documentElement.clientWidth, width: d.getBoundingClientRect().width, sheetHeight: d.getBoundingClientRect().height, viewport: innerHeight }))
+  check(row.dialog.overflow360.sheetHeight <= row.dialog.overflow360.viewport * 0.85 + 1, `figures sheet 360: taller than 85dvh ${JSON.stringify(row.dialog.overflow360)}`)
   check(row.dialog.overflow360.dialog <= 0 && row.dialog.overflow360.page <= 0 && row.dialog.overflow360.width <= 360, `figures dialog 360: ${JSON.stringify(row.dialog.overflow360)}`)
   if (SHOTS_DIR) await page.screenshot({ path: path.join(SHOTS_DIR, 'verify-360.jpg'), type: 'jpeg', quality: 70 })
   await page.keyboard.press('Escape')
@@ -767,7 +814,7 @@ async function figures(browser, pageErrors) {
   await dialog.locator('[data-verify-status]').waitFor({ timeout: 30_000 })
   row.scan.dialog = await dialog.locator('[data-verify-status]').innerText()
   check(/is a scan, so the passage can't be highlighted/.test(row.scan.dialog), `figures scan dialog: ${row.scan.dialog}`)
-  await dialog.getByRole('button', { name: 'Close' }).click()
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
 
   // Nothing image-like in any request this scenario made.
   row.requests = { count: bodies.length, withImage: bodies.filter((b) => 'image' in b || /\/9j\/|iVBOR|data:image/.test(JSON.stringify(b))).length }
@@ -783,8 +830,9 @@ async function figures(browser, pageErrors) {
 
   // v1.5: the PDF is kept on this device by default, so after a reload the figure comes back
   // with no file chosen, and the row says so.
-  row.kept = { line: await page.locator('[data-pdf-kept]').first().innerText() }
-  check(/PDF kept on this device/.test(row.kept.line), `figures kept: ${row.kept.line}`)
+  // v1.9: the documents row carries data-pdf-kept (its size is in the row menu and Settings).
+  row.kept = { line: await page.locator('[data-pdf-kept]').first().getAttribute('data-pdf-kept') }
+  check(row.kept.line === 'true', `figures kept: ${row.kept.line}`)
   await page.reload()
   await answerArea.locator('[data-figure-kind]').first().waitFor({ timeout: 30_000 })
   row.kept.afterReload = await figureKinds()
@@ -792,17 +840,19 @@ async function figures(browser, pageErrors) {
 
   // Switched off ("Keep each PDF on this device"): the copies go, and after a reload the
   // file is asked for again (a wrong file is refused), as before v1.5.
-  await page.getByLabel('Keep each PDF on this device').uncheck()
+  await openSettings(page)
+  await page.getByRole('switch', { name: 'Keep PDFs on this device' }).uncheck()
+  await closeSettings(page)
   await page.waitForFunction(() => document.querySelector('[data-pdf-kept]')?.getAttribute('data-pdf-kept') === 'false', null, { timeout: 10_000 })
-  row.kept.offLine = await page.locator('[data-pdf-kept]').first().innerText()
-  check(/keeping PDFs is off/.test(row.kept.offLine), `figures keep off: ${row.kept.offLine}`)
+  row.kept.offLine = await page.locator('[data-pdf-kept]').first().getAttribute('data-pdf-kept')
+  check(row.kept.offLine === 'false', `figures keep off: ${row.kept.offLine}`)
   await page.reload()
   await answerArea.locator('[data-figures-missing]').waitFor({ timeout: 30_000 })
   row.afterReload = { missing: (await answerArea.locator('[data-figures-missing]').innerText()).replace(/\s+/g, ' ') }
   check(/Choose figures-notes\.pdf again/.test(row.afterReload.missing), `figures reload: ${row.afterReload.missing}`)
   await answerArea.getByRole('button', { name: /Doc 1, page 4/ }).click()
   row.afterReload.dialog = (await dialog.innerText()).replace(/\s+/g, ' ').slice(0, 160)
-  check(/isn't kept on this device/.test(row.afterReload.dialog), `figures reload dialog: ${row.afterReload.dialog}`)
+  check(/kept on this device/.test(row.afterReload.dialog), `figures reload panel: ${row.afterReload.dialog}`)
   await page.keyboard.press('Escape')
   const wrong = path.join(os.tmpdir(), 'not-the-notes.pdf')
   fs.copyFileSync(FIXTURE, wrong)
@@ -845,11 +895,10 @@ async function figures(browser, pageErrors) {
   }
   await page.reload()
   await answerArea.locator('[data-figures-missing] input[type="file"]').setInputFiles(FIXTURE)
-  await page.getByText(/^Conversation \(\d+\)$/).click()
   await page.getByRole('button', { name: /Doc 1, page 1/ }).first().click()
   await dialog.locator('[data-verify-status]').waitFor({ timeout: 30_000 })
   row.legacy.status = await dialog.locator('[data-verify-status]').getAttribute('data-verify-status')
-  row.legacy.pixels = await pixels('dialog canvas')
+  row.legacy.pixels = await pixels('[data-source-panel] canvas')
   check(row.legacy.stripped >= 4 && row.legacy.status === 'highlight' && row.legacy.pixels?.yellow > 200, `figures legacy: ${JSON.stringify(row.legacy)}`)
   await page.keyboard.press('Escape')
   results.push(row)
@@ -886,16 +935,18 @@ async function v15(browser, pageErrors) {
   const idb = (fn, arg) => page.evaluate(fn, arg)
 
   await page.goto(APP)
-  row.notice = await page.locator('[data-first-run-notice]').innerText().catch(() => null)
-  check(/one-time, about 159 MB/.test(row.notice || ''), `v1.5 first-run notice: ${row.notice}`)
+  // v1.9: the notice is a line (details in its InfoTip) in the Add documents dialog.
+  row.notice = await page.locator('[data-first-run-notice]').textContent().catch(() => null)
+  check(/about 159 MB/.test(row.notice || ''), `v1.5 first-run notice: ${row.notice}`)
 
-  await page.getByRole('switch', { name: /This device only/ }).check()
+  await page.locator('[data-device-only-chip]').click()
   await page.setInputFiles('input[type="file"][accept="application/pdf"]', path.join(__dirname, '../eval/fixtures/maths-notes.pdf'))
-  await page.waitForFunction(() => document.querySelector('form input[type="text"]')?.disabled === false, null, { timeout: 300_000 })
+  await page.waitForFunction(() => document.querySelector('#question-input')?.disabled === false, null, { timeout: 300_000 })
   row.noticeAfterReady = await page.locator('[data-first-run-notice]').count()
   check(row.noticeAfterReady === 0, 'v1.5: first-run notice still shown with a ready document')
-  await page.locator('form input[type="text"]').fill('Find the amount and the compound interest when ₹12,000 is invested at 8% per annum, compounded annually, for 3 years.')
-  await page.getByRole('button', { name: 'Search' }).click()
+  await closeSettings(page)
+  await page.locator('#question-input').fill('Find the amount and the compound interest when ₹12,000 is invested at 8% per annum, compounded annually, for 3 years.')
+  await page.getByRole('button', { name: 'Ask', exact: true }).click()
   await page.locator('[data-local-turn]').waitFor({ timeout: 120_000 })
   const verbatim = page.locator('[data-source-match="verbatim"]')
   await verbatim.waitFor({ timeout: 30_000 })
@@ -917,12 +968,12 @@ async function v15(browser, pageErrors) {
   check(/Nothing sent/.test(row.receipt) && /0 requests/.test(row.receipt), `v1.5 receipt: ${row.receipt}`)
   row.workerRequestsDeviceOnly = workerRequests.length
   check(workerRequests.length === 0, `v1.5 device only: ${workerRequests.length} Worker requests`)
-  row.kept = await page.locator('[data-pdf-kept]').first().innerText()
-  check(/PDF kept on this device/.test(row.kept), `v1.5 kept: ${row.kept}`)
+  row.kept = await page.locator('[data-pdf-kept]').first().getAttribute('data-pdf-kept')
+  check(row.kept === 'true', `v1.5 kept: ${row.kept}`)
 
   // A pre-v1.5 document (no extraction stamp): re-read once, from the kept PDF, on load.
   const before = await idb(() => new Promise((resolve) => {
-    const open = indexedDB.open('pocketrag', 1)
+    const open = indexedDB.open('pocketrag')
     open.onsuccess = () => {
       const tx = open.result.transaction('documents', 'readwrite')
       const store = tx.objectStore('documents')
@@ -938,9 +989,9 @@ async function v15(browser, pageErrors) {
   const rereading = page.locator('li p', { hasText: /Re-reading the PDF/ })
   await rereading.first().waitFor({ timeout: 60_000 }).catch(() => {})
   row.reextractShown = await rereading.count()
-  await page.locator('li p', { hasText: /^\d+ chunks$/ }).first().waitFor({ timeout: 300_000 })
+  await page.locator('li p', { hasText: /^\d+ (?:pages?|passages?)$/ }).first().waitFor({ timeout: 300_000 })
   row.reextracted = await page.evaluate((id) => new Promise((resolve) => {
-    const open = indexedDB.open('pocketrag', 1)
+    const open = indexedDB.open('pocketrag')
     open.onerror = () => resolve({ error: String(open.error) })
     open.onsuccess = () => {
       try {
@@ -960,8 +1011,13 @@ async function v15(browser, pageErrors) {
 
   // Per-page OCR on a page with no text: blocked while device-only is on, then sent once.
   await page.setInputFiles('input[type="file"][accept="application/pdf"]', path.join(__dirname, '../eval/fixtures/scanned-lab.pdf'))
+  // v1.9: the row says a page read poorly; its menu's "Improve reading (OCR)" opens the pages.
+  const scannedRow = page.locator('li[data-document]', { hasText: 'scanned-lab.pdf' })
+  await scannedRow.getByText(/read poorly/).waitFor({ timeout: 120_000 })
+  await scannedRow.getByRole('button', { name: /^Options for/ }).click()
+  await page.getByRole('menuitem', { name: 'Improve reading (OCR)' }).click()
   const low = page.locator('[data-low-confidence="1"]')
-  await low.waitFor({ timeout: 120_000 })
+  await low.waitFor({ timeout: 10_000 })
   await low.getByRole('button', { name: 'Read page 1 with OCR…' }).click()
   row.consent = (await low.innerText()).replace(/\s+/g, ' ')
   check(/sends an image of page 1 of scanned-lab\.pdf to Google Gemini/.test(row.consent), `v1.5 OCR consent: ${row.consent}`)
@@ -969,7 +1025,7 @@ async function v15(browser, pageErrors) {
   await low.locator('text=This device only is on').waitFor({ timeout: 30_000 })
   row.ocrBlocked = { requests: ocrBodies.length }
   check(ocrBodies.length === 0 && workerRequests.length === 0, `v1.5 OCR in device-only mode: ${ocrBodies.length} requests`)
-  await page.getByRole('switch', { name: /This device only/ }).uncheck()
+  await page.locator('[data-device-only-chip]').click()
   await low.getByRole('button', { name: 'Read page 1 with OCR…' }).click()
   await low.getByRole('button', { name: 'Send page 1' }).click()
   await page.waitForFunction(() => !document.querySelector('[data-low-confidence]'), null, { timeout: 300_000 })
@@ -989,7 +1045,8 @@ async function v15(browser, pageErrors) {
     }
   }))
   row.filesBefore = (await files()).length
-  await page.getByRole('button', { name: 'Delete maths-notes.pdf' }).click()
+  await page.locator('li[data-document]', { hasText: 'maths-notes.pdf' }).getByRole('button', { name: /^Options for/ }).click()
+  await page.getByRole('menuitem', { name: 'Remove' }).click()
   await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await page.waitForTimeout(500)
   row.filesAfter = await files()
@@ -1014,7 +1071,7 @@ async function v15(browser, pageErrors) {
   await qp.setInputFiles('input[type="file"][accept="application/pdf"]', writeTestPdf())
   await qp.locator('[data-pdf-kept="false"]').waitFor({ timeout: 300_000 })
   row.quota = await qp.locator('[data-pdf-kept="false"]').innerText()
-  row.quotaReady = await qp.locator('li p', { hasText: /^\d+ chunks?$/ }).count()
+  row.quotaReady = await qp.locator('li p', { hasText: /^\d+ (?:pages?|passages?)$/ }).count()
   check(/no storage space left/.test(row.quota) && row.quotaReady === 1, `v1.5 quota: ${row.quota} (ready ${row.quotaReady})`)
   await quota.close()
   results.push(row)
@@ -1060,8 +1117,8 @@ async function modelDownloadBlocked(browser, pageErrors) {
   if (row.retryButton === 1) {
     blocked = false
     await retry.click()
-    await page.locator('li p', { hasText: /^\d+ chunks?$/ }).first().waitFor({ timeout: 300_000 }).catch(() => {})
-    row.readyAfterRetry = await page.locator('li p', { hasText: /^\d+ chunks?$/ }).count()
+    await page.locator('li p', { hasText: /^\d+ (?:pages?|passages?)$/ }).first().waitFor({ timeout: 300_000 }).catch(() => {})
+    row.readyAfterRetry = await page.locator('li p', { hasText: /^\d+ (?:pages?|passages?)$/ }).count()
     row.messageAfterRetry = await status.count()
     check(row.readyAfterRetry === 1, 'modelBlocked: retry did not re-download and index the document')
     check(row.messageAfterRetry === 0, 'modelBlocked: message still shown after a successful retry')
@@ -1094,11 +1151,12 @@ async function workedExamples(browser, pageErrors) {
   })
   await page.goto(APP)
   await page.setInputFiles('input[type="file"][accept="application/pdf"]', path.join(__dirname, '../eval/fixtures/maths-notes.pdf'))
-  await page.waitForFunction(() => document.querySelector('form input[type="text"]')?.disabled === false, null, { timeout: 300_000 })
+  await page.waitForFunction(() => document.querySelector('#question-input')?.disabled === false, null, { timeout: 300_000 })
   const askW = async (question) => {
     const n = bodies.length
-    await page.locator('form input[type="text"]').fill(question)
-    await page.getByRole('button', { name: 'Search' }).click()
+    await closeSettings(page)
+    await page.locator('#question-input').fill(question)
+    await page.getByRole('button', { name: 'Ask', exact: true }).click()
     await page.getByText(`Worked answer ${n + 1}`).first().waitFor({ timeout: 120_000 })
     await page.waitForTimeout(300) // the source block reads IndexedDB after the answer renders
     return bodies[n]
@@ -1187,7 +1245,7 @@ async function streaming(browser, pageErrors) {
   page.on('pageerror', (e) => pageErrors.push(`streaming: ${String(e)}`))
   await page.goto(APP)
   await page.setInputFiles('input[type="file"][accept="application/pdf"]', writeTestPdf())
-  await page.waitForFunction(() => document.querySelector('form input[type="text"]')?.disabled === false, null, { timeout: 300_000 })
+  await page.waitForFunction(() => document.querySelector('#question-input')?.disabled === false, null, { timeout: 300_000 })
   const row = { scenario: 'v1.3 streaming (chunked mock Worker)' }
   const announcements = []
   await page.exposeFunction('__announce', (t) => announcements.push(t))
@@ -1202,8 +1260,9 @@ async function streaming(browser, pageErrors) {
     return (await receipt.innerText()).replace(/\s+/g, ' ')
   }
   const ask = async (q) => {
-    await page.locator('form input[type="text"]').fill(q)
-    await page.getByRole('button', { name: 'Search' }).click()
+    await closeSettings(page)
+    await page.locator('#question-input').fill(q)
+    await page.getByRole('button', { name: 'Ask', exact: true }).click()
   }
 
   // Complete: skeleton, then text that grows, stage "Writing", announcements start/end only.
@@ -1239,8 +1298,8 @@ async function streaming(browser, pageErrors) {
   mode = 'hang'
   announcements.length = 0
   await ask('What does the nucleus store?')
-  await page.getByText('produce').first().waitFor({ timeout: 60_000 })
-  await streamed.filter({ hasText: 'produce' }).waitFor({ timeout: 30_000 })
+  // v1.9: earlier turns (and their collapsed Text views) also contain "produce": wait on the stream.
+  await streamed.filter({ hasText: 'produce' }).waitFor({ timeout: 60_000 })
   await page.getByRole('button', { name: 'Stop' }).click()
   const stoppedView = page.locator('#answer-area [data-interrupted="stopped"]')
   await stoppedView.waitFor({ timeout: 10_000 })
@@ -1261,7 +1320,6 @@ async function streaming(browser, pageErrors) {
   check(/stopped/i.test(row.stopAfterReload) && /Mitochondria produce/.test(row.stopAfterReload), `streaming: stopped turn after reload ${row.stopAfterReload}`)
 
   // A stream cut off with no event: the client's own copy.
-  await page.locator('li button', { hasText: 'cells.pdf' }).first().click()
   mode = 'cut'
   await ask('What makes proteins?')
   const cutView = page.locator('#answer-area [data-interrupted="stream-error"]')
@@ -1294,15 +1352,21 @@ async function streaming(browser, pageErrors) {
     const ids = [...new Set(grokBody.chunks.map((c) => c.documentId))]
     return route.fulfill({ status: 200, headers: { ...CORS, 'Content-Type': 'application/json' }, body: JSON.stringify({ answer: 'Grok whole answer (Doc 1, page 1).', groundingWarning: false, docLabels: ids.map((d, i) => ({ label: i + 1, documentId: d })), provider: 'grok', model: 'grok-4' }) })
   })
+  await openSettings(page)
   await page.getByLabel('Use your own API key').check()
+  await openSettings(page)
   await page.getByLabel('Provider', { exact: true }).selectOption('grok')
+  await openSettings(page)
   await page.getByLabel('Grok API key').fill('xai-fake-stream-0000000000')
+  await openSettings(page)
   await page.getByRole('button', { name: 'Find a model' }).click()
   const useModelButton = page.getByRole('button', { name: 'Use this model' })
   if (await useModelButton.waitFor({ timeout: 10_000 }).then(() => true, () => false)) await useModelButton.click()
   else {
     await page.getByText('Enter a model ID yourself').click()
+    await openSettings(page)
     await page.getByLabel('Model ID').fill('grok-4')
+    await openSettings(page)
     await page.getByRole('button', { name: 'Use this ID' }).click()
   }
   await ask('What powers the cell (grok)?')
@@ -1343,17 +1407,20 @@ async function branching(browser, pageErrors) {
   })
   await page.goto(APP)
   await page.setInputFiles('input[type="file"][accept="application/pdf"]', writeTestPdf())
-  await page.waitForFunction(() => document.querySelector('form input[type="text"]')?.disabled === false, null, { timeout: 300_000 })
+  await page.waitForFunction(() => document.querySelector('#question-input')?.disabled === false, null, { timeout: 300_000 })
   const row = { scenario: 'v1.2 branching (edit, regenerate, navigate, reload, delete)' }
   const answerArea = page.locator('#answer-area')
   const waitAnswer = (n) => page.getByText(`Branch answer ${n} `).first().waitFor({ timeout: 120_000 })
-  const leafControls = answerArea.locator('[data-turn-controls]').first()
+  // v1.9: each turn is an <article data-turn-controls>, all on screen; the leaf is the last.
+  const leafControls = page.locator('[data-turn-controls]').last()
+  const chatOptions = () => page.locator('nav[aria-labelledby="conversations-heading"]').getByRole('button', { name: /^Options for/ })
   const counter = async (controls) => ((await controls.locator('[role="group"] span').count()) ? (await controls.locator('[role="group"] span').innerText()).trim() : null)
   const announcement = () => page.locator('[data-branch-announcement]').innerText()
   const focusedLabel = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName)
   const ask = async (q, n) => {
-    await page.locator('form input[type="text"]').fill(q)
-    await page.getByRole('button', { name: 'Search' }).click()
+    await closeSettings(page)
+    await page.locator('#question-input').fill(q)
+    await page.getByRole('button', { name: 'Ask', exact: true }).click()
     await waitAnswer(n)
   }
 
@@ -1388,15 +1455,14 @@ async function branching(browser, pageErrors) {
   row.navigateKeyboard = { counter: await counter(leafControls), focus: await focusedLabel() }
   check(row.navigateKeyboard.counter === '2/2' && row.navigateKeyboard.focus === 'Next version', `branching: keyboard › ${JSON.stringify(row.navigateKeyboard)}`)
 
-  // Edit the first question (an earlier turn, under "Conversation"): a sibling root turn,
-  // fresh retrieval, no history.
-  await page.locator('summary', { hasText: /^Conversation/ }).click()
-  const firstControls = page.locator('details li [data-turn-controls]').first()
+  // Edit the first question (an earlier turn, shown above in the thread): a sibling root
+  // turn, fresh retrieval, no history.
+  const firstControls = page.locator('[data-turn-controls]').first()
   await firstControls.getByRole('button', { name: 'Edit question' }).click()
-  await page.getByLabel('Edit question').fill('What powers the cell?')
+  await page.locator('textarea[aria-label="Edit question"]').fill('What powers the cell?')
   await page.getByRole('button', { name: 'Send edited question' }).click()
   await waitAnswer(4)
-  row.edit = { question: bodies[3].question, history: bodies[3].history.length, chunks: bodies[3].chunks.length, counter: await counter(leafControls), pastTurns: await page.locator('summary', { hasText: /^Conversation/ }).count() }
+  row.edit = { question: bodies[3].question, history: bodies[3].history.length, chunks: bodies[3].chunks.length, counter: await counter(leafControls), pastTurns: (await page.locator('[data-turn]').count()) - 1 }
   check(row.edit.question === 'What powers the cell?' && row.edit.history === 0 && row.edit.chunks > 0, `branching: edit ${JSON.stringify(row.edit)}`)
   check(row.edit.counter === '2/2' && row.edit.pastTurns === 0, `branching: after edit ${JSON.stringify(row.edit)}`)
 
@@ -1405,7 +1471,6 @@ async function branching(browser, pageErrors) {
   await page.getByText('Branch answer 3 ').first().waitFor({ timeout: 10_000 })
   await page.waitForTimeout(300)
   if (SHOTS_DIR) {
-    await page.locator('summary', { hasText: /^Conversation/ }).click()
     fs.mkdirSync(SHOTS_DIR, { recursive: true })
     await page.locator('main').screenshot({ path: path.join(SHOTS_DIR, 'branching-1280.png') })
   }
@@ -1417,7 +1482,6 @@ async function branching(browser, pageErrors) {
 
   // Restore selects no document (by design), which disables Edit/Regenerate; select it so the
   // 360px view (and its screenshot) shows the controls usable.
-  await page.locator('li button', { hasText: 'cells.pdf' }).first().click()
   row.editEnabledAfterSelect = await leafControls.getByRole('button', { name: 'Edit question' }).isEnabled()
   check(row.editEnabledAfterSelect, 'branching: Edit question disabled with a document selected')
   await page.setViewportSize({ width: 360, height: 800 })
@@ -1425,20 +1489,20 @@ async function branching(browser, pageErrors) {
   row.overflow360 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   check(row.overflow360 <= 0, `branching: 360px scrolls horizontally by ${row.overflow360}px`)
   if (SHOTS_DIR) {
-    await page.locator('summary', { hasText: /^Conversation/ }).click()
     await page.locator('#answer-area').scrollIntoViewIfNeeded()
     await page.screenshot({ path: path.join(SHOTS_DIR, 'branching-360.png'), fullPage: false })
   }
   await page.setViewportSize({ width: 1280, height: 900 })
 
   // Delete the conversation: every version goes, and stays gone after a reload.
-  await page.getByRole('button', { name: /^Delete conversation:/ }).first().click()
+  await chatOptions().first().click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
   await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await page.waitForTimeout(500)
   await page.reload()
   await page.waitForTimeout(1500)
   row.afterDelete = {
-    conversations: await page.getByRole('button', { name: /^Delete conversation:/ }).count(),
+    conversations: await chatOptions().count(),
     storedTurns: await page.evaluate(
       () =>
         new Promise((resolve) => {
@@ -1467,7 +1531,9 @@ async function reindexOutdated(browser, pageErrors) {
   await page.evaluate(
     () =>
       new Promise((resolve, reject) => {
-        const open = indexedDB.open('pocketrag', 1)
+        // The app has already opened (and upgraded) the documents DB by now: open whatever
+        // version it is (v1.7 made it 2); the stores only need creating on a fresh profile.
+        const open = indexedDB.open('pocketrag')
         open.onupgradeneeded = () => {
           open.result.createObjectStore('documents', { keyPath: 'id' })
           open.result.createObjectStore('chunks', { keyPath: 'id' }).createIndex('documentId', 'documentId')
@@ -1492,12 +1558,12 @@ async function reindexOutdated(browser, pageErrors) {
   const updating = page.locator('li p', { hasText: 'Updating search index' })
   await updating.first().waitFor({ timeout: 30_000 }).catch(() => {})
   row.updatingShown = await updating.count()
-  await page.locator('li p', { hasText: /^2 chunks$/ }).waitFor({ timeout: 300_000 }).catch(() => {})
-  row.readyAfter = await page.locator('li p', { hasText: /^2 chunks$/ }).count()
+  await page.locator('li p', { hasText: /^2 passages$/ }).waitFor({ timeout: 300_000 }).catch(() => {})
+  row.readyAfter = await page.locator('li p', { hasText: /^2 passages$/ }).count()
   row.stored = await page.evaluate(
     () =>
       new Promise((resolve) => {
-        const open = indexedDB.open('pocketrag', 1)
+        const open = indexedDB.open('pocketrag')
         open.onsuccess = () => {
           const tx = open.result.transaction(['documents', 'chunks'])
           const doc = tx.objectStore('documents').get('old-doc')
@@ -1538,8 +1604,8 @@ async function stepD(browser, pageErrors) {
   await page.clock.install({ time: T0 })
   await page.goto(APP)
   await page.setInputFiles('input[type="file"][accept="application/pdf"]', writeTestPdf())
-  await page.waitForFunction(() => document.querySelector('form input[type="text"]')?.disabled === false, null, { timeout: 300_000 })
-  const input = page.locator('form input[type="text"]')
+  await page.waitForFunction(() => document.querySelector('#question-input')?.disabled === false, null, { timeout: 300_000 })
+  const input = page.locator('#question-input')
   const ticker = page.locator('p[aria-hidden="true"]', { hasText: 'Try again in' })
   const err = (status, body) => () => ({ status, body })
 
@@ -1567,8 +1633,9 @@ async function stepD(browser, pageErrors) {
     handler = reply
     const before = calls
     await watchLive()
+    await closeSettings(page)
     await input.fill(`What does the mitochondrion do? (D: ${name})`)
-    await page.getByRole('button', { name: 'Search' }).click()
+    await page.getByRole('button', { name: 'Ask', exact: true }).click()
     // Two scenarios in a row can share a banner prefix: wait for this one's request (the
     // app clears the previous banner before sending), so the locator can't match the old one.
     for (let i = 0; i < 300 && calls === before; i++) await page.waitForTimeout(100)
@@ -1622,7 +1689,7 @@ async function stepD(browser, pageErrors) {
     // Reload (fresh tab, same history DB): the restored failure has no timer.
     const tab = await context.newPage()
     await tab.goto(APP)
-    const restored = tab.locator('p', { hasText: COPY.sharedRl.slice(0, 30) }).first()
+    const restored = tab.locator('#answer-area p', { hasText: COPY.sharedRl.slice(0, 30) }).last()
     await restored.waitFor({ timeout: 30_000 })
     const restoredRow = {
       scenario: 'Step D: restored breaker failure (fresh tab)',
@@ -1716,10 +1783,15 @@ async function stepD(browser, pageErrors) {
   }
 
   // G. Own key: a provider hint ticks with no own-key button; no hint → no timer.
+  await openSettings(page)
   await page.getByLabel('Use your own API key').check()
+  await openSettings(page)
   await page.getByLabel('Provider', { exact: true }).selectOption('openai')
+  await openSettings(page)
   await page.getByLabel('OpenAI API key').fill('sk-fake-stepd-0000000000')
+  await openSettings(page)
   await page.getByRole('button', { name: 'Find a model' }).click()
+  await openSettings(page)
   await page.getByRole('button', { name: 'Use this model' }).click()
   await askD('own-key 502, retryAfterSeconds 20', err(502, { error: COPY.ownRl, code: 'provider_rate_limited', source: 'own', retryAfterSeconds: 20 }), {
     text: COPY.ownRl,

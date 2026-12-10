@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowSquareOut, X } from '@phosphor-icons/react'
 import { deleteAllStoredFiles, MAX_STORED_BYTES } from '../lib/fileStore'
 import { getKeepPdf, setKeepPdf } from '../lib/keepPdfSetting'
@@ -103,7 +103,9 @@ export function SettingsDrawer({ f, byok }: { f: AskFlow; byok: ReactNode }) {
   const backendDetail = useDocumentStore((s) => s.backendDetail)
   const storage = useChatStore((s) => s.storage)
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  // A layout effect, so a caller that opens Settings inside flushSync (a failure banner's "Check
+  // your key") can move focus into the open dialog right after.
+  useLayoutEffect(() => {
     const dialog = ref.current
     if (!dialog) return
     if (open && !dialog.open) dialog.showModal()
@@ -146,7 +148,6 @@ export function SettingsDrawer({ f, byok }: { f: AskFlow; byok: ReactNode }) {
         <ReceiptsHistory f={f} />
         <SessionReceipts />
         <div className="mt-4">
-          <p className="mb-2 text-sm font-medium text-fg">Your data</p>
           <DataControls />
         </div>
       </Section>
@@ -196,9 +197,16 @@ export function SettingsDrawer({ f, byok }: { f: AskFlow; byok: ReactNode }) {
         </dl>
         <ul className="mt-3 space-y-1 text-sm">
           <li>
-            <a href="#privacy" onClick={() => setOpen(false)} className="text-accent underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent">
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false)
+                window.location.hash = 'privacy'
+              }}
+              className="cursor-pointer text-accent underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
+            >
               Privacy and terms
-            </a>
+            </button>
           </li>
           <li>
             <a

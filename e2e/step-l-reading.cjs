@@ -20,6 +20,13 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 
+// v1.9: BYOK, the answer switches and Delete everything live in the Settings drawer (a modal
+// <dialog>, so the composer is inert behind it); these open or close it as a step needs.
+async function closeSettings(page) {
+  if (await page.locator('dialog[data-settings][open]').count()) await page.getByRole('button', { name: 'Close settings' }).click()
+}
+
+
 const APP = (process.env.APP_URL || 'http://localhost:8788').replace(/\/$/, '')
 const OUT = process.env.OUT || fs.mkdtempSync(path.join(os.tmpdir(), 'step-l-'))
 const PROFILE = process.env.PROFILE || path.join(os.tmpdir(), 'pocketrag-step-l-profile')
@@ -54,50 +61,57 @@ async function main() {
   const upload = async (file) => {
     const t = Date.now()
     await page.setInputFiles('input[type="file"][accept="application/pdf"]', path.join(FIX, file))
-    await page.waitForFunction((n) => [...document.querySelectorAll('li button')].some((b) => b.textContent.includes(n) && !b.disabled), file, { timeout: 900_000 })
+    await page.waitForFunction((n) => [...document.querySelectorAll('li[data-document]')].some((li) => li.textContent.includes(n) && li.querySelector('[aria-label^="Options for"]')), file, { timeout: 900_000 })
     return Date.now() - t
   }
   const ask = async (q, file) => {
-    await page.locator('form input[type="text"]').fill(q)
-    await page.getByRole('button', { name: 'Search' }).click()
+    await closeSettings(page)
+    await page.locator('#question-input').fill(q)
+    await page.getByRole('button', { name: 'Ask', exact: true }).click()
     // The new turn's unit (an earlier answer's block may still be on screen).
-    await page.waitForFunction((f) => document.querySelector('[data-matched-unit]')?.textContent.includes(f), file, { timeout: 120_000 })
-    await page.waitForFunction(() => !document.querySelector('[data-matched-unit] [role="status"]'), null, { timeout: 60_000 })
+    // v1.9: every turn shows its unit; the new turn's is the one in #answer-area (the leaf).
+    await page.waitForFunction((f) => document.querySelector('#answer-area [data-matched-unit]')?.textContent.includes(f), file, { timeout: 120_000 })
+    await page.waitForFunction(() => !document.querySelector('#answer-area [data-matched-unit] [role="status"]'), null, { timeout: 60_000 })
   }
 
   // 1–2. ids.pdf
   const idsMs = await upload('ids.pdf')
   check('ids.pdf indexed', true, `${idsMs} ms`)
   await ask('Describe about Data Cube Aggregation', 'ids.pdf')
-  const top = page.locator('[data-matched-unit] [data-unit]').first()
+  const top = page.locator('#answer-area [data-matched-unit] [data-unit]').first()
   check('ids: top unit is Q1 on PDF 18–19', (await top.getAttribute('data-unit-pages')) === '18-19' && (await top.textContent()).includes('Q1. Describe about Data Cube Aggregation'), await top.getAttribute('data-unit-pages'))
   const crops = await top.locator('canvas').count()
   check('ids: unit drawn as crops', crops >= 2, `${crops} crops`)
-  await page.locator('[data-answer-figures] figure').first().waitFor({ timeout: 60_000 })
-  const captions = await page.locator('[data-answer-figures] figcaption').allTextContents()
+  await page.locator('#answer-area [data-answer-figures] figure').first().waitFor({ timeout: 60_000 })
+  const captions = await page.locator('#answer-area [data-answer-figures] figcaption').allTextContents()
   check(
     'ids: exactly Figs 1, 2, 3 with captions',
     captions.length === 3 && /^Fig\. 1 /.test(captions[0]) && /^Fig\. 2 /.test(captions[1]) && /^Fig\. 3 /.test(captions[2]),
     captions.map((c) => c.slice(0, 40)).join(' | '),
   )
-  const sizes = await page.locator('[data-answer-figures] canvas').evaluateAll((cs) => cs.map((c) => `${c.width}x${c.height}`))
+  const sizes = await page.locator('#answer-area [data-answer-figures] canvas').evaluateAll((cs) => cs.map((c) => `${c.width}x${c.height}`))
   check('ids: no banner-shaped figure', sizes.every((s) => Number(s.split('x')[1]) > 120), sizes.join(', '))
-  check('ids: no page text dumped beside the unit', !(await page.getByText('From your notes').count()))
+  check('ids: no page text dumped beside the unit', !(await page.locator('#answer-area [data-source-match]').count()))
   check('ids: text view collapsed', (await top.locator('details[data-unit-text]').getAttribute('open')) === null)
   await page.screenshot({ path: path.join(OUT, 'ids-q1.png'), fullPage: true })
-  await top.locator('button[aria-haspopup="dialog"]').first().click()
-  const dialog = page.locator('dialog[data-citation-dialog]')
+  // v1.9: a crop opens its page in the source panel.
+  await top.locator('button[aria-label$="open the whole page"]').first().click()
+  const dialog = page.locator('[data-source-panel]')
   await dialog.locator('canvas').waitFor({ timeout: 30_000 })
-  check('ids: crop opens the whole page', (await dialog.locator('h2').textContent()).includes('page 18'), (await dialog.locator('h2').textContent()).trim())
-  await page.screenshot({ path: path.join(OUT, 'ids-dialog.png') })
-  await dialog.getByRole('button', { name: 'Close' }).click()
+  const pageLabel = await dialog.locator('h2 + p').textContent()
+  check('ids: crop opens the whole page', pageLabel.includes('page 18'), pageLabel.trim())
+  await page.screenshot({ path: path.join(OUT, 'ids-panel.png') })
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
 
   // 3. math.pdf
   const mathMs = await upload('math.pdf')
   check('math.pdf indexed', true, `${mathMs} ms`)
-  await page.getByRole('button', { name: /math\.pdf/ }).first().click()
+  // v1.9: search only math.pdf (the composer's scope chip).
+  await page.locator('[data-scope-chip]').click()
+  await page.getByRole('checkbox', { name: 'math.pdf' }).check()
+  await page.keyboard.press('Escape')
   await ask("Use the definition of derivative to find f'(2) for f(x) = x + 1/x", 'math.pdf')
-  const units = page.locator('[data-matched-unit] [data-unit]')
+  const units = page.locator('#answer-area [data-matched-unit] [data-unit]')
   const problemText = await units.nth(0).textContent()
   const solutionText = (await units.count()) > 1 ? await units.nth(1).textContent() : ''
   check('math: problem 3 on p. 20 (PDF page 26)', /3\. Use the definition of derivative/.test(problemText) && problemText.includes('p. 20 (PDF page 26)'), problemText.slice(0, 120))
@@ -127,16 +141,20 @@ async function main() {
     db.close()
   })
   await page.reload()
+  // v1.9: the row says "Can be read better"; its menu opens the Re-read panel.
+  const hint = page.locator('li[data-document]', { hasText: 'Can be read better' })
+  await hint.first().waitFor({ timeout: 30_000 })
+  check('old document shows one Re-read hint', (await hint.count()) === 1 && (await hint.first().textContent()).includes('ids.pdf'), (await hint.first().textContent()).trim())
+  await hint.first().getByRole('button', { name: /^Options for/ }).click()
+  await page.getByRole('menuitem', { name: 'Re-read for better results' }).click()
   const line = page.locator('[data-reread]')
-  await line.first().waitFor({ timeout: 30_000 })
-  check('old document shows one Re-read line', (await line.count()) === 1, (await line.first().textContent()).trim())
   await page.screenshot({ path: path.join(OUT, 'reread.png') })
   const reread = line.getByRole('button', { name: 'Re-read for better results' })
   if (await reread.count()) {
     await reread.click()
-    await line.waitFor({ state: 'detached', timeout: 600_000 })
-    check('re-read restores units (line gone)', (await page.locator('[data-reread]').count()) === 0)
-  } else check('re-read restores units (line gone)', false, 'PDF not kept: no Re-read button')
+    await hint.first().waitFor({ state: 'detached', timeout: 600_000 })
+    check('re-read restores units (hint gone)', (await page.locator('li[data-document]', { hasText: 'Can be read better' }).count()) === 0)
+  } else check('re-read restores units (hint gone)', false, 'PDF not kept: no Re-read button')
 
   // 6. Console.
   const sourceMap = consoleLines.filter((l) => /source ?map/i.test(l))

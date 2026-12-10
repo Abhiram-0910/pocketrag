@@ -35,7 +35,7 @@ function citedTargets(turn: TurnRecord): CitationTarget[] {
 }
 
 /** The page from the user's own file, the cited passages highlighted (pdf.js text positions). */
-function PageView({ target, fileName, note }: { target: CitationTarget; fileName: string; note: boolean }) {
+function PageView({ target, fileName, note, fallback }: { target: CitationTarget; fileName: string; note: boolean; fallback: string[] }) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const version = useSyncExternalStore(subscribeSessionFiles, sessionFilesVersion)
   const file = getSessionFile(target.documentId)
@@ -57,7 +57,10 @@ function PageView({ target, fileName, note }: { target: CitationTarget; fileName
   useEffect(() => {
     if (!file || chunks === null) return
     let cancelled = false
-    renderVerifyPage(file, target.page, { note, passages: chunks.map((c) => ({ text: c.text, itemRange: c.itemRange })) })
+    // v1.9: a unit page the answer cited without a stored citation window there (units are sent
+    // whole since v1.7): highlight the unit's own text on that page, found by text search.
+    const passages = chunks.length > 0 ? chunks.map((c) => ({ text: c.text, itemRange: c.itemRange })) : fallback.map((text) => ({ text }))
+    renderVerifyPage(file, target.page, { note, passages })
       .then((result) => {
         if (cancelled) result.bitmap.close()
         else setView({ key: viewKey, result })
@@ -66,7 +69,7 @@ function PageView({ target, fileName, note }: { target: CitationTarget; fileName
     return () => {
       cancelled = true
     }
-  }, [file, chunks, target.page, note, viewKey])
+  }, [file, chunks, target.page, note, viewKey, fallback])
 
   // Release the page image when it's replaced or the panel closes.
   useEffect(() => () => (view && view.result !== 'error' ? view.result.bitmap.close() : undefined), [view])
@@ -83,7 +86,7 @@ function PageView({ target, fileName, note }: { target: CitationTarget; fileName
   const labels = useDocumentStore((s) => s.documents.find((d) => d.id === target.documentId)?.pageLabels)
   return (
     <div ref={scrollRef} tabIndex={0} aria-label="Cited page" className="min-h-0 flex-1 overflow-y-auto p-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
-      {result && result !== 'error' && (target.citations.length > 0 || result.status === 'scan' || result.status === 'note') && (
+      {result && result !== 'error' && (target.citations.length > 0 || fallback.length > 0 || result.status === 'scan' || result.status === 'note') && (
         <p className="mb-3 text-xs text-muted" data-verify-status={result.status}>
           {STATUS_COPY[result.status]}
         </p>
@@ -111,7 +114,7 @@ function PageView({ target, fileName, note }: { target: CitationTarget; fileName
 }
 
 /** The passages this turn cited on the page, as text (what search and the model read). */
-function TextView({ target }: { target: CitationTarget }) {
+function TextView({ target, fallback }: { target: CitationTarget; fallback: string[] }) {
   const [chunks, setChunks] = useState<{ key: CitationTarget; list: ChunkRecord[] } | null>(null)
   useEffect(() => {
     let cancelled = false
@@ -127,6 +130,15 @@ function TextView({ target }: { target: CitationTarget }) {
     <div className="min-h-0 flex-1 overflow-y-auto p-4">
       {list === null ? (
         <p className="text-sm text-muted">Loading…</p>
+      ) : list.length === 0 && fallback.length > 0 ? (
+        <>
+          <p className="mb-2 text-xs font-medium text-muted">The matching part of your notes on this page</p>
+          {fallback.map((text, i) => (
+            <blockquote key={i} className="mb-3 border-l-2 border-accent pl-3 text-sm leading-relaxed break-words whitespace-pre-wrap text-fg">
+              {text}
+            </blockquote>
+          ))}
+        </>
       ) : list.length === 0 ? (
         <p className="text-sm text-muted">No passage from this page was sent with the answer.</p>
       ) : (
@@ -237,6 +249,13 @@ export function SourcePanel({ f }: { f: AskFlow }) {
   }, [open, closeSource])
 
   const targets = useMemo(() => (turn ? citedTargets(turn) : []), [turn])
+  // The text of the turn's units on the open page (for a cited unit page without a citation window).
+  const target0 = source?.target ?? null
+  const fallback = useMemo(() => {
+    if (!target0 || !sources?.units) return []
+    const units = [...sources.units.hits.flatMap((h) => (h.unit ? [h.unit] : [])), ...sources.units.linked.values()]
+    return [...new Set(units.filter((u) => u.documentId === target0.documentId).flatMap((u) => u.parts.filter((p) => p.page === target0.page).map((p) => p.text)))]
+  }, [target0, sources])
   if (!open || !source || !turn) return null
   const target = source.target
   const at = target ? targets.findIndex((t) => t.documentId === target.documentId && t.page === target.page) : -1
@@ -295,8 +314,8 @@ export function SourcePanel({ f }: { f: AskFlow }) {
           ))}
         </div>
         <div id="source-panel-body" role="tabpanel" className="flex min-h-0 flex-1 flex-col">
-          {tab === 'page' && target && <PageView key={`${target.documentId}:${target.page}`} target={target} fileName={fileName} note={doc?.source === 'note'} />}
-          {tab === 'text' && target && <TextView target={target} />}
+          {tab === 'page' && target && <PageView key={`${target.documentId}:${target.page}`} target={target} fileName={fileName} note={doc?.source === 'note'} fallback={fallback} />}
+          {tab === 'text' && target && <TextView target={target} fallback={fallback} />}
           {tab === 'sources' && <SourcesList f={f} turn={turn} sources={sources} />}
         </div>
       </aside>

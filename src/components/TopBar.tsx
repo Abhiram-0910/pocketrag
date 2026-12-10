@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { DownloadSimple, GearSix, SidebarSimple } from '@phosphor-icons/react'
 import { useChatStore } from '../store/chatStore'
 import { useUiStore } from '../store/uiStore'
@@ -54,20 +54,27 @@ function ConversationTitle() {
   )
 }
 
+const WIDE = '(min-width: 1024px)'
+const subscribeWide = (cb: () => void) => {
+  const mq = window.matchMedia(WIDE)
+  mq.addEventListener('change', cb)
+  return () => mq.removeEventListener('change', cb)
+}
+const isWide = () => window.matchMedia(WIDE).matches
+
 /** App name, the conversation title, Export and Settings. */
 export function TopBar({ f }: { f: AskFlow }) {
   const { sidebarCollapsed, setSidebarCollapsed, drawerOpen, setDrawerOpen, setSettingsOpen } = useUiStore()
-  const toggleSidebar = () => {
-    // One button: collapses the column on wide screens, opens the drawer on narrow ones.
-    if (window.matchMedia('(min-width: 1024px)').matches) setSidebarCollapsed(!sidebarCollapsed)
-    else setDrawerOpen(!drawerOpen)
-  }
+  const wide = useSyncExternalStore(subscribeWide, isWide, () => true)
+  // One button: collapses the column on wide screens, opens the drawer on narrow ones.
+  const open = wide ? !sidebarCollapsed : drawerOpen
+  const toggleSidebar = () => (wide ? setSidebarCollapsed(!sidebarCollapsed) : setDrawerOpen(!drawerOpen))
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-canvas px-2 sm:px-3">
-      <IconButton label={sidebarCollapsed ? 'Show sidebar' : 'Toggle sidebar'} aria-expanded={!sidebarCollapsed} onClick={toggleSidebar}>
+      <IconButton label={open ? 'Hide sidebar' : 'Show sidebar'} aria-expanded={open} onClick={toggleSidebar}>
         <SidebarSimple className="size-[18px]" aria-hidden="true" />
       </IconButton>
-      <span className="hidden shrink-0 text-sm font-semibold tracking-tight text-fg sm:inline">PocketRAG</span>
+      <h1 className="sr-only shrink-0 text-sm font-semibold tracking-tight text-fg sm:not-sr-only">PocketRAG</h1>
       <span aria-hidden="true" className="hidden text-line-strong sm:inline">
         /
       </span>

@@ -19,6 +19,18 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 
+// v1.9: BYOK, the answer switches and Delete everything live in the Settings drawer (a modal
+// <dialog>, so the composer is inert behind it); these open or close it as a step needs.
+async function openSettings(page) {
+  if (await page.locator('dialog[data-settings][open]').count()) return
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.locator('dialog[data-settings][open]').waitFor()
+}
+async function closeSettings(page) {
+  if (await page.locator('dialog[data-settings][open]').count()) await page.getByRole('button', { name: 'Close settings' }).click()
+}
+
+
 const APP = (process.env.APP_URL || 'http://localhost:8788').replace(/\/$/, '')
 const API = 'https://pocketrag-answer.abhiram-dev.workers.dev'
 const BROWSER = process.env.BROWSER || 'chromium'
@@ -160,17 +172,24 @@ async function main() {
     console.error(`${flows.at(-1).ok ? 'ok  ' : 'FAIL'} ${name}`)
   }
 
-  const queryInput = page.locator('form input[type="text"]')
-  const search = page.getByRole('button', { name: 'Search' })
+  const queryInput = page.locator('#question-input')
+  const search = page.getByRole('button', { name: 'Ask', exact: true })
   const keyInput = page.locator('input[name="byok-credential"]')
   const answerArea = page.locator('#answer-area')
-  const leafControls = answerArea.locator('[data-turn-controls]').first()
+  // v1.9: each turn is an <article data-turn-controls>; the leaf is the last one.
+  const leafControls = page.locator('[data-turn-controls]').last()
+  const setDeviceOnly = async (on) => {
+    const chip = page.locator('[data-device-only-chip]')
+    if ((await chip.getAttribute('aria-checked')) !== String(on)) await chip.click()
+  }
   const waitAnswer = (n) => page.getByText(`Canary answer #${n} `).first().waitFor({ timeout: 120_000 })
   async function ask(q) {
+    await closeSettings(page)
     await queryInput.fill(q)
     await search.click()
   }
   async function findAndConfirm({ step = false } = {}) {
+    await openSettings(page)
     await page.getByRole('button', { name: 'Find a model' }).click()
     const use = page.getByRole('button', { name: 'Use this model' })
     await use.waitFor({ timeout: 30_000 })
@@ -181,15 +200,17 @@ async function main() {
       if (await lower.isEnabled()) await lower.click()
     }
     await use.click()
-    await page.waitForFunction(() => document.querySelector('form input[type="text"]')?.disabled === false, null, { timeout: 10_000 })
+    await page.waitForFunction(() => document.querySelector('#question-input')?.disabled === false, null, { timeout: 10_000 })
   }
 
   await page.goto(APP)
   await page.setInputFiles('input[type="file"][accept="application/pdf"]', textPdf(['The mitochondrion is the powerhouse of the cell.', 'It produces ATP through cellular respiration.', 'Ribosomes synthesize proteins.']))
-  await page.waitForFunction(() => document.querySelector('form input[type="text"]')?.disabled === false, null, { timeout: 300_000 })
+  await page.waitForFunction(() => document.querySelector('#question-input')?.disabled === false, null, { timeout: 300_000 })
 
   await flow('key input attributes', async () => {
+    await openSettings(page)
     await page.getByLabel('Use your own API key').check()
+    await openSettings(page)
     await page.getByLabel('Provider', { exact: true }).selectOption('openai')
     const attrs = await keyInput.evaluate((el) => ({
       type: el.getAttribute('type'),
@@ -216,6 +237,7 @@ async function main() {
     await page.waitForTimeout(300)
     check(requests.slice(before).filter((r) => r.url().startsWith(API)).length === 0, 'Enter in the key box sent a request')
     modelsMode = 'reject'
+    await openSettings(page)
     await page.getByRole('button', { name: 'Find a model' }).click()
     await page.getByRole('button', { name: 'Check your key' }).waitFor({ timeout: 30_000 })
     modelsMode = 'ok'
@@ -238,7 +260,8 @@ async function main() {
   await flow('/answer key_rejected, then Check your key and re-confirm', async () => {
     answerMode = 'reject'
     await ask('What do ribosomes do?')
-    await answerArea.getByRole('button', { name: /Check your key|Check key/ }).first().click({ timeout: 30_000 })
+    // v1.9: the live failure banner sits in its own polite region after the leaf.
+    await page.getByRole('button', { name: /Check your key|Check key/ }).first().click({ timeout: 30_000 })
     answerMode = 'stream'
     await findAndConfirm()
   })
@@ -269,12 +292,13 @@ async function main() {
     await waitAnswer(n)
     n = answerBodies.length + 1
     await leafControls.getByRole('button', { name: 'Edit question' }).click()
-    await page.getByLabel('Edit question').fill('What makes ATP?')
+    await page.locator('textarea[aria-label="Edit question"]').fill('What makes ATP?')
     await page.getByRole('button', { name: 'Send edited question' }).click()
     await waitAnswer(n)
   })
 
   await flow('changing provider clears the key and the model', async () => {
+    await openSettings(page)
     await page.getByLabel('Provider', { exact: true }).selectOption('gemini')
     const value = await keyInput.inputValue()
     check(value === '', `key box still holds ${value.length} chars after a provider change`)
@@ -286,7 +310,9 @@ async function main() {
     await keyInput.click()
     await page.keyboard.type(GEMINI_KEY, { delay: 5 })
     await findAndConfirm()
-    await page.getByLabel('Allow Gemini to search the web', { exact: false }).check()
+    // v1.9: the web-search control is gone (lib/featureFlags.ts WEB_SEARCH_UI); a grounded reply
+    // from the Worker is still rendered through the same sanitizers, which is what this checks.
+    check((await page.getByLabel('Allow Gemini to search the web', { exact: false }).count()) === 0, 'web-search control still shown')
     answerMode = 'grounded'
     const n = answerBodies.length + 1
     const evilBefore = requests.filter((r) => r.url().startsWith(EVIL)).length
@@ -311,23 +337,23 @@ async function main() {
     check(state.relMissing === 0, `${state.relMissing} target=_blank links without noopener noreferrer`)
     check(state.keyInputBg === 'none', `injected CSS applied to the key input: ${state.keyInputBg}`)
     check(evilRequests === 0, `${evilRequests} requests to ${EVIL}`)
-    await page.getByLabel('Allow Gemini to search the web', { exact: false }).uncheck()
     answerMode = 'stream'
     return { ...state, evilRequests }
   })
 
   await flow('This device only', async () => {
     const before = requests.length
-    await page.getByRole('switch', { name: /This device only/ }).check()
+    await setDeviceOnly(true)
     await ask('What does the mitochondrion do? (local)')
     await answerArea.locator('[data-local-turn]').first().waitFor({ timeout: 120_000 })
-    await page.getByRole('switch', { name: /This device only/ }).uncheck()
+    await setDeviceOnly(false)
     const sent = requests.slice(before).filter((r) => r.url().startsWith(API)).length
     check(sent === 0, `This device only sent ${sent} Worker requests`)
   })
 
   let pdfBytes = Buffer.alloc(0)
   await flow('PDF export', async () => {
+    await closeSettings(page)
     const [download] = await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), page.getByRole('button', { name: 'Export as PDF' }).click()])
     pdfBytes = fs.readFileSync(await download.path())
     return { bytes: pdfBytes.length }
@@ -403,10 +429,11 @@ async function main() {
   const domBefore = await scanDom('before Delete everything')
 
   await flow('Delete everything', async () => {
-    const nav = page.locator('nav[aria-labelledby="conversations-heading"]')
-    await nav.getByRole('button', { name: 'Delete everything' }).click()
-    await nav.getByRole('button', { name: 'Delete', exact: true }).click()
-    await nav.getByText('Deleted all documents, their kept PDFs and chat history.').waitFor({ timeout: 30_000 })
+    const settings = page.locator('dialog[data-settings]')
+    await openSettings(page)
+    await settings.getByRole('button', { name: 'Delete everything' }).click()
+    await settings.getByRole('button', { name: 'Delete', exact: true }).click()
+    await settings.getByText('Deleted all documents, their kept PDFs and chat history.').waitFor({ timeout: 30_000 })
   })
   const afterDelete = await scanStorage('after Delete everything')
   await scanDom('after Delete everything')

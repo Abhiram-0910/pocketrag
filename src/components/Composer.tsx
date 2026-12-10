@@ -72,7 +72,7 @@ export function Composer({ f }: { f: AskFlow }) {
           failure banner in the thread carries the absolute time assistive tech reads. */}
       {f.liveTiming?.tick && f.countdown && !f.countdown.ready && (
         <p aria-hidden="true" className="mb-1.5 px-1 text-xs tabular-nums text-muted" data-retry-countdown>
-          Shared tier busy · try again in {formatRemaining(f.countdown.remainingMs)}
+          Try again in {formatRemaining(f.countdown.remainingMs)}
         </p>
       )}
       <form

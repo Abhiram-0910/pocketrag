@@ -62,7 +62,7 @@ async function main() {
     await b.close()
   }
   await page.setInputFiles('input[type="file"][accept="application/pdf"]', warm)
-  await page.waitForFunction(() => [...document.querySelectorAll('li button')].some((b) => b.textContent.includes('pocketrag-warm') && !b.disabled), null, { timeout: 900_000 })
+  await page.waitForFunction(() => [...document.querySelectorAll('li[data-document]')].some((li) => li.textContent.includes('pocketrag-warm') && li.querySelector('[aria-label^="Options for"]')), null, { timeout: 900_000 })
 
   const browser = context.browser() ?? context
   const cdp = await context.newCDPSession(page)
@@ -102,7 +102,7 @@ async function main() {
   })()
   const t0 = Date.now()
   await page.setInputFiles('input[type="file"][accept="application/pdf"]', pdfPath)
-  await page.waitForFunction(() => [...document.querySelectorAll('li button')].some((b) => b.textContent.includes('pocketrag-50-pages') && !b.disabled), null, { timeout: 900_000 })
+  await page.waitForFunction(() => [...document.querySelectorAll('li[data-document]')].some((li) => li.textContent.includes('pocketrag-50-pages') && li.querySelector('[aria-label^="Options for"]')), null, { timeout: 900_000 })
   const indexMs = Date.now() - t0
   await page.waitForTimeout(2000)
   indexing = false
@@ -126,7 +126,7 @@ async function main() {
   const mb = (b) => Math.round(b / 1048576)
   const renderers = [...peak].filter(([pid]) => /renderer/i.test(names.get(pid) ?? ''))
   const tab = Math.max(0, ...renderers.map(([, b]) => b))
-  const chunks = await page.evaluate(() => [...document.querySelectorAll('li button')].find((b) => b.textContent.includes('pocketrag-50-pages'))?.textContent)
+  const chunks = await page.evaluate(() => [...document.querySelectorAll('li[data-document]')].find((li) => li.textContent.includes('pocketrag-50-pages'))?.textContent)
   const out = {
     app: APP,
     indexMs,

@@ -350,7 +350,7 @@ function DocumentRow({ doc, processing }: { doc: DocEntry; processing: boolean }
       <div className="px-2">
         {panel === 'remove' && <ConfirmRemove doc={doc} onCancel={() => setPanel(null)} onRemoved={() => setPanel(null)} />}
         {panel === 'reread' && <RereadPanel doc={doc} onDone={() => setPanel(null)} />}
-        {panel === 'ocr' && <OcrPanel doc={doc} onDone={() => setPanel(null)} />}
+        {panel === 'ocr' && lowPages.length > 0 && <OcrPanel doc={doc} onDone={() => setPanel(null)} />}
       </div>
     </li>
   )

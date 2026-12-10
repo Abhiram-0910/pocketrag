@@ -29,6 +29,18 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 
+// v1.9: BYOK, the answer switches and Delete everything live in the Settings drawer (a modal
+// <dialog>, so the composer is inert behind it); these open or close it as a step needs.
+async function openSettings(page) {
+  if (await page.locator('dialog[data-settings][open]').count()) return
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.locator('dialog[data-settings][open]').waitFor()
+}
+async function closeSettings(page) {
+  if (await page.locator('dialog[data-settings][open]').count()) await page.getByRole('button', { name: 'Close settings' }).click()
+}
+
+
 const APP = (process.env.APP_URL || 'http://localhost:8788').replace(/\/$/, '')
 const API = 'https://pocketrag-answer.abhiram-dev.workers.dev'
 const BROWSER = process.env.BROWSER || 'chromium'
@@ -197,16 +209,19 @@ async function main() {
     console.error(`${flows.at(-1).ok ? 'ok  ' : 'FAIL'} ${name} (${Math.round((Date.now() - started) / 1000)}s)`)
   }
 
-  const docButton = (name) => page.locator('li button', { hasText: name }).first()
-  const waitReady = (name) =>
-    docButton(name)
-      .filter({ hasText: /\d+ chunks?$/ })
-      .waitFor({ timeout: 300_000 })
-  const queryInput = page.locator('form input[type="text"]')
+  // v1.9: one documents library; a row gets its options menu once the document is ready.
+  const docRow = (name) => page.locator('li[data-document]', { hasText: name }).first()
+  const waitReady = (name) => docRow(name).getByRole('button', { name: /^Options for/ }).waitFor({ state: 'attached', timeout: 300_000 })
+  // v1.9: This device only is a chip (role="switch") under the composer.
+  const setDeviceOnly = async (on) => {
+    const chip = page.locator('[data-device-only-chip]')
+    if ((await chip.getAttribute('aria-checked')) !== String(on)) await chip.click()
+  }
+  const queryInput = page.locator('#question-input')
   async function ask(question, expectPhase) {
     const n = answerBodies.length + 1
     await queryInput.fill(question)
-    await page.getByRole('button', { name: 'Search' }).click()
+    await page.getByRole('button', { name: 'Ask', exact: true }).click()
     await page.getByText(`Mocked answer #${n} for ${expectPhase}`).first().waitFor({ timeout: 300_000 })
     return `Mocked answer #${n} for ${expectPhase}`
   }
@@ -222,9 +237,9 @@ async function main() {
   await flow('upload 8-page PDF + embedding', async () => {
     await upload(path.join(dir, 'eight-pages.pdf'))
     await waitReady('eight-pages.pdf')
-    const badge = await page.locator('text=Backend:').allInnerTexts()
-    const fallback = await page.getByText('Using the WASM backend').count()
-    return { backend: badge[0] || (fallback ? 'WASM (fallback banner)' : 'WASM') }
+    // v1.9: the backend is in Settings › About.
+    const backend = await page.evaluate(() => [...document.querySelectorAll('dialog[data-settings] dt')].find((dt) => dt.textContent === 'Search runs on')?.nextElementSibling?.textContent)
+    return { backend }
   })
   await flow('upload real-world PDF (embedded Type 1 fonts)', async () => {
     if (!realPdf) throw new Error(`no real-world PDF at ${REAL_PDF}`)
@@ -236,15 +251,15 @@ async function main() {
     await waitReady('chart-report.pdf')
   })
   await flow('query + reranking', async () => {
-    await docButton('eight-pages.pdf').click()
     await ask('What do ribosomes do in eukaryotic cells?', 'query + reranking')
   })
-  await flow('diagram path (page image sent)', async () => {
-    await page.getByLabel('Send a page image when a matched chunk looks like it has a diagram', { exact: false }).check()
-    await docButton('chart-report.pdf').click()
-    await ask('What does Figure 1 bar chart show about ATP production?', 'diagram path (page image sent)')
-    const sent = answerBodies.filter((b) => b.phase === 'diagram path (page image sent)')
-    if (!sent.some((b) => b.hasImage)) throw new Error('no page image in the /answer request')
+  // v1.9: the page-image opt-in is off (lib/featureFlags.ts PAGE_IMAGE_UI): its control is gone
+  // and a diagram question sends no image.
+  await flow('diagram question (page image opt-in removed: none sent)', async () => {
+    if (await page.getByText('Send a page image', { exact: false }).count()) throw new Error('page-image control still shown')
+    await ask('What does Figure 1 bar chart show about ATP production?', 'diagram question (page image opt-in removed: none sent)')
+    const sent = answerBodies.filter((b) => b.phase === 'diagram question (page image opt-in removed: none sent)')
+    if (sent.some((b) => b.hasImage)) throw new Error('a page image was sent')
   })
   await flow('search-suggestions widget rendered', async () => {
     const chip = page.locator('a.chip').first()
@@ -262,14 +277,12 @@ async function main() {
   // page and the citation opens the highlighted page, all drawn locally: no request in this
   // flow carries image bytes, and no answer request has an image.
   await flow('figure crop + click-to-verify (no image leaves)', async () => {
-    await page.getByLabel('Send a page image when a matched chunk looks like it has a diagram', { exact: false }).uncheck()
     await upload(path.join(__dirname, '../eval/fixtures/figures-notes.pdf'))
     await waitReady('figures-notes.pdf')
-    await docButton('figures-notes.pdf').click()
     await ask('What happens in the light reactions?', 'figure crop + click-to-verify (no image leaves)')
     await page.locator('#answer-area [data-figure-kind="figure"] canvas').waitFor({ timeout: 60_000 })
     await page.locator('#answer-area').getByRole('button', { name: /Doc 1, page 1/ }).first().click()
-    const status = await page.locator('dialog [data-verify-status]').getAttribute('data-verify-status', { timeout: 60_000 })
+    const status = await page.locator('[data-source-panel] [data-verify-status]').getAttribute('data-verify-status', { timeout: 60_000 })
     await page.keyboard.press('Escape')
     const mine = observed.filter((o) => o.phase === 'figure crop + click-to-verify (no image leaves)')
     const imageBytes = mine.filter((o) => /\/9j\/|iVBOR|data:image|"image"/.test(o.req.postData() || '')).length
@@ -283,37 +296,45 @@ async function main() {
   // a quoted passage is drawn locally.
   await flow('This device only (0 requests)', async () => {
     const name = 'This device only (0 requests)'
-    await page.getByRole('switch', { name: /This device only/ }).check()
+    await setDeviceOnly(true)
     await queryInput.fill('What happens in the light reactions?')
-    await page.getByRole('button', { name: 'Search' }).click()
+    await page.getByRole('button', { name: 'Ask', exact: true }).click()
     await page.locator('#answer-area [data-local-turn]').waitFor({ timeout: 120_000 })
     const receipt = (await page.locator('#answer-area details[data-receipt]').first().innerText()).replace(/\s+/g, ' ')
-    await page.getByRole('switch', { name: /This device only/ }).uncheck()
+    await setDeviceOnly(false)
     const mine = observed.filter((o) => o.phase === name)
     if (mine.length) throw new Error(`${mine.length} requests: ${mine.map((o) => o.req.url()).join(', ')}`)
     if (!/Nothing sent/.test(receipt)) throw new Error(`receipt: ${receipt}`)
     return { requests: mine.length }
   })
   await flow('BYOK models fetch (mocked)', async () => {
+    await openSettings(page)
     await page.getByLabel('Use your own API key').check()
+    await openSettings(page)
     await page.getByLabel('Provider', { exact: true }).selectOption('openai')
+    await openSettings(page)
     await page.getByLabel('OpenAI API key').fill('sk-fake-stepc-0000000000')
+    await openSettings(page)
     await page.getByRole('button', { name: 'Find a model' }).click()
+    await openSettings(page)
     await page.getByRole('button', { name: 'Use this model' }).click()
+    await openSettings(page)
     await page.getByRole('button', { name: 'Change', exact: true }).waitFor()
+    await openSettings(page)
     await page.getByLabel('Use your own API key').uncheck()
+    await closeSettings(page)
   })
   await flow('Notes OCR: image + PDF (mocked)', async () => {
-    await page.getByRole('button', { name: 'Notes', exact: true }).click()
+    // v1.9: notes are added from the Add documents dialog (one library for PDFs and notes).
+    await page.getByRole('button', { name: 'Add documents' }).click()
     for (const file of ['note.png', 'notes-scan.pdf']) {
-      await page.setInputFiles('input[type="file"][multiple]', path.join(dir, file))
+      await page.setInputFiles('input[type="file"][accept^="image/"]', path.join(dir, file))
       await page.getByRole('button', { name: 'Upload for OCR' }).click()
       await waitReady(file)
     }
-    await page.getByRole('button', { name: 'Documents', exact: true }).click()
+    await page.locator('dialog[data-add-documents]').getByRole('button', { name: 'Close' }).click()
   })
   await flow('history excludes grounded answers (QueryPanel)', async () => {
-    await docButton('eight-pages.pdf').click()
     groundedAnswers = true
     const grounded = await ask('Which organelle makes ATP?', 'history excludes grounded answers (QueryPanel)')
     groundedAnswers = false
@@ -345,23 +366,22 @@ async function main() {
         .filter((p) => /Grounded in your documents\.|may not be fully grounded/.test(p.parentElement.textContent)).length,
     )
     if (bannersOnNotRetained !== 0) throw new Error(`${bannersOnNotRetained} not-retained cards still show a grounding banner`)
-    await docButton('eight-pages.pdf').click()
     await ask('Where is DNA stored?', 'reload + restore')
     return { restoredNotRetained: notRetained, bannersOnNotRetained }
   })
   await flow('document deletion', async () => {
-    await page.getByRole('button', { name: 'Delete eight-pages.pdf' }).click()
+    await docRow('eight-pages.pdf').getByRole('button', { name: /^Options for/ }).click()
+    await page.getByRole('menuitem', { name: 'Remove' }).click()
     const confirm = page.getByText(/chat turns? cites? this document and keeps? (its|their) answers?/).first()
     await confirm.waitFor({ timeout: 10_000 })
     const confirmText = (await confirm.innerText()).split('\n')[0]
     await page.getByRole('button', { name: 'Delete', exact: true }).click()
-    await docButton('eight-pages.pdf').waitFor({ state: 'detached', timeout: 30_000 })
+    await docRow('eight-pages.pdf').waitFor({ state: 'detached', timeout: 30_000 })
     return { confirmText }
   })
   await flow('history: new, delete one, delete all (focus)', async () => {
-    await docButton('chart-report.pdf').click()
     await snapshotLedger()
-    await nav.getByRole('button', { name: 'New conversation' }).click()
+    await page.getByRole('button', { name: 'New chat' }).click()
     const afterNew = await focusedId()
     if (afterNew !== 'question-input') throw new Error(`after New: focus on ${afterNew}`)
     await ask('What does Figure 1 show?', 'history: new, delete one, delete all (focus)')
@@ -371,24 +391,31 @@ async function main() {
     // Delete the newest (first) row: focus lands on the row that took its place.
     await snapshotLedger()
     const second = (await rows.nth(1).innerText()).split('\n')[0]
-    await nav.locator('li').first().getByRole('button', { name: /^Delete conversation:/ }).click()
+    await nav.locator('li').first().getByRole('button', { name: /^Options for/ }).click()
+    await nav.getByRole('menuitem', { name: 'Delete' }).click()
     await nav.getByRole('button', { name: 'Delete', exact: true }).click()
     await page.waitForFunction((n) => document.querySelectorAll('nav li > div > button:not([aria-label])').length === n, before - 1)
     const afterOne = await page.evaluate(() => document.activeElement?.closest('li')?.innerText.split('\n')[0] ?? document.activeElement?.id)
     if (afterOne !== second) throw new Error(`after delete-one: focus on ${afterOne}, expected ${second}`)
-    await nav.getByRole('button', { name: 'Delete all chat history' }).click()
-    await nav.getByRole('button', { name: 'Delete', exact: true }).click()
-    await nav.getByText('No saved conversations yet.').waitFor()
+    // v1.9: Delete all chat history is in Settings › Privacy; focus goes to its heading.
+    const settings = page.locator('dialog[data-settings]')
+    await openSettings(page)
+    await settings.getByRole('button', { name: 'Delete all chat history' }).click()
+    await settings.getByRole('button', { name: 'Delete', exact: true }).click()
+    await nav.getByText('No saved conversations yet.').waitFor({ state: 'attached' })
     const afterAll = await focusedId()
-    if (afterAll !== 'conversations-heading') throw new Error(`after delete-all: focus on ${afterAll}`)
+    await closeSettings(page)
+    if (afterAll !== 'your-data-heading') throw new Error(`after delete-all: focus on ${afterAll}`)
     return { conversationsBefore: before, focusAfterNew: afterNew, focusAfterDeleteOne: 'next row', focusAfterDeleteAll: afterAll }
   })
   await flow('delete everything (model cache kept)', async () => {
     await ask('What does the chart compare?', 'delete everything (model cache kept)')
     await snapshotLedger()
-    await nav.getByRole('button', { name: 'Delete everything' }).click()
-    await nav.getByRole('button', { name: 'Delete', exact: true }).click()
-    await nav.getByText('Deleted all documents, their kept PDFs and chat history.').waitFor()
+    const settings = page.locator('dialog[data-settings]')
+    await openSettings(page)
+    await settings.getByRole('button', { name: 'Delete everything' }).click()
+    await settings.getByRole('button', { name: 'Delete', exact: true }).click()
+    await settings.getByText('Deleted all documents, their kept PDFs and chat history.').waitFor()
     const keptLeft = await page.evaluate(() => new Promise((resolve) => {
       const open = indexedDB.open('pocketrag-files', 1)
       open.onerror = () => resolve(-1)
@@ -400,8 +427,9 @@ async function main() {
     }))
     if (keptLeft !== 0) throw new Error(`kept PDFs left after delete everything: ${keptLeft}`)
     const focus = await focusedId()
-    if (focus !== 'conversations-heading') throw new Error(`after delete everything: focus on ${focus}`)
-    if (await page.locator('li button', { hasText: /\.(pdf|png)/ }).count()) throw new Error('documents still listed')
+    await closeSettings(page)
+    if (focus !== 'your-data-heading') throw new Error(`after delete everything: focus on ${focus}`)
+    if (await page.locator('li[data-document]').count()) throw new Error('documents still listed')
     // Reload so the worker has to load the model again: from the Cache API, not the network.
     await page.reload()
     const mark = observed.length

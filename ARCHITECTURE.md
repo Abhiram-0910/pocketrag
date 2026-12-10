@@ -25,9 +25,11 @@ Keep this updated as the project evolves.
 ```
 pocketrag/
 ├── src/
-│   ├── components/          # DropZone, DocumentList, QueryPanel, ByokPanel, NotesDropZone,
-│   │                         # ConversationList, Receipts, LandingPage, ui/Button,
-│   │                         # ui/StatusBanner
+│   ├── components/          # v1.9 shell: TopBar, Sidebar (ConversationList, DocumentList,
+│   │                         # Add documents → DropZone + NotesDropZone), ChatThread → TurnView,
+│   │                         # Composer, SourcePanel, SettingsDrawer (ByokPanel), useAskFlow;
+│   │                         # Receipts, UnitView, PageImages, LandingPage, PrivacyPage;
+│   │                         # ui/ Button, IconButton, Popover, InfoTip, Switch, StatusBanner
 │   ├── lib/                  # Pure logic — retrieval (retrieval.ts, bm25.ts, reranker.ts,
 │   │                          # similarity.ts, conversation.ts), ingestion (pdf.ts, chunker.ts,
 │   │                          # pageRender.ts, sessionFiles.ts), persistence (db.ts,
@@ -73,7 +75,7 @@ pocketrag/
 | `src/lib/math.ts` | v1.8 KaTeX (`output: 'mathml'`, `trust: false`, `throwOnError: false`, `strict: 'ignore'`, `maxExpand: 1000`, `maxSize: 10`) → DOMPurify MathML profile (`FORBID_ATTR: ['style']`, annotation contents dropped). Feeds the one v1.8 raw-HTML sink (`Markdown.tsx` MathSpan) |
 | `src/lib/verify.ts` | v1.8 "Check book answers": book value = last `= value` of the solution's own entry; model value = its `FINAL:` line; a Check line only on a clear numeric disagreement |
 | `src/lib/answerSettings.ts` | v1.8 "Let AI fill gaps" (on by default) and "Check book answers" (off by default) — localStorage, moving to Settings in Phase 13 |
-| `src/components/UnitView.tsx` | v1.7 matched unit as page-region crops (click → CitationDialog), linked solution card, collapsed "Text view" |
+| `src/components/UnitView.tsx` | v1.7 matched unit as page-region crops (v1.9: click → source panel; crops through the LRU bitmap cache, released off-screen), linked solution card, collapsed "Text view" |
 | `eval/reading.eval.ts`, `eval/units.eval.ts`, `eval/structureLoad.ts` | v1.7 acceptance on the local real-world PDFs (`math.pdf`, `ids.pdf`, gitignored) and the v1.6-vs-v1.7 regression check on the generated fixtures; `e2e/step-l-reading.cjs`, `e2e/step-l-memory.cjs` for the browser and memory |
 | `src/lib/db.ts` | IndexedDB via `idb` (v2 since v1.7: + `units` store, `documentId` index; v1 → v2 creates it and touches nothing else): `documents` + `chunks` object stores, `documentId` index on chunks. `saveDocument()`, `getChunksForDocument()` (this-document scope), `getAllChunks()` (all-documents scope), `getAllDocuments()` (restore-on-reload), `deleteDocument()` (atomic readwrite over both stores, via the `documentId` index). `requestPersistOnce()` asks for `navigator.storage.persist()` once per session, on the first document or chat-turn save. A failed open isn't cached, so the next call retries |
 | `src/lib/historyDb.ts` | Chat history in its own IndexedDB database, `pocketrag-history` (see Key Architectural Decisions): `conversations` + `turns` stores, turns linked into a tree by `parentId`. `saveTurn()` (turn + conversation in one transaction, grounded answer dropped), `getConversations()`, `getTurns()`, `deleteConversation()`, `deleteAllHistory()`, `sweepInterruptedTurns()` |
@@ -81,15 +83,22 @@ pocketrag/
 | `src/lib/egress.ts` | The one place the app makes network requests: `egressFetch()` (Worker calls) and `downloadFetch()` (transformers.js `env.fetch`). Records each request (host, payload categories and counts, bytes, timing, outcome) to an `onRecord` sink — a turn's `appendEgress` for an answer — or the session log (capped at 200, never takes answers). `egress.bypass.test.ts` fails on a raw `fetch(` / XHR / beacon / WebSocket / EventSource anywhere else in `src/` |
 | `src/lib/receipts.ts` | Plain-language text for the Receipts view: contents ("3 passages from your documents"), status, size, duration, destinations, the one-line total per answer. Pure |
 | `src/lib/allowedDestinations.ts` | `connect-src`'s destinations with plain labels, for the Receipts limits section — a compiled copy; `allowedDestinations.test.ts` fails if it drifts from `public/_headers` |
-| `src/lib/queryScope.ts` | `canRunQuery()` — pure readiness check extracted from `QueryPanel` so scope/selection logic is unit-testable without a DOM |
+| `src/lib/queryScope.ts` | v1.9 `readyInScope()` / `canRunQuery()` over `documentStore.scopeIds` (empty = all documents) |
 | `src/lib/embeddingClient.ts` | Main-thread singleton wrapper around the embedding Worker (typed postMessage protocol): `embedDocument()` and `embedQuery()` |
 | `src/workers/embedding.worker.ts` | Loads tokenizer + model, chunks each page, embeds, and separately embeds single query strings — all model logic lives here, never on the main thread |
 | `src/workers/backend.ts` | `resolveBackend()` — pure, worker-independent WebGPU/WASM detection and fallback logic, unit-tested without a browser |
 | `src/store/documentStore.ts` | Zustand store: `documents: DocEntry[]` (per-document id/fileName/status/progress/chunkCount), `selectedId`, plus session-global backend + model-progress. Actions: add/update/remove/restore/select |
 | `src/components/DropZone.tsx` | Drag-and-drop + browse; queues a whole batch up front, then embeds one document at a time. `processFile` resolves (never rejects) on ready or error so one bad file can't block the rest. Auto-selects the first ready doc |
-| `src/components/DocumentList.tsx` | The multi-document library: one row per doc with live status, click-to-select (ready docs only), ✕ to dismiss an error row, inline two-step "Delete permanently?" confirm on ready rows (destructive — calls `deleteDocument()` then `removeDocument()`; failure keeps the row with a brief inline error) |
-| `src/components/QueryPanel.tsx` | Scope toggle (this doc / all docs) → embed query → rank the scoped chunk pool from IndexedDB → `chatStore.startTurn` → POST to the Worker → composed answer as primary result, `Doc N = fileName` legend, raw ranked chunks as collapsible "Sources," visible failure note (not silent fallback) if the Worker call fails. Renders the open conversation's linear path from `chatStore` (Phase 2b): the leaf as the current answer, earlier turns under "Conversation"; restored failures/timeouts/interruptions outside the live region; storage banners; a Receipt on every answer and "This session" at the end |
-| `src/components/ConversationList.tsx` | Saved conversations: open, New conversation, delete one, delete all history, Delete everything (documents + history, model cache kept). Left rail from `lg` up, a disclosure below that; focus moves to the next row / the heading / the question input after each action |
+| `src/components/DocumentList.tsx` | v1.9: one library for PDFs and notes (kind icon, pages or passages, status, progress); row menu: Re-read for better results (only before `STRUCTURE_VERSION`), Improve reading (OCR) (only with low-confidence pages, per-page consent), keep / don't keep the PDF, Remove (confirm with the citing-turn count) |
+| `src/components/useAskFlow.ts` | v1.9: the former QueryPanel logic, moved unchanged in step 1 — scope → embed query → rank → `chatStore.startTurn` → POST/stream → settle; retry, Explain this, edit/regenerate/branch navigation, export, live failure state. Called once by `AppShell` (App.tsx) and handed to the panes as `f` |
+| `src/components/Composer.tsx` | v1.9: CSS-only auto-growing textarea (`.grow-wrap` in index.css mirrors the value in `data-value`; no inline style), Enter sends / Shift+Enter newline, Ask / Stop, scope chip (Popover with checkboxes), This device only chip, retry countdown line |
+| `src/components/SourcePanel.tsx` | v1.9: the cited page with highlight, previous/next cited page, Page / Text / Sources tabs, "p. 20 · PDF page 26"; column ≥1280, overlay 768–1279, bottom sheet <768; Esc closes, focus returns (`uiStore.sourceOpener`) |
+| `src/components/SettingsDrawer.tsx` | v1.9: modal `<dialog>` drawer that stays mounted (the key lives in ByokPanel state): Privacy (This device only, keep PDFs + size, receipts summary, This session, Your data), Answers (Let AI fill gaps, active model), Your API key, About (version, backend, privacy, GitHub) |
+| `src/store/uiStore.ts` | v1.9 session-only layout state: sidebar collapsed / drawer open, settings open, source panel view + opener |
+| `src/lib/bitmapCache.ts`, `src/components/useCached.ts` | v1.9 LRU of drawn crops/figures: in-use entries never closed, idle ones closed beyond 24 bitmaps; `useCached` releases on scroll-away and `BitmapCanvas released` shrinks the backing store at the same aspect |
+| `src/lib/featureFlags.ts` | v1.9 `WEB_SEARCH_UI`, `PAGE_IMAGE_UI`, `VERIFY_UI` (all false: the feature never runs), `APP_VERSION` |
+| `src/lib/contrast.test.ts` | v1.9: parses the `--pr-*` tokens in index.css; text ≥ 4.5:1, control borders / rules / focus rings ≥ 3:1, light and dark |
+| `src/components/ConversationList.tsx` | v1.9: `NewChatButton`; searchable chat list with a row menu (Rename via `chatStore.renameConversation`, Delete with an inline confirm; focus to the next row or the heading); `DataControls` (Settings › Privacy: Delete all chat history, Delete everything — focus to the Your data heading) |
 | `src/components/Receipts.tsx` | `TurnReceipt` (per answer: one row per request, retries included, total, the limits statement and allowed destinations) and `SessionReceipts` (downloads, OCR uploads, model-list checks). Rows carry `data-egress-id` / `data-host` / `data-final-host` for the e2e reconciliation |
 | `src/components/TurnAnswer.tsx` | One answer card's body: the grounded / ungrounded banner and the answer text, or only the "not retained" placeholder for a restored web-grounded turn (copy in `src/lib/answerCopy.ts`) |
 | `src/components/ByokPanel.tsx` | BYOK provider picker (all 5), key input, live model-list fetch, "(Experimental)" labeling for the 3 unverified providers — key is request-scoped component state only, never persisted |
@@ -101,7 +110,7 @@ pocketrag/
 | `src/lib/searchModels.ts` | v1.1: both search models with pinned Hugging Face revisions, the e5 query/passage prefixes, `EMBEDDING_MODEL_KEY` (stamped on each document), `shouldRerank()` (English-only reranking) |
 | `src/lib/reindex.ts` | v1.1: re-embeds documents saved under an older embedding model from their stored passage text ("Updating search index"), one at a time, in one transaction per document; never writes back a document deleted meanwhile |
 | `src/lib/sourceMatch.ts` | v1.1 worked-example fidelity: `findSourceMatch()` (verbatim / method / none, deterministic, thresholds from eval/), `expandToPage()` (display), `exampleForRequest()` (the widened example sent with `followMethod`) |
-| `src/components/TurnControls.tsx` | v1.2: a turn's question with Edit question / Regenerate answer and the "‹ n/m ›" version navigator (`aria-disabled` at the ends so focus stays) |
+| `src/components/TurnView.tsx` | v1.9: one turn — question bubble with Edit, "From your notes" unit card, provenance runs, one-line `AnswerStatus` (+ label InfoTip), actions (Copy, Regenerate, ‹ n/m ›, Sources, Receipt popover). Loads its sources from its citations near the screen (`turnSources.ts`, `scrollRoot.ts`); the leaf wraps its answer in `#answer-area` |
 | `src/components/SourceExample.tsx` | "From your notes (page N)" / "Method from your notes" block, quoted from IndexedDB; the method block carries the arithmetic warning |
 | `eval/` | Retrieval eval (`npm run eval`): fixture source (`fixtures.ts`), generated PDFs (`fixtures/`, committed), the harness (`retrieval.eval.ts`), results (`results/`). Not part of `npm run test` |
 | `src/lib/conversation.ts` | `buildRetrievalQuery()` — blends the immediately preceding question into retrieval only, never sent to the Worker as-is (see Key Architectural Decisions). Also the conversation-tree ops over `historyDb.ts` turns: `pathTo`, `childrenOf`, `latestLeafUnder`, `historyForRequest` (answered, non-grounded turns only), `previousQuestionFor`, `docLabelsFor` |
@@ -113,7 +122,7 @@ pocketrag/
 | `public/_headers` | Cloudflare Pages response headers: the enforced CSP (defined once, under `/*`) and the other security headers — see Key Architectural Decisions (Step C) |
 | `src/workers/ortPin.ts` | The pinned ONNX Runtime version, its jsDelivr `dist/` path (must equal `_headers`' `connect-src` entry), and the recorded sha384 of each runtime file; `ortPin.test.ts` keeps all of it in step with `node_modules` and `_headers` |
 | `src/lib/diagramHeuristic.ts`, `src/lib/pageRender.ts`, `src/lib/sessionFiles.ts` | Diagram-aware Q&A (Milestone 10): lexical diagram-likely detection, on-demand page-image rendering, and the session-only (never persisted) raw-`File` cache page rendering needs |
-| `src/lib/figures.ts`, `src/lib/textLayout.ts`, `src/lib/pageView.ts`, `src/components/PageImages.tsx`, `src/components/useAnswerFigures.ts`, `src/components/CitationDialog.tsx` | v1.4: figure regions from the operator list, chunk-to-text-item ranges and highlight rectangles, local page rendering (crops, thumbnails, highlighted page), the answer card's figures, and the click-to-verify dialog |
+| `src/lib/figures.ts`, `src/lib/textLayout.ts`, `src/lib/pageView.ts`, `src/components/PageImages.tsx`, `src/components/useAnswerFigures.ts`, `src/components/SourcePanel.tsx` | v1.4: figure regions from the operator list, chunk-to-text-item ranges and highlight rectangles, local page rendering (crops, thumbnails, highlighted page), the answer's figures, and click-to-verify (v1.9: the source panel replaced the modal dialog) |
 | `src/lib/diagramImageSetting.ts`, `src/lib/webSearchSetting.ts`, `src/lib/landingVisitSetting.ts` | Opt-in localStorage flags (diagram image sending, Gemini web-search grounding, landing-page-seen) — all default OFF/unset, same read-once-at-mount pattern |
 | `src/lib/ocrRequest.ts` | Client-side call to the Worker's `/ocr` endpoint for Notes-tab transcription |
 | `src/lib/pdfExport.ts` | `buildConversationPdf()` — jsPDF conversation export with real manual page-break logic (`ensureSpace()`) |
@@ -1078,6 +1087,36 @@ Milestone 2 swapped in the real tokenizer. IndexedDB reads/writes happen on the
   `truncated` (Gemini `MAX_TOKENS`, OpenAI `length`, Anthropic `max_tokens`) and the UI says so.
 - **Documents DB upgrade blocked by another tab** now reaches the storage banner ("Close other
   PocketRAG tabs to finish updating") and clears when the upgrade completes.
+
+### v1.9 (Phase 13a): app shell
+- **One flow, many panes.** `useAskFlow` (the v1.8 QueryPanel logic, moved unchanged and proven by
+  an identical step-b run) is called once in `AppShell`; ChatThread, Composer, SourcePanel and
+  Settings read the same object. Layout-only state (sidebar, drawer, settings, source panel) is
+  in `uiStore`; the scope is library state (`documentStore.scopeIds`, empty = all documents; turns
+  still record `scope: 'document' | 'all'`, so the history schema didn't change).
+- **Every turn rendered; media lazy.** A turn rebuilds its passages and units from its stored
+  citations (each carries its `unitId`) only within ~900px of the thread's visible part
+  (IntersectionObserver rooted at the scroll container). Crops and figures go through
+  `bitmapCache.ts`; off-screen turns release them, and their canvases keep 1/32 of the pixels at
+  the same aspect (width/height attributes, not styles), so layout doesn't move. No kept PDF: the
+  unit's text and one line with "Choose … again".
+- **Live regions stay put.** The answer start/end and version-change regions are in
+  `ThreadLiveRegions`; this session's live failure is in an always-mounted region after the leaf
+  (`LiveFailure`), so a new turn never mounts its own region with the error already in it.
+- **Settings is a stay-mounted modal `<dialog>`.** Unmounting it would drop the BYOK key (local
+  state only). Failure-banner actions open it with `flushSync` + a layout effect, so the key field
+  is focusable when ByokPanel moves focus there.
+- **Documents and Notes unified.** Retrieval already pooled them; the tab only switched upload UI.
+  The trust boundary is the per-file OCR consent in "Add documents", and each row says
+  "Notes · OCR". Removed from the main UI: the Backend badge (About), the keep-PDF block (Privacy),
+  web search / page image / Check book answers (flags off, the features don't run).
+- **No inline styles anywhere.** Auto-grow textarea (`.grow-wrap`), popovers positioned in CSS under
+  their trigger (no top layer, no computed coordinates), sheet height `max-h-[85dvh]`.
+- **Tokens.** `--pr-*` CSS variables (light, and dark under `prefers-color-scheme`) behind
+  `@theme inline` utilities (`bg-canvas`, `text-fg`, `text-muted`, `border-line`, `border-line-strong`,
+  `text-accent`, …). `line` is a decorative divider; `line-strong` bounds controls (≥ 3:1).
+  Provenance is told by rule style + chip words: NOTES solid accent, METHOD solid amber, AI dashed,
+  UNCITED dotted.
 
 ## Environment Variables Required
 ```bash

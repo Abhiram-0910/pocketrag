@@ -83,7 +83,7 @@ export function AnswerFigures({ state, titleFor }: { state: (FiguresState & { re
   if (!state || (state.figures.length === 0 && state.missing.length === 0)) return null
   const documents = useDocumentStore.getState().documents
   return (
-    <section aria-label="Figures from your documents" data-answer-figures className="space-y-2">
+    <div role="group" aria-label="Figures from your documents" data-answer-figures className="space-y-2">
       {state.figures.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2">
           {state.figures.map((f, i) => {
@@ -107,6 +107,6 @@ export function AnswerFigures({ state, titleFor }: { state: (FiguresState & { re
           <ChooseFileAgain documentId={id} fileName={titleFor(id)} note={documents.find((d) => d.id === id)?.source === 'note'} />
         </p>
       ))}
-    </section>
+    </div>
   )
 }

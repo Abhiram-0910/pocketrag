@@ -6,7 +6,7 @@ Claude reads this at the START of every new session to understand what happened 
 ---
 
 ## Project State
-**Last updated:** 2026-12-06 (v1.8.0, Session 51; the summary below predates v1.1 — see Sessions 43-51)
+**Last updated:** 2026-12-10 (v1.9.0 in progress, Session 52 — see its Resume here; v1.8.0 is deployed; the summary below predates v1.1 — see Sessions 43-51)
 **Current branch:** master (through Session 28's BYOK-Gemini model-default fix —
 see below)
 **Remote:** `github.com/Abhiram-0910/pocketrag` (private) — pushed through this
@@ -5153,6 +5153,82 @@ step (flash-lite has dropped citations before).
 **Unverified:** Firefox / Safari / real-phone MathML rendering (Chromium desktop + Pixel 7
 emulation only; Firefox ran the key canaries only); Anthropic/Grok/OpenRouter with the new flags
 (canaries mock them; no live BYOK call).
+
+---
+
+### Session 52 — 2026-12-07..10 (Claude Code) — Phase 13a (v1.9.0): app shell — IN PROGRESS, paused by the user
+
+**Status: code done and committed locally; NOT tagged, NOT pushed, NOT deployed.** The user paused
+the session and will paste the same Phase 13a prompt again: **continue from "Resume here", do not
+restart.** Step 0 design notes were sent; steps 1-7 are implemented.
+
+**Commits (local master):** `def9060` step 1 (QueryPanel split; step-b output byte-identical to
+v1.8.0), `7853716` steps 2-6 (shell, thread, composer, source panel, sidebar, settings — one commit
+because every pane depends on the shared shell/tokens/primitives; deviation), `142fcdb` step 7
+(tokens everywhere, `src/lib/contrast.test.ts`), then the WIP commit for this pause (e2e migration,
+step-n acceptance script, source-panel unit-text highlight, axe fixes, docs drafts).
+
+**Deviations so far:** steps 2-6 in one commit; tokens introduced in step 2 (finalised by measurement
+in step 7); no settingsStore (deviceOnly/aiFill stay in useAskFlow, shared via the flow object);
+top-bar Export calls the existing working PDF export instead of a stub; "Receipts history" =
+per-turn summary list in Settings › Privacy (full receipts stay on each turn's Receipt popover);
+Settings › Answers "model" shows the active model (picking stays in Your API key); shared-tier terms
+line in Your API key stays visible (a disclosure, not an explanation); screenshots: empty state
+light only (thread/source/settings light + dark at 1440/1024/768/390).
+
+**Gate results on the last build (`index-DrEepEof.js`, CSS `index-Dna-ZFqj.css`):**
+- frontend vitest 582/582 (was 578), Worker 799/799 (Worker untouched: `git diff 99c715c -- worker/`
+  empty); tsc root + worker 0; oxlint 0 warnings; header diff vs 6158529 empty; gitleaks clean;
+  npm audit 0/0 (root, worker).
+- step-n (new, `e2e/step-n-shell.cjs`, production headers, mocked answers): **19/19** — 3 turns in
+  order, turn-1 crops/figures drawn after turn 3 (5 canvases), citation → panel PDF page 18 with
+  highlight, sheet 674/844px at 390, Esc returns focus to the citation, composer sticky at 390 with
+  keyboard emulated (844 → 420), Shift+Enter, Stop, axe 0 serious/critical on 6 states (empty,
+  thread, source panel, settings, mobile thread, dark thread; 1 moderate heading-order on mobile was
+  then fixed by making the unit title an h2 — re-run to confirm), keyboard-only New chat → ask →
+  cite → settings → close, typing in a 20-turn thread p50 18-20 / p95 33 / max 35 ms
+  (keydown → second rAF), 0 long tasks while streaming, 0 CSP, 0 page errors, 0 inline styles.
+- step-l-reading (local Worker :8787 + build on :5173): 16/16. step-m (local Worker, dev key, no
+  production calls): 31/31 incl. mobile.
+- step-c: Firefox 17/17, 29/29 requests reconciled, 0 unexpected CSP. Chromium 16/17 on the last run
+  (29/29, 0 CSP) — the failing flow must be read from the log (earlier failure "after New: focus on
+  BUTTON" was fixed by focusing the composer synchronously; the previous Chromium run was 17/17).
+- step-k: Chromium and Firefox 12/12, 0 canary hits (33 / 32 surfaces), 1 expected widget-style CSP
+  report in Chromium.
+- step-b: 35 scenarios; failures = the 4 "worked numbers / worked exact" checks (also failing on
+  v1.8.0 — v1.8 instant/unit routing preempts the v1.1 verbatim path on that fixture) + "figures
+  scan: " (empty figure kinds for the scanned page; investigate — test race or real). Before v1.9
+  step-b crashed at reindexOutdated (documents DB is v2 since v1.7; the e2e opened v1) so branching,
+  streaming, figures and v15 hadn't run since v1.7; they run now and branching/streaming pass.
+- Bundle vs v1.8.0: JS 1,581,101 → 1,663,355 B (gzip 481,579 → 503,109, +21.5 kB); CSS 35,764 →
+  38,411 B (gzip 7,626 → 8,201).
+- Contrast (all pass; lowest UI: line-strong 3.36:1 light on sidebar, 3.21:1 dark on surface).
+  Table: `CONTRAST_TABLE=1 npx vitest run src/lib/contrast.test.ts --reporter=verbose`.
+
+**Resume here (in order):**
+1. Read the final logs if still present (scratchpad `.../scratchpad/final/`), else re-run:
+   `npm run build`; `worker/node_modules/.bin/wrangler pages dev dist --port 8788
+   --compatibility-date=2026-07-29 &`; `npx vite preview --port 4173 &`.
+2. step-c Chromium: find the 1 failing flow and fix. step-b: investigate "figures scan" (the figures
+   ask now waits for the request and `#answer-area [data-answer-text]`; check `figureKinds()` timing /
+   whether the scan figure renders for page 4 of figures-notes.pdf). Leave the 4 worked checks as
+   pre-existing (documented in TODO) unless quick.
+3. Re-run step-n once more (axe-core is installed with `--no-save` in node_modules; run with
+   `AXE=$PWD/node_modules/axe-core/axe.min.js`), then `npm uninstall axe-core` / `npx npm@11 prune`
+   and confirm package.json + lock unchanged.
+4. Gates again (vitest ×2, tsc ×2, oxlint, header diff, gitleaks, npm audit), then commit, tag
+   `v1.9.0`, push master + tag.
+5. Deploy Pages only (Worker unchanged): `npx wrangler pages deploy dist --project-name=pocketrag
+   --branch=main`; record previous (`49072ce3`) and new ids; production checks (CSP byte-identical,
+   headers, 0 CSP console errors, overflow 360/1280); production smoke with ≤ 5 shared-tier calls
+   (user's limit).
+6. Finish this entry (deploy ids, final numbers), TODO v1.9.0 boxes, ARCHITECTURE (already drafted),
+   `rtk gain`, final report: deviations (above), acceptance table, files, not done, unverified.
+
+**Not done / limits:** Phase 13b items (export redesign, landing, empty states, Try asking chips);
+feature flags `WEB_SEARCH_UI` / `PAGE_IMAGE_UI` / `VERIFY_UI` off pending a decision; no thread
+virtualisation; Safari/real phone unverified; live BYOK through the local Worker used its dev key
+(`worker/.dev.vars`), not a separate user BYOK key.
 
 ---
 

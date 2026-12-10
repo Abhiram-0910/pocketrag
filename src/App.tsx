@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { flushSync } from 'react-dom'
 import { ByokPanel, type ByokPanelHandle } from './components/ByokPanel'
 import { LandingPage } from './components/LandingPage'
 import { TopBar } from './components/TopBar'
@@ -174,7 +175,7 @@ function AppShell({
   const f = useAskFlow(keyConfig)
   const onFailureAction = (action: FailureAction) => {
     // Key, model and own-key actions live in the API key section of Settings.
-    useUiStore.getState().setSettingsOpen(true)
+    flushSync(() => useUiStore.getState().setSettingsOpen(true))
     byokPanel.current?.handleFailureAction(action)
   }
   return (

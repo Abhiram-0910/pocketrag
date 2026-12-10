@@ -79,7 +79,7 @@ function UnitCard({
           <p className="text-xs text-muted">
             {role} · {KIND_LABEL[unit.kind]}
           </p>
-          <h3 className="text-sm font-medium break-words text-fg">{unit.title}</h3>
+          <h2 className="text-sm font-medium break-words text-fg">{unit.title}</h2>
           <p className="text-xs text-muted">
             {fileName} · {unitPages(unit)}
           </p>
@@ -144,7 +144,7 @@ export function MatchedUnit({
   const partner = partnerOf(ctx)
   const linked = partner && top.linkedUnitId === partner.id
   return (
-    <section aria-label="From your notes" className="space-y-2" data-matched-unit>
+    <div role="group" aria-label="From your notes" className="space-y-2" data-matched-unit>
       <p className="text-xs font-medium text-muted">From your notes</p>
       <UnitCard unit={top} role="Best match" fileName={titleFor(top.documentId)} note={isNote(top.documentId)} active={active} onOpenPage={onOpenPage} />
       {partner && (
@@ -157,6 +157,6 @@ export function MatchedUnit({
           onOpenPage={onOpenPage}
         />
       )}
-    </section>
+    </div>
   )
 }

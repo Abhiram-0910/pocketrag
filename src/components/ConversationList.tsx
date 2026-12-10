@@ -30,7 +30,8 @@ export function NewChatButton() {
       onClick={() => {
         newConversation()
         useUiStore.getState().setDrawerOpen(false)
-        requestAnimationFrame(() => document.getElementById(QUESTION_INPUT_ID)?.focus())
+        // The composer is always mounted: focus it now, not a frame later.
+        document.getElementById(QUESTION_INPUT_ID)?.focus()
       }}
     >
       <NotePencil className="size-4" aria-hidden="true" />
@@ -239,6 +240,8 @@ export function DataControls() {
   const removeDocument = useDocumentStore((s) => s.removeDocument)
   const [confirming, setConfirming] = useState<'history' | 'everything' | null>(null)
   const [message, setMessage] = useState<{ variant: 'error' | 'success'; text: string } | null>(null)
+  // After a delete the button that was pressed is gone or disabled: focus goes to the heading.
+  const headingRef = useRef<HTMLParagraphElement>(null)
   const documentsBusy = documents.some((d) => d.status !== 'ready' && d.status !== 'error')
 
   const handleDeleteHistory = async () => {
@@ -249,6 +252,7 @@ export function DataControls() {
     } catch (err) {
       setMessage({ variant: 'error', text: `Couldn't delete chat history: ${errorText(err)}` })
     }
+    headingRef.current?.focus()
   }
 
   const handleDeleteEverything = async () => {
@@ -281,6 +285,7 @@ export function DataControls() {
         ].join(' '),
       })
     }
+    headingRef.current?.focus()
   }
 
   const confirmRow = (text: string, onConfirm: () => void) => (
@@ -299,6 +304,9 @@ export function DataControls() {
 
   return (
     <div className="space-y-2">
+      <p id="your-data-heading" ref={headingRef} tabIndex={-1} className="text-sm font-medium text-fg focus:outline-none focus-visible:outline-2 focus-visible:outline-accent">
+        Your data
+      </p>
       <div className="flex flex-wrap gap-2">
         <Button
           variant="secondary"
