@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { DownloadSimple, GearSix, SidebarSimple } from '@phosphor-icons/react'
+import { DownloadSimple, FileText, GearSix, Printer, SidebarSimple } from '@phosphor-icons/react'
 import { useChatStore } from '../store/chatStore'
 import { useUiStore } from '../store/uiStore'
 import type { AskFlow } from './useAskFlow'
 import { IconButton } from './ui/Button'
+import { MenuItem, Popover } from './ui/Popover'
 
 /** The open conversation's title: a button that turns into an input to rename it. */
 function ConversationTitle() {
@@ -81,10 +82,44 @@ export function TopBar({ f }: { f: AskFlow }) {
       <div className="flex min-w-0 flex-1 items-center">
         <ConversationTitle />
       </div>
-      <IconButton label="Export as PDF" disabled={f.path.length === 0} onClick={f.handleExportPdf} className="w-auto gap-1.5 px-2 pointer-coarse:w-auto">
-        <DownloadSimple className="size-[18px]" aria-hidden="true" />
-        <span className="hidden text-sm sm:inline">Export</span>
-      </IconButton>
+      <span role="status" className="text-xs text-muted" data-export-status>
+        {f.exporting ? 'Preparing…' : ''}
+      </span>
+      <Popover
+        role="menu"
+        label="Export this conversation"
+        align="end"
+        panelClassName="w-64"
+        trigger={(props) => (
+          <IconButton label="Export" disabled={f.path.length === 0 || f.exporting} className="w-auto gap-1.5 px-2 pointer-coarse:w-auto" {...props}>
+            <DownloadSimple className="size-[18px]" aria-hidden="true" />
+            <span className="hidden text-sm sm:inline">Export</span>
+          </IconButton>
+        )}
+      >
+        {(close) => (
+          <>
+            <MenuItem
+              onSelect={() => {
+                close()
+                void f.runExport('print')
+              }}
+            >
+              <Printer className="size-4" aria-hidden="true" />
+              Print or save as PDF
+            </MenuItem>
+            <MenuItem
+              onSelect={() => {
+                close()
+                void f.runExport('markdown')
+              }}
+            >
+              <FileText className="size-4" aria-hidden="true" />
+              Download as Markdown
+            </MenuItem>
+          </>
+        )}
+      </Popover>
       <IconButton label="Settings" onClick={() => setSettingsOpen(true)}>
         <GearSix className="size-[18px]" aria-hidden="true" />
       </IconButton>

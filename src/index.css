@@ -64,7 +64,7 @@
   --pr-warn: #92400e;
   --pr-ok: #166534;
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root {
     --pr-canvas: #141413;
     --pr-surface: #1c1b1a;
@@ -127,6 +127,19 @@ time {
 .grow-wrap > textarea {
   resize: none;
   overflow-y: auto;
+}
+
+/* Paper is white in both themes (the dark tokens above are for screens). */
+@media print {
+  @page {
+    margin: 16mm;
+  }
+  :root {
+    color-scheme: light;
+  }
+  body {
+    background: #fff;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

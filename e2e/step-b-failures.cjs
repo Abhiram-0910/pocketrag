@@ -823,10 +823,8 @@ async function figures(browser, pageErrors) {
   row.receiptImageRows = await page.locator('details[data-receipt]').filter({ hasText: /page image/i }).count()
   check(row.receiptImageRows === 0, `figures: ${row.receiptImageRows} receipts mention a page image`)
 
-  // Export: the scan figure goes into the PDF.
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export as PDF' }).click()])
-  const pdfBytes = fs.readFileSync(await download.path()).toString('latin1')
-  row.export = { images: (pdfBytes.match(/\/Subtype \/Image/g) || []).length }
+  // Export: the scan figure is printed.
+  row.export = { images: ((await printView(page)).match(/<canvas/g) || []).length }
   check(row.export.images === 1, `figures export: ${row.export.images} images`)
 
   // v1.5: the PDF is kept on this device by default, so after a reload the figure comes back
@@ -1126,6 +1124,22 @@ async function modelDownloadBlocked(browser, pageErrors) {
   }
   results.push(row)
   await context.close()
+}
+
+// v2.0: the export is a print view (the browser's own dialog prints it). Stands in for the
+// dialog, so the view stays up to be read; resolves with its HTML, then closes it.
+async function printView(page) {
+  await page.evaluate(() => {
+    window.__prints = 0
+    window.print = () => window.__prints++
+  })
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  await page.getByRole('menuitem', { name: /PDF/ }).click()
+  await page.waitForFunction(() => window.__prints > 0, null, { timeout: 120_000 })
+  const html = await page.locator('[data-print-view]').evaluate((el) => el.outerHTML)
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
+  await page.locator('[data-print-view]').waitFor({ state: 'detached', timeout: 10_000 })
+  return html
 }
 
 // v1.1 worked-example fidelity, on the committed eval fixture (eval/fixtures/maths-notes.pdf):

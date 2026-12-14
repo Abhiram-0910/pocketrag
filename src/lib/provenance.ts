@@ -239,13 +239,6 @@ export const STATUS_TEXT: Record<AnswerStatus, string> = {
   device: 'Showing passages — no model asked',
 }
 
-export const LABEL_TEXT: Record<Exclude<Provenance, 'plain'>, string> = {
-  notes: 'From your notes',
-  method: "Your notes' method, your numbers",
-  ai: 'AI — not from your notes',
-  uncited: 'No source cited',
-}
-
 // "Not in the passages" replies, as worker/src/grounding.ts reads them.
 const DISCLAIMER =
   /not (?:contain|mention|include)|cannot answer|can't answer|don't know|do not know|no information|insufficient information|not (?:in|found in) the (?:passages|notes)/i
@@ -308,26 +301,6 @@ function citedSupport(own: string, ctx: ClassifyContext): string {
 function finish(paragraphs: Paragraph[], infos: (ParagraphInfo | null)[], raw: string) {
   const done = infos.filter((i): i is ParagraphInfo => i !== null)
   return { paragraphs, infos, status: answerStatus(done, raw) }
-}
-
-/** The status line for a stored turn: computed from its labels; null for a turn saved before
- * v1.8 (no labels) or an answer that wasn't kept. */
-export function turnStatusText(answer: string | null, infos: readonly ParagraphInfo[] | undefined): string | null {
-  if (answer === null || !infos) return null
-  return STATUS_TEXT[answerStatus(infos, answer)]
-}
-
-/** An answer as plain text for the export: tags removed, each labelled paragraph prefixed
- * with its label ("[From your notes] …"). Maths stays as its LaTeX source (rendering maths in
- * the PDF export is Phase 13). */
-export function labelledPlainText(answer: string, infos: readonly ParagraphInfo[] | undefined): string {
-  return splitAnswer(answer, true)
-    .map((p, i) => {
-      const text = p.runs.map((r) => r.text).join('').trim()
-      const kind = infos?.[i]?.kind
-      return kind && kind !== 'plain' ? `[${LABEL_TEXT[kind]}] ${text}` : text
-    })
-    .join('\n\n')
 }
 
 // ---------------------------------------------------------------------------------------

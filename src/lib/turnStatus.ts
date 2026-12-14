@@ -5,6 +5,7 @@ import type { UnitContext } from './units'
 
 /** The one label an answer's paragraphs carry (v2.0). Everything else is backed by the notes. */
 export const AI_LABEL = 'Written by AI'
+export const UNCHECKED_TEXT = 'Answered before v1.8: not checked against your notes'
 export const METHOD_STATUS = "Your notes' method, your numbers"
 
 const infosOf = (turn: Pick<TurnRecord, 'provenance'>, count: number): ParagraphInfo[] =>

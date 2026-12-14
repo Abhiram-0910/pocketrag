@@ -1,6 +1,6 @@
 import { CheckCircle, CircleHalf, Cpu, MagnifyingGlass, Question, type Icon } from '@phosphor-icons/react'
 import type { AnswerStatus as Status, ParagraphInfo } from '../lib/provenance'
-import { AI_LABEL, statusLine } from '../lib/turnStatus'
+import { AI_LABEL, statusLine, UNCHECKED_TEXT } from '../lib/turnStatus'
 import { InfoTip } from './ui/InfoTip'
 
 const STATUS_ICON: Record<Status | 'unchecked', Icon> = {
@@ -11,8 +11,6 @@ const STATUS_ICON: Record<Status | 'unchecked', Icon> = {
   device: MagnifyingGlass,
   unchecked: Question,
 }
-
-const UNCHECKED_TEXT = 'Answered before v1.8: not checked against your notes'
 
 /** What the one label means, and what its absence means. */
 function LabelKey() {

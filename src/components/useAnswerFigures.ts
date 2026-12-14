@@ -41,19 +41,19 @@ export function useAnswerFigures(
   const ready = turnId !== null && chunks !== null && docLabels !== undefined && (text !== null || (topUnit?.figures.length ?? 0) > 0)
   const { value, released } = useCached<FiguresState>(
     ready && active ? `figures:${key}:${text?.length ?? 0}:${chunks.length}` : null,
-    () => drawFigures(key, text, chunks ?? [], docLabels ?? [], topUnit),
+    async () => ({ key, ...(await drawFigures(text, chunks ?? [], docLabels ?? [], topUnit)) }),
     (v) => v.figures.map((f) => f.bitmap),
   )
   return value && value.key === key ? { ...value, released } : null
 }
 
-async function drawFigures(
-  key: string,
+/** What useAnswerFigures shows, drawn now (the export draws its own). */
+export async function drawFigures(
   text: string | null,
   chunks: readonly { chunk: ChunkRecord }[],
   docLabels: TurnRecord['docLabels'],
   topUnit: UnitRecord | null,
-): Promise<FiguresState> {
+): Promise<Omit<FiguresState, 'key'>> {
   const made: FigureImage[] = []
   const missing = new Set<string>()
   const unitFigures = topUnit?.figures ?? []
@@ -67,7 +67,7 @@ async function drawFigures(
         // An unreadable page: no figures for it.
       }
     }
-    return { key, figures: made, missing: [...missing] }
+    return { figures: made, missing: [...missing] }
   }
   for (const { documentId, page } of citedPages(text ?? '', docLabels)) {
     if (made.length >= MAX_FIGURES) break
@@ -93,7 +93,7 @@ async function drawFigures(
       // An unreadable page (or an image format the browser can't decode): nothing for it.
     }
   }
-  return { key, figures: made, missing: [...missing] }
+  return { figures: made, missing: [...missing] }
 }
 
 export const figureCaption = (f: FigureImage, fileName: string) =>

@@ -126,7 +126,7 @@ Milestone 16 retest):
   card as it appears, at most two per answer. Found from the PDF's own drawing commands
   (images and drawn shapes), with no model and no network; if a figure can't be isolated,
   the whole page is shown, labelled "figure not isolated". Scanned pages and notes are shown
-  whole. Included in the PDF export
+  whole. Included in the export
 - Click-to-verify: a citation such as "(Doc 1, page 3)" opens that page with the cited
   passage highlighted, from pdf.js's text positions. Drawn in your browser; nothing is sent
 - **Maths read as written (v1.5):** text is rebuilt from pdf.js's item positions before
@@ -157,7 +157,9 @@ Milestone 16 retest):
 - **First-run download notice (v1.5):** before the first model download, the app says how
   big it is (about 159 MB once, plus about 16.5 MB for the reranker on the first English
   question). Not shown once the model is cached
-- Export a conversation as a PDF
+- Export a whole conversation: print it or save it as PDF from the browser's own dialog (maths
+  and every script as on screen, each figure under its question, AI-written text marked, and
+  what was sent at the end), or download it as Markdown
 - Receipts: every answer lists each request that carried your data — where it went,
   what it carried (question, passage and turn counts, never the text itself), its size
   and outcome, retries included — saved with the answer; a "This session" list covers

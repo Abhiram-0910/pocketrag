@@ -38,7 +38,7 @@ pocketrag/
 │   │                          # sanitizeHtml.ts), UX state
 │   │                          # (errorTaxonomy.ts, queryScope.ts, diagramHeuristic.ts,
 │   │                          # diagramImageSetting.ts, webSearchSetting.ts,
-│   │                          # landingVisitSetting.ts), export (pdfExport.ts)
+│   │                          # landingVisitSetting.ts), export (exportConversation.ts)
 │   ├── store/                # documentStore.ts, chatStore.ts (Zustand)
 │   └── workers/              # embedding.worker.ts, backend.ts, embedding.types.ts,
 │                              # ortPin.ts (pinned ONNX Runtime version + jsDelivr path)
@@ -125,7 +125,7 @@ pocketrag/
 | `src/lib/figures.ts`, `src/lib/textLayout.ts`, `src/lib/pageView.ts`, `src/components/PageImages.tsx`, `src/components/useAnswerFigures.ts`, `src/components/SourcePanel.tsx` | v1.4: figure regions from the operator list, chunk-to-text-item ranges and highlight rectangles, local page rendering (crops, thumbnails, highlighted page), the answer's figures, and click-to-verify (v1.9: the source panel replaced the modal dialog) |
 | `src/lib/diagramImageSetting.ts`, `src/lib/webSearchSetting.ts`, `src/lib/landingVisitSetting.ts` | Opt-in localStorage flags (diagram image sending, Gemini web-search grounding, landing-page-seen) — all default OFF/unset, same read-once-at-mount pattern |
 | `src/lib/ocrRequest.ts` | Client-side call to the Worker's `/ocr` endpoint for Notes-tab transcription |
-| `src/lib/pdfExport.ts` | `buildConversationPdf()` — jsPDF conversation export with real manual page-break logic (`ensureSpace()`) |
+| `src/lib/exportConversation.ts` | v2.0 export: `collectExport()` gathers the whole conversation (status lines, every crop, sources, what was sent), `PrintView.tsx` lays it out for `window.print()`, `exportMarkdown()` writes the text-only file |
 | `src/lib/sanitizeHtml.ts` | DOMPurify wrapper for Gemini grounding's `searchEntryPointHtml` before it reaches `dangerouslySetInnerHTML` (Session 27 security fix) |
 | `worker/src/index.ts` | Request router: `POST /answer`, `POST /models`, `POST /ocr` — CORS → rate limit → validate → dispatch to the selected provider → groundedness check (answer only) → JSON response |
 | `worker/src/validate.ts` | Caps chunk count (5), per-chunk text length (2000 chars), history/doc-label array sizes, and OCR file size/MIME type server-side; pattern-checks BYOK `apiKey` (`API_KEY_PATTERN`) and `model` (`GEMINI_MODEL_PATTERN` / `MODEL_PATTERN`, `..` rejected for all) — never trusts the client |

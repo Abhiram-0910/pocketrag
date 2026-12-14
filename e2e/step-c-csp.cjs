@@ -49,6 +49,22 @@ const REAL_PDF = process.env.REAL_PDF || '/usr/share/doc/shared-mime-info/shared
 const ORT_CDN = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@'
 const CORS = { 'Access-Control-Allow-Origin': APP, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' }
 
+// v2.0: the export is a print view (the browser's own dialog prints it). Stands in for the
+// dialog, so the view stays up to be read; resolves with its HTML, then closes it.
+async function printView(page) {
+  await page.evaluate(() => {
+    window.__prints = 0
+    window.print = () => window.__prints++
+  })
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  await page.getByRole('menuitem', { name: /PDF/ }).click()
+  await page.waitForFunction(() => window.__prints > 0, null, { timeout: 120_000 })
+  const html = await page.locator('[data-print-view]').evaluate((el) => el.outerHTML)
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
+  await page.locator('[data-print-view]').waitFor({ state: 'detached', timeout: 10_000 })
+  return html
+}
+
 function textPdf(pages) {
   const objs = ['<< /Type /Catalog /Pages 2 0 R >>', null, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
   const kids = []
@@ -251,12 +267,16 @@ async function main() {
     const sent = answerBodies.filter((b) => b.phase === 'diagram question (no image sent)')
     if (sent.some((b) => b.hasImage)) throw new Error('a page image was sent')
   })
-  await flow('PDF export', async () => {
+  await flow('export: print view and Markdown', async () => {
+    const html = await printView(page)
     const [download] = await Promise.all([
       page.waitForEvent('download', { timeout: 30_000 }),
-      page.getByRole('button', { name: 'Export as PDF' }).click(),
+      (async () => {
+        await page.getByRole('button', { name: 'Export', exact: true }).click()
+        await page.getByRole('menuitem', { name: /Markdown/ }).click()
+      })(),
     ])
-    return { file: download.suggestedFilename() }
+    return { printedTurns: (html.match(/data-print-turn/g) || []).length, file: download.suggestedFilename() }
   })
   // v1.4: the figure next to the cited text is cut from the
   // page and the citation opens the highlighted page, all drawn locally: no request in this

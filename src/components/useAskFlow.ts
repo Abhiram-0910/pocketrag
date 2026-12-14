@@ -7,13 +7,14 @@ import { hybridRankChunks, type ScoredChunk } from '../lib/retrieval'
 import { type RerankScore } from '../lib/reranker'
 import { shouldRerank } from '../lib/searchModels'
 import { buildIdf, exampleForRequest, findInstantUnit, findSourceMatch, isUnitMethod, type SourceMatch } from '../lib/sourceMatch'
-import { analyseAnswer, assignDocLabels, labelledPlainText, neutralizePassage, STATUS_TEXT, turnStatusText, type ClassifyContext } from '../lib/provenance'
+import { analyseAnswer, assignDocLabels, neutralizePassage, type ClassifyContext } from '../lib/provenance'
 import { getAiFill, setAiFill } from '../lib/answerSettings'
 import type { RerankCandidate } from '../workers/embedding.types'
 import { STREAM_CUT_MESSAGE, attemptAnswer, fetchAnswerFromWorker, type KeyConfig } from '../lib/answerRequest'
 import { buildRetrievalQuery, pathTo, previousQuestionFor } from '../lib/conversation'
 import { getDeviceOnly, setDeviceOnly } from '../lib/deviceOnlySetting'
-import { buildConversationPdf, type ExportSource } from '../lib/pdfExport'
+import { closeExport, collectExport, exportFileName, exportMarkdown, type ExportData } from '../lib/exportConversation'
+import { notesBackedText } from '../lib/turnStatus'
 import { readyInScope } from '../lib/queryScope'
 import { classify, classifyEmbeddingError, type TaxonomyResult } from '../lib/errorTaxonomy'
 import { failureAction, type FailureAction } from '../lib/apiError'
@@ -22,7 +23,7 @@ import { useRetryCountdown } from './useRetryCountdown'
 import type { TurnRecord } from '../lib/historyDb'
 import { useDocumentStore } from '../store/documentStore'
 import { useChatStore, type HistoryStorageState, type TurnKey, type TurnRequestContext } from '../store/chatStore'
-import { figureCaption, useAnswerFigures } from './useAnswerFigures'
+import { drawFigures } from './useAnswerFigures'
 import { useUiStore } from '../store/uiStore'
 
 const TOP_K = 3
@@ -234,19 +235,6 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
     }
   }, [leafSources])
   const leafUnits = unitCtx !== null && unitCtx.turnId === leaf?.id ? unitCtx.ctx : null
-  const topUnit = leafUnits?.hits[0]?.unit ?? null
-  // v1.7: a matched unit is shown as crops of the page (UnitView.tsx); the v1.1 verbatim and
-  // worked-example text blocks would dump the same page as text, so they step aside.
-  const unitShown = topUnit !== null && topUnit.kind !== 'toc'
-
-  // v1.4 point 2: the leaf answer's figures, cut from the user's own pages in this browser.
-  const leafText = leaf?.status === 'answered' ? leaf.answer : null
-  const figures = useAnswerFigures(
-    leaf?.status === 'answered' || leaf?.status === 'local' ? leaf : null,
-    leafText,
-    leafSources?.chunks ?? null,
-    topUnit && topUnit.kind !== 'toc' ? topUnit : null,
-  )
 
   // v1.7: a unit crop opens its whole page, with this turn's passages there highlighted.
   // v1.9: in the source panel, for any turn of the thread.
@@ -716,47 +704,42 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
     queryInputRef.current?.focus()
   }, [newConversation])
 
-  // Exports the active path's answered turns, in order, plus the leaf's Sources (the
-  // only turn whose chunks are loaded — see pdfExport.ts).
-  const handleExportPdf = useCallback(() => {
-    const exportSources: ExportSource[] = (leafSources?.chunks ?? []).map(({ chunk, score }) => ({
-      documentId: chunk.documentId,
-      page: chunk.page,
-      score,
-      text: chunk.text,
-    }))
-    const exportTurns = path
-      .filter((t) => t.status === 'answered' || (t.status === 'local' && t.instantUnitId))
-      .map((t) => {
-        // v1.8: the status line and each paragraph's label go into the export too.
-        if (t.status === 'local') {
-          return { question: t.question, answer: 'The matching part of your notes was shown (no model was asked).', statusText: STATUS_TEXT.notes, docLabels: t.docLabels }
-        }
-        const answer = t.answer
-        return {
-          question: t.question,
-          answer: answer === null ? null : labelledPlainText(answer, t.provenance),
-          statusText: turnStatusText(answer, t.provenance),
-          docLabels: t.docLabels,
-        }
-      })
-    // The leaf's figures (v1.4), as JPEGs drawn from the bitmaps on screen.
-    const exportFigures = (figures?.figures ?? []).flatMap((f) => {
-      const canvas = document.createElement('canvas')
-      canvas.width = f.bitmap.width
-      canvas.height = f.bitmap.height
-      const ctx = canvas.getContext('2d')
-      if (!ctx || canvas.width === 0) return []
-      ctx.fillStyle = '#fff'
-      ctx.fillRect(0, 0, canvas.width, canvas.height)
-      ctx.drawImage(f.bitmap, 0, 0)
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.85)
-      canvas.width = 0
-      canvas.height = 0
-      return [{ dataUrl, width: f.bitmap.width, height: f.bitmap.height, caption: figureCaption(f, titleFor(f.documentId)) }]
-    })
-    buildConversationPdf(exportTurns, exportSources, titleFor, new Date(), exportFigures).save('pocketrag-conversation.pdf')
-  }, [leafSources, path, titleFor, figures])
+  // v2.0 export: the whole open conversation, gathered first (its crops are drawn from the
+  // user's PDFs), then printed by the browser or saved as Markdown.
+  const [exporting, setExporting] = useState(false)
+  const [printData, setPrintData] = useState<ExportData | null>(null)
+  const runExport = useCallback(
+    async (kind: 'print' | 'markdown') => {
+      if (exporting || path.length === 0) return
+      setExporting(true)
+      setError(null)
+      try {
+        const { conversations, activeConversationId } = useChatStore.getState()
+        const title = conversations.find((c) => c.id === activeConversationId)?.title ?? 'PocketRAG conversation'
+        const data = await collectExport(path, title, useDocumentStore.getState().documents, {
+          draw: kind === 'print',
+          drawCited: (turn, chunks) => drawFigures(notesBackedText(turn), chunks.map((chunk) => ({ chunk })), turn.docLabels, null),
+        })
+        if (kind === 'print') return setPrintData(data) // PrintView prints it, then endPrint
+        const url = URL.createObjectURL(new Blob([exportMarkdown(data)], { type: 'text/markdown' }))
+        const a = document.createElement('a')
+        a.href = url
+        a.download = `${exportFileName(title)}.md`
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(url), 10_000)
+        closeExport(data)
+      } catch {
+        setError("Couldn't prepare the export. Please try again.")
+      }
+      setExporting(false)
+    },
+    [exporting, path],
+  )
+  const endPrint = useCallback(() => {
+    if (printData) closeExport(printData)
+    setPrintData(null)
+    setExporting(false)
+  }, [printData])
 
   const liveError = answerError !== null && answerError.turnId === leaf?.id ? answerError : null
   const answerAction = liveError?.action ?? null
@@ -797,8 +780,8 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
     deviceOnly, setDeviceOnlyState, aiFill, setAiFillState, liveProv,
     documents, turns, storage,
     path, leaf, pastTurns, isLive, leafSources, hasReadyDoc, canQuery, titleFor, sourceFor,
-    leafUnits, unitShown, figures, openUnitPage, citeHandler, handleSubmit, branchNote, handleEdit, handleRegenerate,
-    handleNavigate, handleRetry, handleExplain, handleAskAgain, handleNewConversation, handleExportPdf,
+    leafUnits, openUnitPage, citeHandler, handleSubmit, branchNote, handleEdit, handleRegenerate,
+    handleNavigate, handleRetry, handleExplain, handleAskAgain, handleNewConversation, runExport, endPrint, exporting, printData,
     liveError, answerAction, liveTiming, countdown, retryReady, liveCopy, offerOwnKey, leafTimedOut, placeholder,
   }
 }

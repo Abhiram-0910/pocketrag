@@ -11,6 +11,7 @@ import { SourcePanel } from './components/SourcePanel'
 import { useAskFlow } from './components/useAskFlow'
 import type { FailureAction } from './lib/apiError'
 import { useUiStore } from './store/uiStore'
+import { PrintView } from './components/PrintView'
 import { PrivacyPage } from './components/PrivacyPage'
 import { REPO_URL } from './lib/privacyFacts'
 import { getAllDocuments } from './lib/db'
@@ -179,25 +180,28 @@ function AppShell({
     byokPanel.current?.handleFailureAction(action)
   }
   return (
-    <div hidden={hidden} className="flex h-dvh flex-col overflow-hidden bg-canvas text-fg">
-      <TopBar f={f} />
-      <div className="relative flex min-h-0 flex-1">
-        <Sidebar />
-        <main aria-label="Conversation" className="flex min-w-0 flex-1 flex-col">
-          <ThreadScroller f={f}>
-            <ThreadLiveRegions f={f} />
-            <ChatThread f={f} onFailureAction={onFailureAction} />
-          </ThreadScroller>
-          <div className="shrink-0 bg-canvas pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <div className="mx-auto w-full max-w-[720px] px-4 sm:px-6">
-              <Composer f={f} />
+    <>
+      <div hidden={hidden} className={`flex h-dvh flex-col overflow-hidden bg-canvas text-fg ${f.printData ? 'print:hidden' : ''}`}>
+        <TopBar f={f} />
+        <div className="relative flex min-h-0 flex-1">
+          <Sidebar />
+          <main aria-label="Conversation" className="flex min-w-0 flex-1 flex-col">
+            <ThreadScroller f={f}>
+              <ThreadLiveRegions f={f} />
+              <ChatThread f={f} onFailureAction={onFailureAction} />
+            </ThreadScroller>
+            <div className="shrink-0 bg-canvas pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+              <div className="mx-auto w-full max-w-[720px] px-4 sm:px-6">
+                <Composer f={f} />
+              </div>
             </div>
-          </div>
-        </main>
-        <SourcePanel f={f} />
+          </main>
+          <SourcePanel f={f} />
+        </div>
+        <SettingsDrawer f={f} byok={byok} />
       </div>
-      <SettingsDrawer f={f} byok={byok} />
-    </div>
+      {f.printData && <PrintView data={f.printData} onDone={f.endPrint} />}
+    </>
   )
 }
 
