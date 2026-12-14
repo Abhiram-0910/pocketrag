@@ -10,6 +10,7 @@ import { getKeepPdf } from '../lib/keepPdfSetting'
 import { ChooseFileAgain } from './PageImages'
 import { readPageWithOcr } from '../lib/pageOcr'
 import { useDocumentStore, type DocEntry } from '../store/documentStore'
+import { statusText } from '../lib/labels'
 import { StatusBanner } from './ui/StatusBanner'
 import { formatBytes } from '../lib/receipts'
 import { Button } from './ui/Button'
@@ -26,34 +27,6 @@ const NOT_KEPT: Record<'off' | 'too-large' | 'quota' | 'error' | 'removed', stri
 const needsReread = (doc: DocEntry) => doc.source === 'document' && doc.status === 'ready' && (doc.structure ?? 0) < STRUCTURE_VERSION
 
 /** One-line status for a document row. */
-function statusText(doc: DocEntry): string {
-  switch (doc.status) {
-    case 'queued':
-      return 'Queued'
-    case 'extracting-text':
-      return 'Reading text…'
-    case 'ocr-uploading':
-      return 'Preparing…'
-    case 'ocr-processing':
-      return 'Reading with OCR — larger scans can take a minute…'
-    case 'loading-model':
-      return 'Loading the search model…'
-    case 'embedding':
-      return doc.embedProgress ? `Indexing ${doc.embedProgress.done}/${doc.embedProgress.total}` : 'Indexing…'
-    case 'reindexing':
-      return doc.embedProgress ? `Updating search index ${doc.embedProgress.done}/${doc.embedProgress.total}` : 'Updating search index (one time)…'
-    case 'reextracting':
-      return doc.embedProgress ? `Re-reading for maths ${doc.embedProgress.done}/${doc.embedProgress.total}` : 'Re-reading the PDF (one time)…'
-    case 'ready': {
-      const pages = doc.pageLabels?.length
-      const size = pages ? `${pages} page${pages === 1 ? '' : 's'}` : `${doc.chunkCount} passage${doc.chunkCount === 1 ? '' : 's'}`
-      return doc.source === 'note' ? `Notes · OCR · ${size}` : size
-    }
-    case 'error':
-      return doc.error ?? 'Failed'
-  }
-}
-
 /** "Re-read for better results": a document read before v1.7 works on short passages only. */
 function RereadPanel({ doc, onDone }: { doc: DocEntry; onDone: () => void }) {
   useSyncExternalStore(subscribeSessionFiles, sessionFilesVersion)

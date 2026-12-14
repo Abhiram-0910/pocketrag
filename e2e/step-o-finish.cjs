@@ -58,7 +58,7 @@ async function main() {
 
   const upload = async (file) => {
     const row = page.locator('li[data-document]', { hasText: file })
-    if (!(await row.count())) await page.setInputFiles('input[type="file"][accept="application/pdf"]', path.join(FIX, file))
+    if (!(await row.count())) await page.setInputFiles('dialog[data-add-documents] input[type="file"][accept="application/pdf"]', path.join(FIX, file))
     await page.waitForFunction((n) => [...document.querySelectorAll('li[data-document]')].some((li) => li.textContent.includes(n) && li.querySelector('[aria-label^="Options for"]')), file, { timeout: 900_000 })
   }
   const scopeTo = async (file) => {
@@ -107,6 +107,9 @@ async function main() {
   await upload('math.pdf')
 
   if (!ONLY || ONLY === 'export') await exportPart(ctx)
+  if (!ONLY || ONLY === 'chips') await chipsPart(ctx)
+  if (!ONLY || ONLY === 'shots') await shotsPart(ctx)
+  if (!ONLY || ONLY === 'landing') await landingPart()
 
   check('0 CSP console errors', csp.length === 0, csp.join(' | '))
   check('0 page errors', errors.length === 0, errors.join(' | '))
@@ -206,6 +209,114 @@ async function exportPart({ page, scopeTo, ask, latestTurns, exportAs }) {
   check('export Markdown: maths as LaTeX source', /\$[^$]*\\frac|\$[^$]+\$/.test(md), md.slice(0, 600))
   check('export Markdown: no tags, no scores, no images', !/<\/?ai>|\bscore\b|!\[/.test(md))
   check('export Markdown: file name', /^[\p{L}\p{N}-]+\.md$/u.test(download.suggestedFilename()), download.suggestedFilename())
+}
+
+// "Try asking": from the stored units, with no request at all; clicking one asks it.
+async function chipsPart({ page, scopeTo, settled, latestTurns }) {
+  const sent = []
+  const onRequest = (r) => sent.push(r.url())
+  const units = await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const r = indexedDB.open('pocketrag')
+        r.onsuccess = () => {
+          const all = r.result.transaction('units').objectStore('units').getAll()
+          all.onsuccess = () => resolve(all.result.map((u) => `${u.title} ${u.parts.map((p) => p.text).join(' ')}`.replace(/\s+/g, ' ')))
+        }
+      }),
+  )
+  await page.getByRole('button', { name: 'New chat' }).first().click()
+  page.on('request', onRequest)
+  for (const doc of ['ids.pdf', 'math.pdf', null]) {
+    if (doc) await scopeTo(doc)
+    else {
+      await page.locator('[data-scope-chip]').click()
+      await page.getByRole('checkbox', { name: 'All documents' }).check()
+      await page.keyboard.press('Escape')
+    }
+    await page.waitForTimeout(800)
+    const chips = await page.locator('[data-try-asking] button').allTextContents()
+    console.log(`chips ${doc ?? 'all documents'}:`, JSON.stringify(chips))
+    check(`chips: 1 to 4 for ${doc ?? 'all documents'}`, chips.length > 0 && chips.length <= 4)
+    check(`chips: each is the document's own text (${doc ?? 'all documents'})`, chips.every((c) => units.some((u) => u.replace(/ ([.?])/g, '$1').includes(c.replace(/ ([.?])/g, '$1')))), JSON.stringify(chips))
+  }
+  page.off('request', onRequest)
+  check('chips: 0 network calls', sent.length === 0, sent.join(' '))
+  const first = page.locator('[data-try-asking] button').first()
+  const text = await first.textContent()
+  await first.click()
+  await page.waitForFunction(() => document.querySelectorAll('[data-turn]').length === 1, null, { timeout: 120_000 })
+  await settled()
+  check('chips: clicking one asks it', (await latestTurns()).at(-1).question === text, text)
+}
+
+async function bothSchemes(page, name) {
+  for (const colorScheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme })
+    await page.waitForTimeout(250)
+    await page.screenshot({ path: path.join(OUT, `${name}-${colorScheme}.png`), fullPage: name === 'landing' || name === 'export' })
+  }
+  await page.emulateMedia({ colorScheme: 'light' })
+}
+
+// The thread with an AI block and the export preview, light and dark.
+async function shotsPart({ page, exportAs }) {
+  await page.locator('[data-conversation], nav li button', { hasText: QUESTIONS[0].q.slice(0, 20) }).last().click()
+  await page.waitForFunction((n) => document.querySelectorAll('[data-turn]').length === n, QUESTIONS.length)
+  const block = page.locator('[data-ai-block]').first()
+  await block.waitFor({ timeout: 30_000 })
+  check('labels: one chip per AI block, none on notes-backed text', await page.evaluate(() => [...document.querySelectorAll('[data-ai-block]')].every((b) => b.querySelectorAll('[data-ai-chip]').length === 1) && [...document.querySelectorAll('[data-ai-chip]')].every((c) => c.closest('[data-ai-block]'))))
+  await block.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await page.waitForTimeout(1500)
+  await bothSchemes(page, 'thread')
+  await exportAs(/PDF/)
+  await page.waitForFunction((n) => window.__prints > n, await page.evaluate(() => window.__prints), { timeout: 180_000 }).catch(() => {})
+  await page.locator('[data-print-view]').waitFor({ state: 'attached' })
+  await page.setViewportSize({ width: 794, height: 1123 })
+  await page.emulateMedia({ media: 'print' })
+  for (const colorScheme of ['light', 'dark']) {
+    await page.emulateMedia({ media: 'print', colorScheme })
+    await page.waitForTimeout(250)
+    await page.screenshot({ path: path.join(OUT, `export-${colorScheme}.png`), fullPage: true })
+  }
+  await page.emulateMedia({ media: 'screen', colorScheme: 'light' })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
+}
+
+// A first visit in a fresh profile: the landing page, then the app with no documents.
+async function landingPart() {
+  const browser = await pw.chromium.launch()
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+  const page = await context.newPage()
+  const csp = []
+  page.on('console', (m) => /Content Security Policy|Refused to/i.test(m.text()) && csp.push(m.text()))
+  await page.goto(APP)
+  const text = (await page.locator('main').innerText()).replace(/\s+/g, ' ')
+  for (const t of ['Your own page, not a paraphrase', 'AI-written text is always marked', 'Nothing uploaded unless you ask', 'Who it is for', 'This device only', 'your own paid API key']) check(`landing: ${t}`, text.includes(t))
+  check('landing: one action', (await page.getByRole('button').count()) === 1 && (await page.getByRole('button', { name: 'Open the app' }).count()) === 1)
+  check('landing: footer has Privacy and GitHub', (await page.locator('footer a').allTextContents()).join() === 'Privacy,GitHub')
+  check('landing: the page crop loads', await page.locator('main img').evaluate((i) => i.complete && i.naturalWidth > 0))
+  check('landing: no compliance claims', !/HIPAA|GDPR|SOC ?2|ISO ?27|compliant|certified/i.test(text))
+  await bothSchemes(page, 'landing')
+  await page.setViewportSize({ width: 375, height: 800 })
+  check('landing: no sideways scroll at 375px', await page.evaluate(() => document.documentElement.scrollWidth <= 375))
+  await page.screenshot({ path: path.join(OUT, 'landing-375.png'), fullPage: true })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.getByRole('button', { name: 'Open the app' }).click()
+  await page.locator('[data-empty-documents]').waitFor()
+  check('empty: one dropzone in the thread', (await page.locator('[data-empty-documents] input[type="file"]').count()) === 1)
+  await bothSchemes(page, 'empty')
+  await page.getByRole('button', { name: 'Your files stay on this device' }).click()
+  check('empty: the InfoTip says files are never uploaded', (await page.locator('[data-infotip]:visible').innerText()).includes('never uploaded'))
+  await page.keyboard.press('Escape')
+  // Adding from the centred dropzone works, and the thread says what is happening.
+  await page.setInputFiles('[data-empty-documents] input[type="file"]', path.join(FIX, 'figures-notes.pdf'))
+  await page.locator('[data-empty-reading]').waitFor({ timeout: 15_000 })
+  await page.locator('[data-try-asking]').waitFor({ timeout: 300_000 })
+  await bothSchemes(page, 'chips')
+  check('landing/empty: 0 CSP console errors', csp.length === 0, csp.join(' | '))
+  await browser.close()
 }
 
 main().catch((e) => {

@@ -88,7 +88,7 @@ function helpers(page, consoleLines) {
   const styleCount = () => page.evaluate(() => document.querySelectorAll('[style]').length)
   const styles = []
   const upload = async (file) => {
-    await page.setInputFiles('input[type="file"][accept="application/pdf"]', path.join(FIX, file))
+    await page.setInputFiles('dialog[data-add-documents] input[type="file"][accept="application/pdf"]', path.join(FIX, file))
     await page.waitForFunction((n) => [...document.querySelectorAll('li[data-document]')].some((li) => li.textContent.includes(n) && li.querySelector('[aria-label^="Options for"]')), file, { timeout: 900_000 })
   }
   const fresh = async () => {

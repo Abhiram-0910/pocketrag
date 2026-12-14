@@ -113,6 +113,7 @@ function App() {
           .catch(() => {})
       })
       .catch(() => {})
+      .finally(() => useDocumentStore.setState({ restored: true }))
     // Chat history: lists conversations and opens the most recent one. Nothing is
     // focused — restoring must not move the user's focus. A failure shows the storage
     // banner (chatStore.storage), never a crash.

@@ -604,6 +604,14 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
     [ask, query],
   )
 
+  // A "Try asking" chip: asked as it is written, without passing through the question box.
+  const askSuggestion = useCallback(
+    (question: string) => {
+      if (ask(question)) setPendingQuestion(question)
+    },
+    [ask],
+  )
+
   // v1.2 branching. A version change is announced politely (the region below); focus stays
   // on the control the user pressed, or moves to the answer area once the form closes.
   const [branchNote, setBranchNote] = useState('')
@@ -780,7 +788,7 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
     deviceOnly, setDeviceOnlyState, aiFill, setAiFillState, liveProv,
     documents, turns, storage,
     path, leaf, pastTurns, isLive, leafSources, hasReadyDoc, canQuery, titleFor, sourceFor,
-    leafUnits, openUnitPage, citeHandler, handleSubmit, branchNote, handleEdit, handleRegenerate,
+    leafUnits, openUnitPage, citeHandler, handleSubmit, askSuggestion, branchNote, handleEdit, handleRegenerate,
     handleNavigate, handleRetry, handleExplain, handleAskAgain, handleNewConversation, runExport, endPrint, exporting, printData,
     liveError, answerAction, liveTiming, countdown, retryReady, liveCopy, offerOwnKey, leafTimedOut, placeholder,
   }

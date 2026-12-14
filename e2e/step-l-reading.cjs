@@ -60,7 +60,7 @@ async function main() {
 
   const upload = async (file) => {
     const t = Date.now()
-    await page.setInputFiles('input[type="file"][accept="application/pdf"]', path.join(FIX, file))
+    await page.setInputFiles('dialog[data-add-documents] input[type="file"][accept="application/pdf"]', path.join(FIX, file))
     await page.waitForFunction((n) => [...document.querySelectorAll('li[data-document]')].some((li) => li.textContent.includes(n) && li.querySelector('[aria-label^="Options for"]')), file, { timeout: 900_000 })
     return Date.now() - t
   }

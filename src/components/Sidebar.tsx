@@ -16,7 +16,7 @@ import { InfoTip } from './ui/InfoTip'
  * v1.5: the real size of the one-time download, before the first model fetch. Informational
  * only (never a gate); not shown once the model is cached or a document is ready.
  */
-function FirstRunNotice() {
+export function FirstRunNotice() {
   const [cached, setCached] = useState<boolean | null>(null)
   const anyReady = useDocumentStore((s) => s.documents.some((d) => d.status === 'ready'))
   useEffect(() => {

@@ -8,6 +8,7 @@ import { makeTurn } from './historyFixtures'
 
 // pdf.js needs a browser; nothing here draws a page.
 vi.mock('./pageView', () => ({}))
+vi.mock('./ingest', () => ({}))
 
 const sentRow = {
   id: 'e1', host: 'worker.example', finalHost: null, upstream: 'gemini', outcome: 'ok', httpStatus: 200,

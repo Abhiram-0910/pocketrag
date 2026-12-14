@@ -11,6 +11,7 @@ import { AnswerProgress } from './AnswerProgress'
 import { TurnView } from './TurnView'
 import { ScrollRootContext } from './scrollRoot'
 import { FAILURE_ACTION_LABELS, STORAGE_COPY, type AskFlow } from './useAskFlow'
+import { EmptyThread } from './EmptyThread'
 import { StatusBanner } from './ui/StatusBanner'
 import { Button } from './ui/Button'
 
@@ -204,7 +205,9 @@ export function ChatThread({ f, onFailureAction }: { f: AskFlow; onFailureAction
         <TurnView key={f.leaf.id} f={f} turn={f.leaf} isLeaf live={<LiveParts f={f} />} onFailureAction={onFailureAction} />
       ) : (
         // Focus fallback target when there's no turn yet (see useAskFlow's handleRetry / Stop).
-        <div id="answer-area" ref={f.answerAreaRef} tabIndex={-1} className="focus:outline-none" />
+        <div id="answer-area" ref={f.answerAreaRef} tabIndex={-1} className="focus:outline-none">
+          {f.stage === null && <EmptyThread f={f} />}
+        </div>
       )}
       <LiveFailure f={f} onFailureAction={onFailureAction} />
       {f.stage === 'searching' && (

@@ -215,7 +215,7 @@ async function main() {
   }
 
   await page.goto(APP)
-  await page.setInputFiles('input[type="file"][accept="application/pdf"]', textPdf(['The mitochondrion is the powerhouse of the cell.', 'It produces ATP through cellular respiration.', 'Ribosomes synthesize proteins.']))
+  await page.setInputFiles('dialog[data-add-documents] input[type="file"][accept="application/pdf"]', textPdf(['The mitochondrion is the powerhouse of the cell.', 'It produces ATP through cellular respiration.', 'Ribosomes synthesize proteins.']))
   await page.waitForFunction(() => document.querySelector('#question-input')?.disabled === false, null, { timeout: 300_000 })
 
   await flow('key input attributes', async () => {

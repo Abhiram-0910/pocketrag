@@ -5,7 +5,8 @@ import { rememberSessionFile } from '../lib/sessionFiles'
 import { useDocumentStore } from '../store/documentStore'
 import { StatusBanner } from './ui/StatusBanner'
 
-export function DropZone() {
+/** `large`: the empty app's one action, centred in the thread. */
+export function DropZone({ large = false }: { large?: boolean }) {
   const [isDragging, setIsDragging] = useState(false)
   const [rejectMsg, setRejectMsg] = useState<string | null>(null)
   const documents = useDocumentStore((s) => s.documents)
@@ -70,7 +71,7 @@ export function DropZone() {
         }}
         onDragLeave={() => setIsDragging(false)}
         onDrop={handleDrop}
-        className={`flex flex-col items-center justify-center gap-1 rounded-md border border-dashed p-5 text-center text-sm transition-colors duration-150 ${
+        className={`flex flex-col items-center justify-center gap-1 rounded-md border border-dashed ${large ? 'min-h-48 p-8' : 'p-5'} text-center text-sm transition-colors duration-150 ${
           isDragging ? 'border-accent bg-accent-soft' : 'border-line-strong'
         }`}
       >

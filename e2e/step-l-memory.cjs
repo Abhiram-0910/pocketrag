@@ -61,7 +61,7 @@ async function main() {
     fs.writeFileSync(warm, await p.pdf())
     await b.close()
   }
-  await page.setInputFiles('input[type="file"][accept="application/pdf"]', warm)
+  await page.setInputFiles('dialog[data-add-documents] input[type="file"][accept="application/pdf"]', warm)
   await page.waitForFunction(() => [...document.querySelectorAll('li[data-document]')].some((li) => li.textContent.includes('pocketrag-warm') && li.querySelector('[aria-label^="Options for"]')), null, { timeout: 900_000 })
 
   const browser = context.browser() ?? context
@@ -101,7 +101,7 @@ async function main() {
     }
   })()
   const t0 = Date.now()
-  await page.setInputFiles('input[type="file"][accept="application/pdf"]', pdfPath)
+  await page.setInputFiles('dialog[data-add-documents] input[type="file"][accept="application/pdf"]', pdfPath)
   await page.waitForFunction(() => [...document.querySelectorAll('li[data-document]')].some((li) => li.textContent.includes('pocketrag-50-pages') && li.querySelector('[aria-label^="Options for"]')), null, { timeout: 900_000 })
   const indexMs = Date.now() - t0
   await page.waitForTimeout(2000)

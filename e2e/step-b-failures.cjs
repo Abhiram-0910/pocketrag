@@ -172,7 +172,7 @@ async function main() {
 
   await context.addInitScript(() => localStorage.setItem('pocketrag:has-visited-app', 'true'))
   await page.goto(APP)
-  await page.setInputFiles('input[type="file"][accept="application/pdf"]', writeTestPdf())
+  await page.setInputFiles('dialog[data-add-documents] input[type="file"][accept="application/pdf"]', writeTestPdf())
   const queryInput = page.locator('#question-input')
   await page.waitForFunction(() => document.querySelector('#question-input')?.disabled === false, null, {
     timeout: 300_000,
@@ -724,7 +724,7 @@ async function figures(browser, pageErrors) {
     })
   })
   await page.goto(APP)
-  await page.setInputFiles('input[type="file"][accept="application/pdf"]', FIXTURE)
+  await page.setInputFiles('dialog[data-add-documents] input[type="file"][accept="application/pdf"]', FIXTURE)
   await page.waitForFunction(() => document.querySelector('#question-input')?.disabled === false, null, { timeout: 300_000 })
   const row = { scenario: 'v1.4 diagram crop + click-to-verify (figures fixture)' }
   const answerArea = page.locator('#answer-area')
@@ -939,7 +939,7 @@ async function v15(browser, pageErrors) {
   check(/about 159 MB/.test(row.notice || ''), `v1.5 first-run notice: ${row.notice}`)
 
   await page.locator('[data-device-only-chip]').click()
-  await page.setInputFiles('input[type="file"][accept="application/pdf"]', path.join(__dirname, '../eval/fixtures/maths-notes.pdf'))
+  await page.setInputFiles('dialog[data-add-documents] input[type="file"][accept="application/pdf"]', path.join(__dirname, '../eval/fixtures/maths-notes.pdf'))
   await page.waitForFunction(() => document.querySelector('#question-input')?.disabled === false, null, { timeout: 300_000 })
   row.noticeAfterReady = await page.locator('[data-first-run-notice]').count()
   check(row.noticeAfterReady === 0, 'v1.5: first-run notice still shown with a ready document')
@@ -1009,7 +1009,7 @@ async function v15(browser, pageErrors) {
   check(row.reextracted.extraction === 2 && row.reextracted.fraction && row.reextracted.ids.every((i) => i.includes(':r')), `v1.5 re-extraction: ${JSON.stringify(row.reextracted)}`)
 
   // Per-page OCR on a page with no text: blocked while device-only is on, then sent once.
-  await page.setInputFiles('input[type="file"][accept="application/pdf"]', path.join(__dirname, '../eval/fixtures/scanned-lab.pdf'))
+  await page.setInputFiles('dialog[data-add-documents] input[type="file"][accept="application/pdf"]', path.join(__dirname, '../eval/fixtures/scanned-lab.pdf'))
   // v1.9: the row says a page read poorly; its menu's "Improve reading (OCR)" opens the pages.
   const scannedRow = page.locator('li[data-document]', { hasText: 'scanned-lab.pdf' })
   await scannedRow.getByText(/read poorly/).waitFor({ timeout: 120_000 })
@@ -1067,7 +1067,7 @@ async function v15(browser, pageErrors) {
   const qp = await quota.newPage()
   qp.on('pageerror', (e) => pageErrors.push(`v1.5 quota: ${String(e)}`))
   await qp.goto(APP)
-  await qp.setInputFiles('input[type="file"][accept="application/pdf"]', writeTestPdf())
+  await qp.setInputFiles('dialog[data-add-documents] input[type="file"][accept="application/pdf"]', writeTestPdf())
   await qp.locator('[data-pdf-kept="false"]').waitFor({ timeout: 300_000 })
   row.quota = await qp.locator('[data-pdf-kept="false"]').innerText()
   row.quotaReady = await qp.locator('li p', { hasText: /^\d+ (?:pages?|passages?)$/ }).count()
@@ -1099,7 +1099,7 @@ async function modelDownloadBlocked(browser, pageErrors) {
   const page = await context.newPage()
   page.on('pageerror', (e) => pageErrors.push(`modelBlocked: ${String(e)}`))
   await page.goto(APP)
-  await page.setInputFiles('input[type="file"][accept="application/pdf"]', writeTestPdf())
+  await page.setInputFiles('dialog[data-add-documents] input[type="file"][accept="application/pdf"]', writeTestPdf())
   const MESSAGE = "Couldn't download the search model. Check your connection or network blocking, then try again."
   const row = { scenario: 'Phase 5b: model host blocked → plain message + Try again' }
   const status = page.locator('li p', { hasText: MESSAGE })
@@ -1171,7 +1171,7 @@ async function workedExamples(browser, pageErrors) {
     })
   })
   await page.goto(APP)
-  await page.setInputFiles('input[type="file"][accept="application/pdf"]', path.join(__dirname, '../eval/fixtures/maths-notes.pdf'))
+  await page.setInputFiles('dialog[data-add-documents] input[type="file"][accept="application/pdf"]', path.join(__dirname, '../eval/fixtures/maths-notes.pdf'))
   await page.waitForFunction(() => document.querySelector('#question-input')?.disabled === false, null, { timeout: 300_000 })
   const askW = async (question) => {
     const n = bodies.length
@@ -1273,7 +1273,7 @@ async function streaming(browser, pageErrors) {
   const page = await context.newPage()
   page.on('pageerror', (e) => pageErrors.push(`streaming: ${String(e)}`))
   await page.goto(APP)
-  await page.setInputFiles('input[type="file"][accept="application/pdf"]', writeTestPdf())
+  await page.setInputFiles('dialog[data-add-documents] input[type="file"][accept="application/pdf"]', writeTestPdf())
   await page.waitForFunction(() => document.querySelector('#question-input')?.disabled === false, null, { timeout: 300_000 })
   const row = { scenario: 'v1.3 streaming (chunked mock Worker)' }
   const announcements = []
@@ -1435,7 +1435,7 @@ async function branching(browser, pageErrors) {
     })
   })
   await page.goto(APP)
-  await page.setInputFiles('input[type="file"][accept="application/pdf"]', writeTestPdf())
+  await page.setInputFiles('dialog[data-add-documents] input[type="file"][accept="application/pdf"]', writeTestPdf())
   await page.waitForFunction(() => document.querySelector('#question-input')?.disabled === false, null, { timeout: 300_000 })
   const row = { scenario: 'v1.2 branching (edit, regenerate, navigate, reload, delete)' }
   const answerArea = page.locator('#answer-area')
@@ -1632,7 +1632,7 @@ async function stepD(browser, pageErrors) {
   page.on('pageerror', (e) => pageErrors.push(`stepD: ${String(e)}`))
   await page.clock.install({ time: T0 })
   await page.goto(APP)
-  await page.setInputFiles('input[type="file"][accept="application/pdf"]', writeTestPdf())
+  await page.setInputFiles('dialog[data-add-documents] input[type="file"][accept="application/pdf"]', writeTestPdf())
   await page.waitForFunction(() => document.querySelector('#question-input')?.disabled === false, null, { timeout: 300_000 })
   const input = page.locator('#question-input')
   const ticker = page.locator('p[aria-hidden="true"]', { hasText: 'Try again in' })

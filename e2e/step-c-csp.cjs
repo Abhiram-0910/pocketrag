@@ -235,12 +235,12 @@ async function main() {
   }
   const focusedId = () => page.evaluate(() => document.activeElement?.id || document.activeElement?.tagName)
   const nav = page.locator('nav[aria-labelledby="conversations-heading"]')
-  const upload = (file) => page.setInputFiles('input[type="file"][accept="application/pdf"]', file)
+  const upload = (file) => page.setInputFiles('dialog[data-add-documents] input[type="file"][accept="application/pdf"]', file)
 
   await flow('landing', async () => {
     await page.goto(APP)
     await page.getByRole('button', { name: 'Get started' }).click()
-    await page.locator('input[type="file"][accept="application/pdf"]').waitFor({ state: 'attached' })
+    await page.locator('dialog[data-add-documents] input[type="file"][accept="application/pdf"]').waitFor({ state: 'attached' })
   })
   await flow('upload 8-page PDF + embedding', async () => {
     await upload(path.join(dir, 'eight-pages.pdf'))

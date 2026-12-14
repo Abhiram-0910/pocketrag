@@ -48,6 +48,8 @@ export interface DocEntry {
 
 interface DocumentState {
   documents: DocEntry[]
+  // v2.0: the stored documents have been read (or couldn't be), so an empty list is empty.
+  restored: boolean
   // v1.9: the documents questions search (the composer's scope chip). Empty = all documents.
   scopeIds: string[]
   // Global/session state — the model loads once, and the backend is a property of
@@ -68,6 +70,7 @@ interface DocumentState {
 
 export const useDocumentStore = create<DocumentState>((set) => ({
   documents: [],
+  restored: false,
   scopeIds: [],
   backend: null,
   backendDetail: null,

@@ -98,7 +98,7 @@ async function main() {
 
   await page.goto(APP)
   await axe('empty shell')
-  await page.locator('input[type="file"][accept="application/pdf"][multiple]').setInputFiles(IDS)
+  await page.locator('dialog[data-add-documents] input[type="file"][accept="application/pdf"][multiple]').setInputFiles(IDS)
   await page.waitForFunction(() => document.querySelector('li[data-document] [aria-label^="Options for"]'), null, { timeout: 900_000 })
 
   // 2. Three questions; turn 1 is the instant notes answer with crops and figures.
