@@ -238,7 +238,7 @@ export function PrivacyPage() {
       <section aria-labelledby="privacy-delete">
         <h2 id="privacy-delete" className={H2}>Deleting your data</h2>
         <ul className={UL}>
-          <li><strong>One document:</strong> Delete in its menu (its kept PDF goes too).</li>
+          <li><strong>One document:</strong> Remove in its menu (its kept PDF goes too).</li>
           <li><strong>A kept PDF only:</strong> &quot;Don&apos;t keep the PDF here&quot; in the document&apos;s menu, or switch off &quot;Keep PDFs on this device&quot; in Settings for all of them.</li>
           <li><strong>One conversation:</strong> Delete in its menu in the list of chats.</li>
           <li><strong>All chat history:</strong> "Delete all chat history" in Settings.</li>

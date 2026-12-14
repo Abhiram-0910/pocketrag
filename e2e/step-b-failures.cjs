@@ -401,11 +401,11 @@ async function main() {
     check(row.searchDisabledBeforeConfirm, 'picker: search enabled before a model was confirmed')
     check(row.modelSelects === 0 && row.optionsInPanel === 5, `picker: a model list is rendered (${row.modelSelects} selects, ${row.optionsInPanel} options)`)
     check(await page.getByText('Higher models usually cost more per question.').isVisible(), 'picker: cost note missing')
-    await shot('byok-model-proposal', proposal.locator('xpath=ancestor::div[contains(@class, "rounded border")][1]'))
+    await shot('byok-model-proposal', page.locator('[data-model-slot]'))
     // 360px: no horizontal scroll. README_SHOTS=docs/screenshots writes the README pair.
     for (const width of [360, 1280]) {
       await page.setViewportSize({ width, height: 900 })
-      const panel = proposal.locator('xpath=ancestor::div[contains(@class, "rounded border")][1]')
+      const panel = page.locator('[data-model-slot]')
       await panel.scrollIntoViewIfNeeded()
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       check(overflow <= 0, `picker ${width}px: page scrolls horizontally by ${overflow}px`)
@@ -823,9 +823,11 @@ async function figures(browser, pageErrors) {
   row.receiptImageRows = await page.locator('details[data-receipt]').filter({ hasText: /page image/i }).count()
   check(row.receiptImageRows === 0, `figures: ${row.receiptImageRows} receipts mention a page image`)
 
-  // Export: the scan figure is printed.
-  row.export = { images: ((await printView(page)).match(/<canvas/g) || []).length }
-  check(row.export.images === 1, `figures export: ${row.export.images} images`)
+  // Export (v2.0: the whole conversation, each figure under its own turn): the last turn, the
+  // scan, has its section's two pages, 3 and the scanned 4, once each.
+  const lastTurn = (await printView(page)).split('data-print-turn').at(-1)
+  row.export = { images: (lastTurn.match(/<canvas/g) || []).length, captions: lastTurn.match(/<figcaption[^>]*>.*?<\/figcaption>/g) }
+  check(row.export.images === 2 && /p\. 3</.test(row.export.captions[0]) && /p\. 4</.test(row.export.captions[1]), `figures export: ${JSON.stringify(row.export)}`)
 
   // v1.5: the PDF is kept on this device by default, so after a reload the figure comes back
   // with no file chosen, and the row says so.
@@ -947,13 +949,16 @@ async function v15(browser, pageErrors) {
   await page.locator('#question-input').fill('Find the amount and the compound interest when ₹12,000 is invested at 8% per annum, compounded annually, for 3 years.')
   await page.getByRole('button', { name: 'Ask', exact: true }).click()
   await page.locator('[data-local-turn]').waitFor({ timeout: 120_000 })
-  const verbatim = page.locator('[data-source-match="verbatim"]')
+  // The document has units (v1.7), so its worked example shows as the unit card, cut from the
+  // page; the same text is under "Text view". The quote block is for documents without units.
+  const verbatim = page.locator('#answer-area [data-unit]').first()
   await verbatim.waitFor({ timeout: 30_000 })
-  row.verbatim = (await verbatim.innerText()).replace(/\s+/g, ' ')
+  check((await page.locator('[data-source-match]').count()) === 0, 'v1.5 verbatim: quote block beside the unit card')
+  row.verbatim = (await verbatim.textContent()).replace(/\s+/g, ' ')
   check(row.verbatim.includes('(r)/(100)') && row.verbatim.includes('(1.08)^3'), `v1.5 verbatim maths: ${row.verbatim.slice(0, 200)}`)
-  await page.locator('[data-source-region] canvas').waitFor({ timeout: 30_000 })
+  await page.locator('#answer-area [data-unit] canvas').first().waitFor({ timeout: 30_000 })
   row.region = await page.evaluate(() => {
-    const c = document.querySelector('[data-source-region] canvas')
+    const c = document.querySelector('#answer-area [data-unit] canvas')
     const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
     let ink = 0
     for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] < 700) ink++
@@ -1838,6 +1843,8 @@ async function stepD(browser, pageErrors) {
 
 main().catch((e) => {
   console.error(e)
+  // A scenario that stops halfway is a failure too, not just an exit code next to an empty list.
+  failures.push(`stopped: ${String(e.message ?? e).split('\n')[0]}`)
   console.log(JSON.stringify({ results, failures }, null, 2))
   process.exit(1)
 })

@@ -300,7 +300,10 @@ export function TurnView({
   const units = useMemo(() => (settledOrShown ? shownUnits(sources?.units ?? null, turn) : null), [sources, turn, settledOrShown])
   const topUnit = units?.hits[0]?.unit ?? null
   const unitShown = topUnit !== null && topUnit.kind !== 'toc'
-  const hasUnits = sources?.units?.hits.some((h) => h.unit && h.unit.kind !== 'toc') ?? false
+  // The quote block (SourceExample) is for documents without units: not while the units are still
+  // being read (a live turn's passages arrive a moment before them), or it flashes first.
+  const unitsPending = sources === null || (sources.units === null && sources.chunks.some((c) => c.chunk.unitId))
+  const noUnits = !unitsPending && !(sources.units?.hits.some((h) => h.unit && h.unit.kind !== 'toc') ?? false)
   const figures = useAnswerFigures(
     settledOrShown ? turn : null,
     text === null ? null : notesBackedText(turn),
@@ -326,7 +329,7 @@ export function TurnView({
     <>
       {status && !liveAwaiting && <AnswerStatus status={status} infos={turn.provenance} />}
       {/* The source's own solution needs no model call, so it shows whatever the answer's fate. */}
-      {turn.sourceMatch?.kind === 'verbatim' && !hasUnits && status !== 'ai' && (
+      {turn.sourceMatch?.kind === 'verbatim' && noUnits && status !== 'ai' && (
         <SourceExample match={turn.sourceMatch} fileName={f.titleFor(turn.sourceMatch.documentId)} />
       )}
       {units && (
@@ -342,7 +345,7 @@ export function TurnView({
         <div className="space-y-3">
           <TurnAnswer turn={turn} text={text} onCite={f.citeHandler(turn)} />
           <AnswerFigures state={figures} titleFor={f.titleFor} />
-          {turn.sourceMatch?.kind === 'method' && !hasUnits && (
+          {turn.sourceMatch?.kind === 'method' && noUnits && (
             <SourceExample match={turn.sourceMatch} fileName={f.titleFor(turn.sourceMatch.documentId)} />
           )}
           {turn.sourceMatch?.kind === 'method' && text !== null && (

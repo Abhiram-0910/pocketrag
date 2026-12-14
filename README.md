@@ -45,7 +45,7 @@ with no model call. The app refuses every request to its server while it's on (e
 
 | The thread | A new chat |
 | --- | --- |
-| ![An answer with its question cut from the PDF and a block marked Written by AI](docs/screenshots/thread.png) | ![A new chat with four suggested questions taken from the documents](docs/screenshots/chips.png) |
+| ![A question, the matching section cut from the PDF with its drawing, and the answer citing that page](docs/screenshots/thread.png) | ![A new chat with four suggested questions taken from the documents](docs/screenshots/chips.png) |
 
 The answer request (your question, a few passages, recent turns) is the only request that
 carries text from your PDFs. The first visit also downloads the search models from Hugging Face
