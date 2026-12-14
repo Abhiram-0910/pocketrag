@@ -345,6 +345,11 @@ export function TurnView({
           {turn.sourceMatch?.kind === 'method' && !hasUnits && (
             <SourceExample match={turn.sourceMatch} fileName={f.titleFor(turn.sourceMatch.documentId)} />
           )}
+          {turn.sourceMatch?.kind === 'method' && text !== null && (
+            <p className="text-xs text-warn" data-arithmetic-note>
+              Check the arithmetic: the model can make calculation mistakes.
+            </p>
+          )}
         </div>
       )}
       {turn.status === 'local' && <AnswerFigures state={figures} titleFor={f.titleFor} />}

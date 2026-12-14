@@ -7,8 +7,8 @@ import { BitmapCanvas } from './PageImages'
 
 /**
  * The source's own text for a worked-example match (v1.1): for 'verbatim', the solution as
- * written in the user's notes; for 'method', the example the answer was asked to follow,
- * with a warning about the arithmetic. Quoted exactly as stored, in its own language; the
+ * written in the user's notes; for 'method', the example the answer was asked to follow.
+ * Quoted exactly as stored, in its own language; the
  * whole page, so a solution is never cut off. Renders nothing if the document is gone.
  */
 export function SourceExample({ match, fileName }: { match: SourceMatch; fileName: string }) {
@@ -73,11 +73,6 @@ export function SourceExample({ match, fileName }: { match: SourceMatch; fileNam
           </figure>
         )}
       </div>
-      {match.kind === 'method' && (
-        <p className="mt-2 text-xs text-warn">
-          Check the arithmetic: the model can make calculation mistakes.
-        </p>
-      )}
     </section>
   )
 }

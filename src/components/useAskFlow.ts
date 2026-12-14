@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { flushSync } from 'react-dom'
 import { embedQuery, rerankChunks } from '../lib/embeddingClient'
 import { getAllChunks, getChunksByIds, getChunksForDocument, getUnitsByIds, type ChunkRecord, type UnitRecord } from '../lib/db'
-import { rankWithUnits, resolveUnits, unitPassages, wholeUnitPassages, MAX_PASSAGES, type UnitContext } from '../lib/units'
+import { rankWithUnits, resolveUnits, sourceWindows, unitPassages, wholeUnitPassages, MAX_PASSAGES, type UnitContext } from '../lib/units'
 import { hybridRankChunks, type ScoredChunk } from '../lib/retrieval'
 import { type RerankScore } from '../lib/reranker'
 import { shouldRerank } from '../lib/searchModels'
@@ -498,7 +498,7 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
               const unitIds = candidates.flatMap(({ chunk }) => chunk.unitIds ?? (chunk.unitId ? [chunk.unitId] : []))
               const units = unitIds.length > 0 ? await getUnitsByIds(unitIds).catch(() => new Map()) : new Map()
               // The reranker is English-only; on other languages it made results worse (eval/).
-              const ranked = await rankWithUnits(
+              let ranked = await rankWithUnits(
                 candidates,
                 units,
                 question,
@@ -510,12 +510,16 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
 
               // Worked-example fidelity (v1.1): the user's own question word for word, or a
               // worked example it follows with new numbers. Deterministic, no model call.
+              const windows = sourceWindows(ranked, candidates, units)
               const windowMatch = findSourceMatch(
                 question,
                 msg.embedding,
-                ranked.map(({ chunk }) => chunk),
+                windows.map(({ chunk }) => chunk),
                 chunks,
               )
+              // The window that holds the example then stands for its unit (citation, request).
+              const held = windowMatch && windows.find(({ chunk }) => chunk.id === windowMatch.chunkId)
+              if (held && !ranked.some(({ chunk }) => chunk.id === held.chunk.id)) ranked = ranked.map((h) => (h.chunk.unitId === held.chunk.unitId ? held : h))
               // v1.8: the rank-1 unit decides first. Its own statement says whether the question
               // asks for it (instant notes answer, below) or restates it with new numbers (its
               // linked solution's method) — a 200-token window holding several problems can't.

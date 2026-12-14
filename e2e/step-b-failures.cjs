@@ -1131,7 +1131,13 @@ async function modelDownloadBlocked(browser, pageErrors) {
 // v1.1 worked-example fidelity, on the committed eval fixture (eval/fixtures/maths-notes.pdf):
 // a paraphrase → no source block, no followMethod; new numbers → followMethod with the
 // example first, and the example + arithmetic note beside the answer; the document's own
-// question → "From your notes (page 1)" with the solution verbatim, kept after a reload.
+// question → the solution as written in the notes, kept after a reload.
+// v2.0 triage of four checks failing since v1.7. followMethod not sent was a real regression
+// (the window ranked for the unit was its tail: units.ts sourceWindows). The other three looked
+// for the v1.1 quote block (data-source-match), which a document read as units no longer
+// shows: the unit's own page crop, with its text under "Text view", replaced it (v1.7, v1.8),
+// and showing both would print the same example twice. So they now read that card. What they
+// protect is unchanged: the whole solution is on screen, word for word, also after a reload.
 async function workedExamples(browser, pageErrors) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
   await context.addInitScript(() => localStorage.setItem('pocketrag:has-visited-app', 'true'))
@@ -1166,6 +1172,13 @@ async function workedExamples(browser, pageErrors) {
     const block = page.locator(`section[data-source-match="${kind}"]`)
     return (await block.count()) ? (await block.innerText()).replace(/\s+/g, ' ').trim() : null
   }
+  // The card of the matched example: its title line and its text as extracted (collapsed).
+  const cardText = async () => {
+    const card = page.locator('#answer-area [data-matched-unit] [data-unit]').first()
+    await card.waitFor({ timeout: 30_000 }).catch(() => {})
+    return (await card.count()) ? (await card.textContent()).replace(/\s+/g, ' ').trim() : null
+  }
+  const arithmeticNote = () => page.locator('#answer-area [data-arithmetic-note]').count()
   const row = { scenario: 'v1.1 worked examples (maths fixture)' }
 
   const para = await askW('How do I calculate interest that is added to the principal every year?')
@@ -1173,26 +1186,27 @@ async function workedExamples(browser, pageErrors) {
   check(para.followMethod === undefined && !row.paraphrase.verbatim && !row.paraphrase.method, `worked paraphrase: ${JSON.stringify(row.paraphrase)}`)
 
   const nums = await askW('Find the amount and the compound interest when ₹25,000 is invested at 6% per annum, compounded annually, for 4 years.')
-  const method = await blockText('method')
+  const method = await cardText()
+  const numbersNote = await arithmeticNote()
   row.numbers = { followMethod: nums.followMethod, firstPassage: nums.chunks[0].text.slice(0, 60), firstPassageChars: nums.chunks[0].text.length, passages: nums.chunks.length, method: method && method.slice(0, 80), verbatim: await blockText('verbatim') }
   check(nums.followMethod === true, 'worked numbers: followMethod not sent')
   check(/Compound interest/.test(nums.chunks[0].text) && /Step 5/.test(nums.chunks[0].text) && nums.chunks[0].text.length <= 2000, `worked numbers: first passage ${row.numbers.firstPassage}`)
-  check(!!method && method.startsWith('Method from your notes (page 1)') && method.includes('Check the arithmetic: the model can make calculation mistakes.'), `worked numbers: method block ${method}`)
+  check(!!method && method.includes('Worked Example 1 — Compound interest') && method.includes('page 1') && numbersNote === 1, `worked numbers: example card ${method}, ${numbersNote} arithmetic notes`)
   check(!row.numbers.verbatim, 'worked numbers: verbatim block shown for new numbers')
 
   const exact = await askW('Find the amount and the compound interest when ₹12,000 is invested at 8% per annum, compounded annually, for 3 years.')
-  const verbatim = await blockText('verbatim')
+  const verbatim = await cardText()
+  const exactNote = await arithmeticNote()
   row.exact = { followMethod: exact.followMethod ?? null, verbatim: verbatim && verbatim.slice(0, 80) }
   check(exact.followMethod === undefined, 'worked exact: followMethod sent')
-  check(!!verbatim && verbatim.startsWith('From your notes (page 1)') && verbatim.includes('Step 5: Compound interest = A − P = 15116.54 − 12000 = ₹3,116.54.'), `worked exact: verbatim block ${verbatim}`)
-  check(!verbatim?.includes('Check the arithmetic'), 'worked exact: arithmetic note on a verbatim block')
+  check(!!verbatim && verbatim.includes('page 1') && verbatim.includes('Step 5: Compound interest = A − P = 15116.54 − 12000 = ₹3,116.54.'), `worked exact: example card ${verbatim}`)
+  check(exactNote === 0, 'worked exact: arithmetic note on the notes\' own solution')
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   check(overflow <= 0, `worked: page scrolls horizontally by ${overflow}px`)
 
   await page.reload()
-  await page.locator('section[data-source-match="verbatim"]').waitFor({ timeout: 30_000 }).catch(() => {})
-  row.verbatimAfterReload = !!(await blockText('verbatim'))
-  check(row.verbatimAfterReload, 'worked exact: verbatim block not restored after reload')
+  row.verbatimAfterReload = !!(await cardText())?.includes('₹3,116.54')
+  check(row.verbatimAfterReload, 'worked exact: the solution is not restored after reload')
   row.answerCalls = bodies.length
   results.push(row)
   await context.close()

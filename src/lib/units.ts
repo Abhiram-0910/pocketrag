@@ -178,6 +178,27 @@ export async function rankWithUnits(
   return rankUnits(windows, units, question, topK, unitScores)
 }
 
+/**
+ * v2.0: the windows to look for the user's own question in (sourceMatch.ts). A unit is ranked by
+ * one window, and that can be its tail, shared with the next example, while the one holding the
+ * example's question lies before it; so each ranked unit brings its other candidate windows.
+ * Numbered problems and questions don't: their own statement decides (isUnitMethod), and a
+ * window of theirs holds several.
+ */
+export function sourceWindows(
+  ranked: readonly ScoredChunk<ChunkRecord>[],
+  candidates: readonly ScoredChunk<ChunkRecord>[],
+  units: ReadonlyMap<string, UnitRecord>,
+): ScoredChunk<ChunkRecord>[] {
+  return ranked.flatMap((hit) => {
+    const unitId = hit.chunk.unitId
+    const kind = unitId ? units.get(unitId)?.kind : undefined
+    if (!unitId || !kind || kind === 'problem' || kind === 'question' || kind === 'toc') return [hit]
+    const others = candidates.filter(({ chunk }) => chunk.id !== hit.chunk.id && unitsOf(chunk, units).some((u) => u.id === unitId))
+    return [hit, ...others.map(({ chunk }) => ({ chunk: { ...chunk, unitId }, score: hit.score }))]
+  })
+}
+
 export interface UnitHit {
   chunk: ChunkRecord
   score: number

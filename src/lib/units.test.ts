@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ChunkRecord, UnitRecord } from './db'
-import { clip, coverage, MAX_PASSAGE_CHARS, MAX_PASSAGES, rankUnits, secondHop, unitPassages, type UnitContext } from './units'
+import { clip, coverage, MAX_PASSAGE_CHARS, MAX_PASSAGES, rankUnits, secondHop, sourceWindows, unitPassages, type UnitContext } from './units'
 
 const chunk = (id: string, unitId?: string, page = 1, text = `text of ${id}`): ChunkRecord => ({
   id,
@@ -80,6 +80,16 @@ describe('rankUnits', () => {
   it('ignores question words in the title match', () => {
     expect(coverage('Explain and describe', 'Q9. Explain functions')).toBe(0)
     expect(coverage('data cube', 'Data Cube Aggregation')).toBe(1)
+  })
+})
+
+describe('sourceWindows', () => {
+  it("adds a worked example's other windows (its question may sit before the window it ranked by)", () => {
+    const units = new Map([['ex', unit('ex', { kind: 'section' })], ['p', unit('p', { kind: 'problem' })]])
+    const head = chunk('head', 'ex')
+    const tail = { ...chunk('tail', 'ex'), unitIds: ['ex', 'next'] }
+    const pool = scored([tail, head, chunk('p1', 'p'), chunk('p2', 'p')])
+    expect(sourceWindows([pool[0], pool[2]], pool, units).map((h) => [h.chunk.id, h.chunk.unitId])).toEqual([['tail', 'ex'], ['head', 'ex'], ['p1', 'p']])
   })
 })
 
