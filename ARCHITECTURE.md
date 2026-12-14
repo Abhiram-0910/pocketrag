@@ -1110,8 +1110,13 @@ Milestone 2 swapped in the real tokenizer. IndexedDB reads/writes happen on the
   The trust boundary is the per-file OCR consent in "Add documents", and each row says
   "Notes · OCR". Removed from the main UI: the Backend badge (About), the keep-PDF block (Privacy),
   web search / page image / Check book answers (flags off, the features don't run).
-- **No inline styles anywhere.** Auto-grow textarea (`.grow-wrap`), popovers positioned in CSS under
-  their trigger (no top layer, no computed coordinates), sheet height `max-h-[85dvh]`.
+- **No style attributes in markup** (the CSP blocks them). Auto-grow textarea (`.grow-wrap`), sheet
+  height `max-h-[85dvh]`. Popovers (tips, menus, scope) use the native `popover` top layer so no
+  pane clips them; `lib/popoverPlace.ts` sets left/top through the CSSOM, which the CSP allows. The
+  Receipt stays in the thread's flow and is shifted and scrolled into view when opened.
+- **Following the thread.** `ThreadScroller` stops following only when `scrollTop` decreases, never
+  because a gap appeared: scroll events arrive late, and a crop drawn in between used to look like
+  the reader scrolling up. Asking always resumes it.
 - **Tokens.** `--pr-*` CSS variables (light, and dark under `prefers-color-scheme`) behind
   `@theme inline` utilities (`bg-canvas`, `text-fg`, `text-muted`, `border-line`, `border-line-strong`,
   `text-accent`, …). `line` is a decorative divider; `line-strong` bounds controls (≥ 3:1).

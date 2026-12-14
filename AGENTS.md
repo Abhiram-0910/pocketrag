@@ -6,7 +6,7 @@ Claude reads this at the START of every new session to understand what happened 
 ---
 
 ## Project State
-**Last updated:** 2026-12-10 (v1.9.0 in progress, Session 52 — see its Resume here; v1.8.0 is deployed; the summary below predates v1.1 — see Sessions 43-51)
+**Last updated:** 2026-12-14 (v1.9.0 deployed, Session 53; the summary below predates v1.1 — see Sessions 43-51)
 **Current branch:** master (through Session 28's BYOK-Gemini model-default fix —
 see below)
 **Remote:** `github.com/Abhiram-0910/pocketrag` (private) — pushed through this
@@ -5156,7 +5156,7 @@ emulation only; Firefox ran the key canaries only); Anthropic/Grok/OpenRouter wi
 
 ---
 
-### Session 52 — 2026-12-07..10 (Claude Code) — Phase 13a (v1.9.0): app shell — IN PROGRESS, paused by the user
+### Session 52 — 2026-12-07..10 (Claude Code) — Phase 13a (v1.9.0): app shell — paused, finished in Session 53
 
 **Status: code done and committed locally; NOT tagged, NOT pushed, NOT deployed.** The user paused
 the session and will paste the same Phase 13a prompt again: **continue from "Resume here", do not
@@ -5229,6 +5229,42 @@ light only (thread/source/settings light + dark at 1440/1024/768/390).
 feature flags `WEB_SEARCH_UI` / `PAGE_IMAGE_UI` / `VERIFY_UI` off pending a decision; no thread
 virtualisation; Safari/real phone unverified; live BYOK through the local Worker used its dev key
 (`worker/.dev.vars`), not a separate user BYOK key.
+
+---
+
+### Session 53 — 2026-12-14 (Claude Code) — Phase 13a finished: v1.9.0 tagged and deployed
+
+Resumed Session 52 from "Resume here"; steps 0-7 were not redone. Worker, `public/_headers` and
+package.json untouched.
+
+**Found and fixed while closing the open failures**
+- step-b "figures scan" was a real bug, not a test race: `ThreadScroller` read a crop drawn between a
+  scroll and its (async) event as the reader scrolling up and stopped following, so the newest question
+  could sit out of view with its figures undrawn (about half of runs). Now only upward movement stops
+  it, and asking resumes it. 8/8 runs after the fix; step-n checks both directions.
+- Popovers were cut off: Settings tips at every width, the answer-labels tip and Receipt at 390, the
+  newest answer's Receipt behind the composer, the document row menu inside its scroll box. `Popover`
+  now uses the native top layer (`lib/popoverPlace.ts`, unit-tested); 60/60 whole at four widths.
+- Source panel showed "–/3" on a page the answer cites but no stored passage starts on; the answer's
+  own citations now count.
+- npm audit: new advisories on transitive protobufjs; lockfile-only 7.6.5 → 7.6.6, bundle hash unchanged.
+
+**Gates (build `index-DhaSTiPU.js`, the one deployed)**: frontend 585/585, Worker 799/799 (5 skipped); tsc ×2
+and oxlint clean; header diff vs 6158529 empty; gitleaks history clean (the only working-tree hit is the
+gitignored `worker/.dev.vars`); npm audit 0/0. step-n 23/23 (axe 0 violations of any level on six
+states; typing in a 20-turn thread p50 19 / p95 33 / max 34 ms; 0 long tasks during an answer);
+step-c 17/17 Chromium and Firefox (29/29 requests reconciled, 0 unexpected CSP); step-k 0 canary hits in
+both; step-l 16/16; step-m 31/31 (local Worker, its dev key); step-b: only the 4 "worked" checks that
+also fail on v1.8.0. Bundle vs v1.8.0: JS 1,581,101 → 1,665,582 B (gzip 481,579 → 505,363, +23.8 kB),
+CSS 35,764 → 38,406 B (gzip 7,626 → 8,231).
+
+**Deployed**: Pages `3189a464` (previous `49072ce3`). Production: CSP byte-identical to `_headers`, 0 CSP
+or console errors, 0 overflow at 1280/390/360, 3-question thread in order with turn-1 crops redrawn,
+restored after reload. 2 shared-tier calls (limit 5).
+
+**Not done / unverified**: Phase 13b; the three feature flags need a decision; Safari and a real phone
+(the keyboard was emulated by shrinking the viewport); a live answer with a user BYOK key (the local
+Worker's own key was used). Two v1.8 answer-label issues seen live are in TODO v1.9.0.
 
 ---
 

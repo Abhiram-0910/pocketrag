@@ -22,6 +22,13 @@ Read this at the start of every session to know what to work on next.
       Settings drawer (Privacy, Answers, Your API key, About); InfoTip for explanations.
 - [x] Design tokens with measured contrast (`src/lib/contrast.test.ts`).
 - [x] e2e suites migrated to the new UI; new `e2e/step-n-shell.cjs` (acceptance + axe + latency).
+- [x] Resumed 2026-12-14: thread kept the newest question out of view in about half of runs (fixed), 10+
+      popovers cut off by the window / drawer / sidebar (fixed, top layer), "–/3" on a cited page (fixed).
+- [x] Deployed: Pages `3189a464` (previous `49072ce3`); Worker unchanged (`4b786cd0`); tag `v1.9.0`.
+- [ ] Provenance (v1.8): a bullet list whose text is all `<ai>` but whose markers sit outside the tags
+      is chipped "No source cited" instead of "AI — not from your notes" (seen live on production).
+- [ ] An AI-only answer still shows the best-matching unit above it, even when it's unrelated (seen live:
+      a fill-in-the-blanks table for "typical steps of data preprocessing"). Needs the relevance floor below.
 - [ ] **Removed controls kept behind `false` flags** (`src/lib/featureFlags.ts`) — decide each:
       `WEB_SEARCH_UI` (Milestone 12, never verified live with a billing key), `PAGE_IMAGE_UI`
       (Milestone 10 page-image opt-in), `VERIFY_UI` ("Check book answers", 7.7% false
@@ -30,7 +37,7 @@ Read this at the start of every session to know what to work on next.
       page, empty states, "Try asking" chips.
 - [ ] step-b "worked numbers / worked exact" (4 checks) fail on v1.8.0 too: the v1.8 instant-answer
       and unit routing preempt the v1.1 verbatim/method path on that fixture. Re-baseline or fix.
-- [ ] Bundle +21.5 kB gzip vs v1.8.0 (icons + shell); KaTeX lazy-loading would win more back.
+- [ ] Bundle +23.8 kB gzip vs v1.8.0 (icons + shell); KaTeX lazy-loading would win more back.
 - [ ] Thread virtualisation not done (20-turn typing p95 32 ms didn't need it); revisit at 100+.
 - [ ] Settings › Answers "model": shows the active model; picking happens in Your API key.
 
