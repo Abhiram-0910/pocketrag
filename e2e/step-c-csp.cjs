@@ -182,7 +182,9 @@ async function main() {
         })
       }
       return json({
-        answer: `Mocked answer #${answerBodies.length} for ${phase} (Doc 1, page 1).`,
+        // v2.0: crops show only for text the notes back, so the figure flow's answer opens with the
+        // page's own sentence; the rest is text the notes can't back.
+        answer: `${phase.startsWith('figure crop') ? 'The light reactions split water, release oxygen, and make ATP and NADPH (Doc 1, page 1).\n\n' : ''}Mocked answer #${answerBodies.length} for ${phase} (Doc 1, page 1).`,
         groundingWarning: false,
         docLabels: ids.map((d, i) => ({ label: i + 1, documentId: d })),
       })
@@ -284,6 +286,8 @@ async function main() {
   await flow('figure crop + click-to-verify (no image leaves)', async () => {
     await upload(path.join(__dirname, '../eval/fixtures/figures-notes.pdf'))
     await waitReady('figures-notes.pdf')
+    // A conversation keeps its Doc numbers; this mock numbers each answer afresh, so a new one.
+    await page.getByRole('button', { name: 'New chat' }).first().click()
     await ask('What happens in the light reactions?', 'figure crop + click-to-verify (no image leaves)')
     await page.locator('#answer-area [data-figure-kind="figure"] canvas').waitFor({ timeout: 60_000 })
     await page.locator('#answer-area').getByRole('button', { name: /Doc 1, page 1/ }).first().click()
