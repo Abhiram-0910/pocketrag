@@ -49,12 +49,6 @@ const REAL_PDF = process.env.REAL_PDF || '/usr/share/doc/shared-mime-info/shared
 const ORT_CDN = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@'
 const CORS = { 'Access-Control-Allow-Origin': APP, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' }
 
-// Shape of Gemini grounding's searchEntryPoint.renderedContent (leading <style>, inline svg, chip link).
-const WIDGET =
-  '<style>.container{align-items:center;border-radius:8px;display:flex;padding:8px 12px}.chip{display:inline-block;border:solid 1px;border-radius:16px;padding:5px 16px}</style>' +
-  '<div class="container"><div class="headline"><svg width="18" height="18" viewBox="9 9 35 35" xmlns="http://www.w3.org/2000/svg"><path d="M42.86 27.0H26.31v3.1z" fill="#4285F4"/></svg></div>' +
-  '<div class="carousel"><a class="chip" href="https://www.google.com/search?q=mitochondrion">mitochondrion function</a></div></div>'
-
 function textPdf(pages) {
   const objs = ['<< /Type /Catalog /Pages 2 0 R >>', null, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
   const kids = []
@@ -118,8 +112,8 @@ async function main() {
   const ortUrls = new Set()
   const answerBodies = []
   let streamedAnswers = 0
-  // Every answer carries the Search Suggestions widget (→ grounded) unless a flow turns it off.
-  let groundedAnswers = true
+  // Answers come as one JSON reply (the Worker's fallback) until a flow asks for the stream.
+  let jsonAnswers = true
   // Cross-origin requests as the browser made them, and the ledger rows the app rendered.
   const ownOrigin = new URL(APP).origin
   const observed = []
@@ -157,9 +151,8 @@ async function main() {
       answerBodies.push({ phase, hasImage: Boolean(body.image), history: body.history || [] })
       const ids = [...new Set((body.chunks || []).map((c) => c.documentId))]
       // v1.3: a streamed request gets the Worker's event stream (one response body, so it
-      // reconciles as one request and one Receipt row, settled 'ok' at `done`). Simulated
-      // grounded answers stay JSON: the real Worker never streams a web-search answer.
-      if (body.stream && !groundedAnswers) {
+      // reconciles as one request and one Receipt row, settled 'ok' at `done`).
+      if (body.stream && !jsonAnswers) {
         streamedAnswers++
         const ev = (event, data) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
         return route.fulfill({
@@ -176,7 +169,6 @@ async function main() {
         answer: `Mocked answer #${answerBodies.length} for ${phase} (Doc 1, page 1).`,
         groundingWarning: false,
         docLabels: ids.map((d, i) => ({ label: i + 1, documentId: d })),
-        ...(groundedAnswers ? { searchEntryPointHtml: WIDGET } : {}),
       })
     }
     if (req.url().endsWith('/models')) return json({ models: [{ id: 'gpt-5-mini', displayName: 'gpt-5-mini' }] })
@@ -253,18 +245,11 @@ async function main() {
   await flow('query + reranking', async () => {
     await ask('What do ribosomes do in eukaryotic cells?', 'query + reranking')
   })
-  // v1.9: the page-image opt-in is off (lib/featureFlags.ts PAGE_IMAGE_UI): its control is gone
-  // and a diagram question sends no image.
-  await flow('diagram question (page image opt-in removed: none sent)', async () => {
-    if (await page.getByText('Send a page image', { exact: false }).count()) throw new Error('page-image control still shown')
-    await ask('What does Figure 1 bar chart show about ATP production?', 'diagram question (page image opt-in removed: none sent)')
-    const sent = answerBodies.filter((b) => b.phase === 'diagram question (page image opt-in removed: none sent)')
+  // A question about a figure sends text only.
+  await flow('diagram question (no image sent)', async () => {
+    await ask('What does Figure 1 bar chart show about ATP production?', 'diagram question (no image sent)')
+    const sent = answerBodies.filter((b) => b.phase === 'diagram question (no image sent)')
     if (sent.some((b) => b.hasImage)) throw new Error('a page image was sent')
-  })
-  await flow('search-suggestions widget rendered', async () => {
-    const chip = page.locator('a.chip').first()
-    await chip.waitFor()
-    return { chipText: await chip.innerText() }
   })
   await flow('PDF export', async () => {
     const [download] = await Promise.all([
@@ -273,7 +258,7 @@ async function main() {
     ])
     return { file: download.suggestedFilename() }
   })
-  // v1.4: with the page-image opt-in off, the figure next to the cited text is cut from the
+  // v1.4: the figure next to the cited text is cut from the
   // page and the citation opens the highlighted page, all drawn locally: no request in this
   // flow carries image bytes, and no answer request has an image.
   await flow('figure crop + click-to-verify (no image leaves)', async () => {
@@ -334,40 +319,27 @@ async function main() {
     }
     await page.locator('dialog[data-add-documents]').getByRole('button', { name: 'Close' }).click()
   })
-  await flow('history excludes grounded answers (QueryPanel)', async () => {
-    groundedAnswers = true
-    const grounded = await ask('Which organelle makes ATP?', 'history excludes grounded answers (QueryPanel)')
-    groundedAnswers = false
-    const plain = await ask('Which organelle builds proteins?', 'history excludes grounded answers (QueryPanel)')
-    await ask('And which one stores DNA?', 'history excludes grounded answers (QueryPanel)')
-    // The request after a grounded answer, and the one after a plain answer.
-    const [afterGrounded, afterPlain] = answerBodies.slice(-2).map((b) => b.history.map((h) => h.answer))
-    const isAnswer = (prefix) => (a) => a.startsWith(`${prefix} (`)
-    if (afterGrounded.some(isAnswer(grounded))) throw new Error('the grounded answer was sent as history')
-    if (!afterPlain.some(isAnswer(plain))) throw new Error('the plain answer was not sent as history')
-    if (afterPlain.some(isAnswer(grounded))) throw new Error('the grounded answer was sent as history (third request)')
-    if ([...afterGrounded, ...afterPlain].some((a) => a.includes('searchEntryPoint'))) throw new Error('widget HTML in history')
-    return { historyAfterGrounded: afterGrounded.length, historyAfterPlain: afterPlain.length }
+  await flow('history carries the earlier answers (JSON and streamed)', async () => {
+    const name = 'history carries the earlier answers (JSON and streamed)'
+    const first = await ask('Which organelle makes ATP?', name)
+    jsonAnswers = false
+    const second = await ask('Which organelle builds proteins?', name)
+    await ask('And which one stores DNA?', name)
+    const sent = answerBodies.at(-1).history.map((h) => h.answer)
+    for (const a of [first, second]) if (!sent.some((x) => x.startsWith(`${a} (`))) throw new Error(`not sent as history: ${a}`)
+    return { history: sent.length }
   })
   await flow('reload + restore', async () => {
     await page.reload()
     const getStarted = page.getByRole('button', { name: 'Get started' })
     if (await getStarted.isVisible().catch(() => false)) await getStarted.click()
     for (const name of ['eight-pages.pdf', 'chart-report.pdf']) await waitReady(name)
-    // The most recent conversation reopens on its own: its last (plain) answer is back,
-    // and grounded answers before it are placeholders — they were never stored.
+    // The most recent conversation reopens on its own, its answers with it.
     await page.getByText('And which one stores DNA?').first().waitFor({ timeout: 30_000 })
-    const notRetained = await page.getByText('Web-grounded answer, not retained (Google terms)').count()
-    if (notRetained === 0) throw new Error('no restored grounded turn shown as not retained')
-    // A not-retained card shows the placeholder only: no grounded / ungrounded banner.
-    const bannersOnNotRetained = await page.evaluate(() =>
-      [...document.querySelectorAll('p')]
-        .filter((p) => p.textContent === 'Web-grounded answer, not retained (Google terms)')
-        .filter((p) => /Grounded in your documents\.|may not be fully grounded/.test(p.parentElement.textContent)).length,
-    )
-    if (bannersOnNotRetained !== 0) throw new Error(`${bannersOnNotRetained} not-retained cards still show a grounding banner`)
+    const restoredAnswers = await page.locator('[data-answer-text]').count()
+    if (restoredAnswers < 3) throw new Error(`only ${restoredAnswers} answers restored`)
     await ask('Where is DNA stored?', 'reload + restore')
-    return { restoredNotRetained: notRetained, bannersOnNotRetained }
+    return { restoredAnswers }
   })
   await flow('document deletion', async () => {
     await docRow('eight-pages.pdf').getByRole('button', { name: /^Options for/ }).click()

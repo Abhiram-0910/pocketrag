@@ -32,7 +32,7 @@ describe('payloadCategories / describePayload', () => {
 
   it('counts only keys that carry data: undefined is never sent, empty arrays carry nothing', () => {
     expect(
-      egress.payloadCategories({ question: 'q', history: [], docLabels: [], image: undefined, enableWebSearch: false }),
+      egress.payloadCategories({ question: 'q', history: [], docLabels: [], image: undefined, followMethod: false }),
     ).toEqual(['question'])
     expect(egress.describePayload({ keySource: 'shared' })).toEqual({ categories: ['none'], counts: {} })
   })
@@ -219,7 +219,7 @@ describe('request builders → recorded categories', () => {
     vi.stubGlobal('fetch', okAnswer())
     const { answer } = await load()
     const sink: EgressRecord[] = []
-    await answer.fetchAnswerFromWorker('q', [chunk], { keySource: 'shared' }, signal(), [], [], undefined, undefined, (r) => sink.push(r))
+    await answer.fetchAnswerFromWorker('q', [chunk], { keySource: 'shared' }, signal(), [], [], (r) => sink.push(r))
     expect(sink.at(-1)).toMatchObject({
       purpose: 'answer',
       upstream: 'gemini',
@@ -228,7 +228,7 @@ describe('request builders → recorded categories', () => {
     })
   })
 
-  it('/answer, shared tier, follow-up with a page image: adds history and page-image', async () => {
+  it('/answer, shared tier, follow-up: adds history', async () => {
     vi.stubGlobal('fetch', okAnswer())
     const { answer } = await load()
     const sink: EgressRecord[] = []
@@ -239,14 +239,12 @@ describe('request builders → recorded categories', () => {
       signal(),
       [{ label: 1, documentId: 'doc-a' }],
       [{ question: 'q0', answer: 'a0' }],
-      { mimeType: 'image/jpeg', base64: 'AAAA' },
-      undefined,
       (r) => sink.push(r),
     )
-    expect(sink.at(-1)?.categories).toEqual(['question', 'passage-text', 'history', 'document-ids', 'page-image'])
+    expect(sink.at(-1)?.categories).toEqual(['question', 'passage-text', 'history', 'document-ids'])
   })
 
-  it('/answer, own key with web search: adds api-key, upstream is the chosen provider', async () => {
+  it('/answer, own key: adds api-key, upstream is the chosen provider', async () => {
     vi.stubGlobal('fetch', okAnswer())
     const { answer } = await load()
     const sink: EgressRecord[] = []
@@ -257,8 +255,6 @@ describe('request builders → recorded categories', () => {
       signal(),
       [],
       [],
-      undefined,
-      true,
       (r) => sink.push(r),
     )
     expect(sink.at(-1)).toMatchObject({ upstream: 'gemini', categories: ['question', 'passage-text', 'document-ids', 'api-key'] })
@@ -276,8 +272,6 @@ describe('request builders → recorded categories', () => {
       60_000,
       [],
       [],
-      undefined,
-      undefined,
       (r) => sink.push(r),
     )
     expect(result.outcome).toBe('success')

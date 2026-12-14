@@ -24,7 +24,6 @@ import {
   DISCORD_SUPPRESS_WINDOW_SECONDS,
   shouldNotify,
 } from '../../worker/src/discord'
-import { isDiagramLikely } from './diagramHeuristic'
 
 // The privacy page states these lists as facts; each test fails if the code changes under it.
 
@@ -218,11 +217,9 @@ describe('privacy page facts', () => {
     expect(readFileSync(join(root, 'components/Receipts.tsx'), 'utf8')).toContain("'page-ocr': 'Page read with OCR (one page image)'")
   })
 
-  it('the diagram image is triggered by the matched page, not the question', () => {
-    expect(isDiagramLikely({ text: 'no keywords here', hasImage: true })).toBe(true)
-    expect(isDiagramLikely({ text: 'see the table below', hasImage: false })).toBe(true)
-    expect(page).toContain('best-matching passage is added as an image')
-    expect(page).not.toContain('when a question is about')
+  it('no page image goes with a question, and the page says so', () => {
+    expect(readFileSync(join(root, 'lib/answerRequest.ts'), 'utf8')).not.toMatch(/base64|ImageAttachment/)
+    expect(page).toContain('file and are never sent.')
   })
 })
 

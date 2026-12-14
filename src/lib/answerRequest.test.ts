@@ -58,8 +58,6 @@ describe('attemptAnswer', () => {
       undefined,
       undefined,
       undefined,
-      undefined,
-      undefined,
     )
   })
 
@@ -79,8 +77,6 @@ describe('attemptAnswer', () => {
       undefined,
       undefined,
       undefined,
-      undefined,
-      undefined,
     )
 
     await attemptAnswer(fetchAnswer, 'q', CHUNKS, SHARED_CONFIG, 60_000)
@@ -91,8 +87,6 @@ describe('attemptAnswer', () => {
       expect.any(AbortSignal),
       [],
       [],
-      undefined,
-      undefined,
       undefined,
       undefined,
       undefined,
@@ -116,8 +110,6 @@ describe('attemptAnswer', () => {
       undefined,
       undefined,
       undefined,
-      undefined,
-      undefined,
     )
 
     await attemptAnswer(fetchAnswer, 'q', CHUNKS, SHARED_CONFIG, 60_000)
@@ -128,45 +120,6 @@ describe('attemptAnswer', () => {
       expect.any(AbortSignal),
       [],
       [],
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-    )
-  })
-
-  it('passes an image through to fetchAnswer unchanged, and defaults to undefined (Milestone 10 Phase B)', async () => {
-    const image = { mimeType: 'image/jpeg', base64: 'aGVsbG8=' }
-    const fetchAnswer: FetchAnswerFn = vi
-      .fn()
-      .mockResolvedValue({ answer: 'answer', groundingWarning: false, docLabels: DOC_LABELS })
-
-    await attemptAnswer(fetchAnswer, 'q', CHUNKS, SHARED_CONFIG, 60_000, DOC_LABELS, [], image)
-    expect(fetchAnswer).toHaveBeenCalledWith(
-      'q',
-      CHUNKS,
-      SHARED_CONFIG,
-      expect.any(AbortSignal),
-      DOC_LABELS,
-      [],
-      image,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-    )
-
-    await attemptAnswer(fetchAnswer, 'q', CHUNKS, SHARED_CONFIG, 60_000)
-    expect(fetchAnswer).toHaveBeenLastCalledWith(
-      'q',
-      CHUNKS,
-      SHARED_CONFIG,
-      expect.any(AbortSignal),
-      [],
-      [],
-      undefined,
-      undefined,
       undefined,
       undefined,
       undefined,
@@ -177,80 +130,10 @@ describe('attemptAnswer', () => {
     const fetchAnswer: FetchAnswerFn = vi
       .fn()
       .mockResolvedValue({ answer: 'answer', groundingWarning: false, docLabels: DOC_LABELS })
-    await attemptAnswer(fetchAnswer, 'q', CHUNKS, SHARED_CONFIG, 60_000, [], [], undefined, undefined, undefined, true)
-    expect(vi.mocked(fetchAnswer).mock.calls[0][9]).toBe(true)
+    await attemptAnswer(fetchAnswer, 'q', CHUNKS, SHARED_CONFIG, 60_000, [], [], undefined, true)
+    expect(vi.mocked(fetchAnswer).mock.calls[0][7]).toBe(true)
     await attemptAnswer(fetchAnswer, 'q', CHUNKS, SHARED_CONFIG, 60_000)
-    expect(vi.mocked(fetchAnswer).mock.calls[1][9]).toBeUndefined()
-  })
-
-  describe('enableWebSearch (Milestone 12, Gemini-native grounding)', () => {
-    it('passes enableWebSearch through to fetchAnswer unchanged, and defaults to undefined', async () => {
-      const fetchAnswer: FetchAnswerFn = vi
-        .fn()
-        .mockResolvedValue({ answer: 'answer', groundingWarning: false, docLabels: DOC_LABELS })
-
-      await attemptAnswer(fetchAnswer, 'q', CHUNKS, SHARED_CONFIG, 60_000, DOC_LABELS, [], undefined, true)
-      expect(fetchAnswer).toHaveBeenCalledWith(
-        'q',
-        CHUNKS,
-        SHARED_CONFIG,
-        expect.any(AbortSignal),
-        DOC_LABELS,
-        [],
-        undefined,
-        true,
-        undefined,
-        undefined,
-        undefined,
-      )
-
-      await attemptAnswer(fetchAnswer, 'q', CHUNKS, SHARED_CONFIG, 60_000)
-      expect(fetchAnswer).toHaveBeenLastCalledWith(
-        'q',
-        CHUNKS,
-        SHARED_CONFIG,
-        expect.any(AbortSignal),
-        [],
-        [],
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-      )
-    })
-
-    it('surfaces webSources and searchEntryPointHtml from a successful grounded response', async () => {
-      const webSources = [{ uri: 'https://example.com/result', title: 'Result' }]
-      const fetchAnswer: FetchAnswerFn = vi.fn().mockResolvedValue({
-        answer: 'answer',
-        groundingWarning: false,
-        docLabels: DOC_LABELS,
-        webSources,
-        searchEntryPointHtml: '<div>widget</div>',
-      })
-
-      const result = await attemptAnswer(fetchAnswer, 'q', CHUNKS, SHARED_CONFIG, 60_000, [], [], undefined, true)
-
-      expect(result).toEqual({
-        outcome: 'success',
-        answer: 'answer',
-        groundingWarning: false,
-        docLabels: DOC_LABELS,
-        webSources,
-        searchEntryPointHtml: '<div>widget</div>',
-      })
-    })
-
-    it('leaves webSources/searchEntryPointHtml undefined when the response omits them (non-grounded answer)', async () => {
-      const fetchAnswer: FetchAnswerFn = vi
-        .fn()
-        .mockResolvedValue({ answer: 'answer', groundingWarning: false, docLabels: DOC_LABELS })
-
-      const result = await attemptAnswer(fetchAnswer, 'q', CHUNKS, SHARED_CONFIG, 60_000)
-
-      expect(result).toEqual({ outcome: 'success', answer: 'answer', groundingWarning: false, docLabels: DOC_LABELS })
-    })
+    expect(vi.mocked(fetchAnswer).mock.calls[1][7]).toBeUndefined()
   })
 
   it('times out and aborts the signal when fetchAnswer hangs past the timeout', async () => {

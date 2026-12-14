@@ -54,7 +54,7 @@ describe('buildConversationPdf', () => {
   it('writes only the not-retained text, no grounding line, for an answer that was not kept', async () => {
     const doc = buildConversationPdf([makeTurn({ answer: null })], [], titleFor)
     const [page] = await extractPages(doc)
-    expect(page).toContain('Web-grounded answer, not retained (Google terms)')
+    expect(page).toContain('This answer was not kept.')
     expect(page).not.toContain('Answered from your notes')
   })
 

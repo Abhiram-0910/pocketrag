@@ -49,7 +49,7 @@ describe('TurnAnswer (v1.8 status and labels)', () => {
   })
 
   it('shows only the not-retained text when the answer was not kept', () => {
-    const html = render({ turn: makeTurn({ webGrounded: true }), text: null })
+    const html = render({ turn: makeTurn({ answer: null }), text: null })
     expect(html).toContain(NOT_RETAINED_TEXT)
     expect(html).not.toContain('role="status"')
   })

@@ -8,7 +8,6 @@ import { unitPages } from '../lib/pageStructure'
 import { sourcePageLabel } from '../lib/labels'
 import { renderVerifyPage, type VerifyView } from '../lib/pageView'
 import { getSessionFile, sessionFilesVersion, subscribeSessionFiles } from '../lib/sessionFiles'
-import { answerFor } from '../store/chatStore'
 import { useDocumentStore } from '../store/documentStore'
 import { useUiStore, type CitationTarget, type SourceTab } from '../store/uiStore'
 import { BitmapCanvas, ChooseFileAgain } from './PageImages'
@@ -254,7 +253,7 @@ export function SourcePanel({ f }: { f: AskFlow }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [open, closeSource])
 
-  const answer = turn ? answerFor({ groundedSession: f.groundedSession }, turn) : null
+  const answer = turn?.answer ?? null
   const targets = useMemo(() => (turn ? citedTargets(turn, answer) : []), [turn, answer])
   // The text of the turn's units on the open page (for a cited unit page without a citation window).
   const target0 = source?.target ?? null

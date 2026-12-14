@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { EgressRecord } from '../lib/egress'
 import { STALE_PENDING_MS, getTurns, saveTurn } from '../lib/historyDb'
 import { makeConversation, makeTurn } from '../lib/historyFixtures'
-import { answerFor, useChatStore, type NewTurn } from './chatStore'
+import { useChatStore, type NewTurn } from './chatStore'
 
 const newTurn = (question: string, overrides: Partial<NewTurn> = {}): NewTurn => ({
   question,
@@ -14,17 +14,14 @@ const newTurn = (question: string, overrides: Partial<NewTurn> = {}): NewTurn =>
   tier: 'shared',
   provider: 'gemini',
   model: null,
-  imageIncluded: false,
-  webSearchRequested: false,
   ...overrides,
 })
 const SHARED_KEY = { tier: 'shared' as const, provider: 'gemini' as const, model: null }
-const answered = (answer: string, webGrounded = false) => ({
+const answered = (answer: string) => ({
   status: 'answered' as const,
   answer,
   groundingWarning: false,
   docLabels: [{ label: 1, documentId: 'doc-a' }],
-  webGrounded,
 })
 
 const egressRecord = (id: string, overrides: Partial<EgressRecord> = {}): EgressRecord => ({
@@ -79,26 +76,6 @@ describe('chatStore', () => {
     expect(turns.find((t) => t.id === second.turnId)?.parentId).toBe(first.turnId)
   })
 
-  it('keeps a grounded answer in memory only: stored null, excluded from history, gone after reload', async () => {
-    const first = await useChatStore.getState().startTurn(newTurn('Q1', { webSearchRequested: true }))
-    await useChatStore.getState().settleTurn(first.turnId, answered('Grounded A1', true))
-
-    const state = useChatStore.getState()
-    const turn = state.turns.find((t) => t.id === first.turnId)!
-    expect(turn.answer).toBeNull()
-    expect(answerFor(state, turn)).toBe('Grounded A1')
-    const conversationId = state.activeConversationId as string
-    const [stored] = await getTurns(conversationId)
-    expect(stored).toMatchObject({ answer: null, webGrounded: true, status: 'answered' })
-
-    const second = await useChatStore.getState().startTurn(newTurn('Q2'))
-    expect(second.history).toEqual([])
-
-    await reload(conversationId)
-    const restored = useChatStore.getState().turns.find((t) => t.id === first.turnId)!
-    expect(answerFor(useChatStore.getState(), restored)).toBeNull()
-  })
-
   it('persists a failure with its Worker copy and code, and retry reuses the same turn', async () => {
     const { turnId } = await useChatStore.getState().startTurn(newTurn('Q1', { tier: 'own', provider: 'openai', model: 'gpt-x' }))
     const failure = {
@@ -139,7 +116,7 @@ describe('chatStore', () => {
     expect(useChatStore.getState().conversations[0].activeLeafId).toBe(q2.turnId)
   })
 
-  it('regenerate (v1.2): a sibling with the same question; a grounded one is never stored, and history skips the sibling branch', async () => {
+  it('regenerate (v1.2): a sibling with the same question, and history skips the sibling branch', async () => {
     const q1 = await useChatStore.getState().startTurn(newTurn('Q1'))
     await useChatStore.getState().settleTurn(q1.turnId, answered('A1'))
     const q2 = await useChatStore.getState().startTurn(newTurn('Q2'))
@@ -147,16 +124,18 @@ describe('chatStore', () => {
 
     const regen = await useChatStore.getState().startTurn(newTurn('Q2', { parentId: q1.turnId }))
     expect(regen.history).toEqual([{ question: 'Q1', answer: 'A1' }])
-    await useChatStore.getState().settleTurn(regen.turnId, answered('Grounded A2', true))
+    await useChatStore.getState().settleTurn(regen.turnId, answered('A2 again'))
     const conversationId = useChatStore.getState().activeConversationId as string
     const stored = await getTurns(conversationId)
-    expect(stored.find((t) => t.id === regen.turnId)).toMatchObject({ answer: null, webGrounded: true, question: 'Q2' })
+    expect(stored.find((t) => t.id === regen.turnId)).toMatchObject({ answer: 'A2 again', question: 'Q2' })
     expect(stored.find((t) => t.id === q2.turnId)?.answer).toBe('A2')
 
-    // A follow-up under the grounded regeneration sends only Q1/A1: not A2 (other branch),
-    // not the grounded text.
+    // A follow-up under the regeneration sends Q1/A1 and the regenerated A2, not the other branch's.
     const next = await useChatStore.getState().startTurn(newTurn('Q3'))
-    expect(next.history).toEqual([{ question: 'Q1', answer: 'A1' }])
+    expect(next.history).toEqual([
+      { question: 'Q1', answer: 'A1' },
+      { question: 'Q2', answer: 'A2 again' },
+    ])
   })
 
   it('the active branch survives a reload (v1.2)', async () => {
@@ -216,15 +195,15 @@ describe('chatStore', () => {
     const restored = useChatStore.getState().turns[0]
     // QueryPanel renders every answer — live or past — as a React text child of a <p>.
     const live = renderToStaticMarkup(createElement('p', null, payload))
-    const html = renderToStaticMarkup(createElement('p', null, answerFor(useChatStore.getState(), restored)))
+    const html = renderToStaticMarkup(createElement('p', null, restored.answer))
     expect(html).toBe(live)
     expect(html).toContain('&lt;img')
     expect(html).not.toContain('<img')
   })
 
   it('deleteConversation removes it from memory and from IndexedDB', async () => {
-    const { turnId } = await useChatStore.getState().startTurn(newTurn('Q1', { webSearchRequested: true }))
-    await useChatStore.getState().settleTurn(turnId, answered('Grounded', true))
+    const { turnId } = await useChatStore.getState().startTurn(newTurn('Q1'))
+    await useChatStore.getState().settleTurn(turnId, answered('A'))
     const id = useChatStore.getState().activeConversationId as string
 
     await useChatStore.getState().deleteConversation(id)
@@ -233,7 +212,6 @@ describe('chatStore', () => {
     expect(state.conversations.some((c) => c.id === id)).toBe(false)
     expect(state.activeConversationId).toBeNull()
     expect(state.turns).toEqual([])
-    expect(state.groundedSession.has(turnId)).toBe(false)
     expect(await getTurns(id)).toEqual([])
   })
 
@@ -304,37 +282,6 @@ describe('chatStore', () => {
     expect(await getTurns(id)).toEqual([])
     await useChatStore.getState().restore()
     expect(useChatStore.getState().conversations.some((c) => c.id === id)).toBe(false)
-  })
-
-  it('deleting a non-active conversation frees its grounded session entries', async () => {
-    const a = await useChatStore.getState().startTurn(newTurn('Q in A', { webSearchRequested: true }))
-    await useChatStore.getState().settleTurn(a.turnId, answered('Grounded A', true))
-    const conversationA = useChatStore.getState().activeConversationId as string
-    useChatStore.getState().newConversation()
-    const b = await useChatStore.getState().startTurn(newTurn('Q in B', { webSearchRequested: true }))
-    await useChatStore.getState().settleTurn(b.turnId, answered('Grounded B', true))
-
-    await useChatStore.getState().deleteConversation(conversationA)
-
-    const { groundedSession } = useChatStore.getState()
-    expect(groundedSession.has(a.turnId)).toBe(false)
-    expect(groundedSession.get(b.turnId)?.answer).toBe('Grounded B')
-  })
-
-  it('keeps a grounded turn\'s web sources and Search Suggestions in the session map, never in the record', async () => {
-    const { turnId } = await useChatStore.getState().startTurn(newTurn('Q', { tier: 'own', provider: 'gemini', model: 'm' }))
-    await useChatStore.getState().settleTurn(turnId, {
-      ...answered('Grounded result text', true),
-      webSources: [{ uri: 'https://example.com', title: 'Example' }],
-      searchEntryPointHtml: '<div>chips</div>',
-    })
-
-    expect(useChatStore.getState().groundedSession.get(turnId)).toMatchObject({
-      webSources: [{ uri: 'https://example.com', title: 'Example' }],
-      searchEntryPointHtml: '<div>chips</div>',
-    })
-    const [stored] = await getTurns(useChatStore.getState().activeConversationId as string)
-    expect(JSON.stringify(stored)).not.toMatch(/example\.com|chips|Grounded result text/)
   })
 
   it("records the Worker-echoed model on settle, replacing the shared tier's null", async () => {

@@ -5,8 +5,7 @@
 //   1. ids "Describe about Data Cube Aggregation": instant notes answer (Q1, Figs 1–3, status
 //      "Answered from your notes", nothing sent); "Explain this" covers every heading of the unit.
 //   2. math problem 3 instant (book 3/4); f′(3) variant labelled "Your notes' method, your
-//      numbers" with 8/9; problem 10 instant (120); with "Check book answers" on, problem 9
-//      shows the Check line (9 vs 8) and problems 3 and 10 don't.
+//      numbers" with 8/9; problem 10 instant (120) and problem 9 (9).
 //   3. A topic absent from ids.pdf: "Not in your notes — answered by AI", no notes labels.
 //   4. (a) gibberish with Let AI fill gaps on: never "Answered from your notes" or a notes label;
 //      (b) an off-topic question with it off: "Nothing found".
@@ -223,12 +222,10 @@ async function main() {
 
   // 2. math.pdf
   await h.upload('math.pdf')
-  // v1.9: search only math.pdf (the composer's scope chip). "Check book answers" is gone from
-  // the UI (lib/featureFlags.ts VERIFY_UI), so no Check line is expected any more.
+  // v1.9: search only math.pdf (the composer's scope chip).
   await page.locator('[data-scope-chip]').click()
   await page.getByRole('checkbox', { name: 'math.pdf' }).check()
   await page.keyboard.press('Escape')
-  check('2 Check book answers control removed', (await page.locator('[data-verify-toggle]').count()) === 0)
   for (const [key, book] of [['p3', /\(3\)\/\(4\s*\)/], ['p10', /= 120/], ['p9', /g\^\(′\)\(1\) = 9/]]) {
     await h.ask(Q[key])
     const units = page.locator('#answer-area [data-matched-unit] [data-unit]')
@@ -236,7 +233,7 @@ async function main() {
     check(`2 ${key} instant notes answer`, (await page.locator('[data-instant-turn]').count()) === 1 && (await h.status()) === 'notes')
     check(`2 ${key} book answer in the linked solution`, book.test(sol), sol.slice(0, 120))
     const turn = await h.latestTurn()
-    check(`2 ${key} nothing sent (instant, verify off)`, turn.egress.length === 0, turn.egress.map((r) => r.note ?? 'answer').join(','))
+    check(`2 ${key} nothing sent (instant)`, turn.egress.length === 0)
     await page.screenshot({ path: path.join(OUT, `desktop-2-${key}.png`), fullPage: true, caret: 'initial' })
   }
   await h.ask(Q.p3v)

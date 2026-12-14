@@ -3,9 +3,7 @@ import { ArrowsClockwise, BookOpen, CaretLeft, CaretRight, Check, Copy, PencilSi
 import { siblingPosition } from '../lib/conversation'
 import type { TurnRecord } from '../lib/historyDb'
 import { splitAnswer } from '../lib/provenance'
-import { sanitizeGroundingHtml } from '../lib/sanitizeHtml'
 import type { FailureAction } from '../lib/apiError'
-import { answerFor } from '../store/chatStore'
 import { useUiStore } from '../store/uiStore'
 import { AnswerParagraphs, TurnAnswer } from './TurnAnswer'
 import { plainAnswer, turnStatus } from '../lib/turnStatus'
@@ -14,7 +12,6 @@ import { AnswerFigures } from './PageImages'
 import { TurnReceipt } from './Receipts'
 import { SourceExample } from './SourceExample'
 import { MatchedUnit } from './UnitView'
-import { WebSources } from './WebSources'
 import { useAnswerFigures } from './useAnswerFigures'
 import { useTurnSources } from './turnSources'
 import { ScrollRootContext } from './scrollRoot'
@@ -160,27 +157,6 @@ function CopyButton({ text }: { text: string }) {
   )
 }
 
-/** v1.8 verify: shown only when an independent recomputation disagrees with the book. Hedged
- * and labelled AI — the book may have a misprint, or the model may be wrong. */
-export function CheckLine({ verify }: { verify: { book: number; model: number } }) {
-  const fmt = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 10000) / 10000))
-  return (
-    <p data-check-line className="max-w-[72ch] border-l-2 border-dashed border-line-strong pl-3 text-sm text-fg">
-      <span className="mr-2 inline-block rounded-sm border border-dashed border-line-strong px-1.5 py-px text-xs font-medium text-muted">
-        AI — not from your notes
-      </span>
-      Check this: solving it again gave {fmt(verify.model)}, where your notes give {fmt(verify.book)}. Either could be wrong — worth working through the
-      last step yourself.
-    </p>
-  )
-}
-
-/** Google's "Search Suggestions" widget for a web-grounded answer (session memory only), the
- * one raw-HTML sink for it, always through sanitizeGroundingHtml (htmlSinks.test.ts). */
-function GroundingWidget({ html }: { html: string }) {
-  return <div dangerouslySetInnerHTML={{ __html: sanitizeGroundingHtml(html) }} />
-}
-
 /**
  * A stored failure / timeout / interruption / passages-only turn. For a turn that isn't this
  * session's live one it renders outside the live region (inLiveRegion drops the banner's own
@@ -269,7 +245,6 @@ export function TurnOutcome({
             Explain this
           </Button>
         )}
-        {turn.verify && <CheckLine verify={turn.verify} />}
       </div>
     )
   }
@@ -319,7 +294,7 @@ export function TurnView({
   const openSource = useUiStore((s) => s.openSource)
   const given = isLeaf && f.leafSources ? { chunks: f.leafSources.chunks, complete: f.leafSources.complete, units: f.leafUnits } : null
   const sources = useTurnSources(turn, near || sourceOpen, given)
-  const text = turn.status === 'answered' ? answerFor({ groundedSession: f.groundedSession }, turn) : null
+  const text = turn.status === 'answered' ? turn.answer : null
   const units = sources?.units ?? null
   const topUnit = units?.hits[0]?.unit ?? null
   const unitShown = topUnit !== null && topUnit.kind !== 'toc'
@@ -330,7 +305,6 @@ export function TurnView({
     unitShown ? topUnit : null,
     near,
   )
-  const grounded = f.groundedSession.get(turn.id)
   const settledOrShown = turn.status === 'answered' || turn.status === 'local'
   const liveAwaiting = isLeaf && f.isLive && f.awaitingAnswer && !settledOrShown
   const canRebuild = isLeaf && f.leafSources !== null && f.leafSources.complete && f.leafSources.chunks.length > 0
@@ -364,13 +338,10 @@ export function TurnView({
       {turn.status === 'answered' && (
         <div className="space-y-3">
           <TurnAnswer turn={turn} text={text} onCite={f.citeHandler(turn)} />
-          {turn.verify && <CheckLine verify={turn.verify} />}
           <AnswerFigures state={figures} titleFor={f.titleFor} />
           {turn.sourceMatch?.kind === 'method' && !unitShown && (
             <SourceExample match={turn.sourceMatch} fileName={f.titleFor(turn.sourceMatch.documentId)} />
           )}
-          {grounded?.webSources && grounded.webSources.length > 0 && <WebSources sources={grounded.webSources} />}
-          {grounded?.searchEntryPointHtml && <GroundingWidget html={grounded.searchEntryPointHtml} />}
         </div>
       )}
       {turn.status === 'local' && <AnswerFigures state={figures} titleFor={f.titleFor} />}

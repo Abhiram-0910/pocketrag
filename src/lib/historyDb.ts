@@ -55,7 +55,7 @@ export interface TurnRecord {
   completedAt: number | null
   question: string
   status: TurnStatus
-  // Always null when webGrounded — see saveTurn.
+  // Null until it arrives; some answers saved before v2.0 were never kept.
   answer: string | null
   groundingWarning: boolean
   // The full label map the Worker returned after this turn; a child turn echoes it back.
@@ -67,11 +67,6 @@ export interface TurnRecord {
   // choice and isn't reported back, so it's null rather than guessed.
   provider: Provider
   model: string | null
-  imageIncluded: boolean
-  webSearchRequested: boolean
-  // Gemini returned grounding metadata. webSources and searchEntryPointHtml have no field
-  // here on purpose: the Gemini terms don't let us store them.
-  webGrounded: boolean
   failure: TurnFailure | null
   // Every request made for this turn, retries included — what the Receipts view will show.
   // Always [] for now: records go to egress.ts's session log until the UI is wired.
@@ -93,9 +88,6 @@ export interface TurnRecord {
   truncated?: boolean
   // v1.8 instant notes answer: the unit shown with no model call (its crops and figures).
   instantUnitId?: string
-  // v1.8 verify: the book's value and the model's independent one, stored only when they
-  // disagree (the "Check this" line). Absent when verify was off, agreed, or couldn't parse.
-  verify?: { book: number; model: number }
 }
 
 interface HistoryDB extends DBSchema {
@@ -156,9 +148,7 @@ function getDB(): Promise<IDBPDatabase<HistoryDB>> {
 }
 
 /**
- * Saves a turn and its conversation in one transaction. A grounded turn's answer is
- * dropped here, not left to callers: the Gemini terms limit what may be stored of a
- * grounded result, so this app keeps that text in memory for the session only.
+ * Saves a turn and its conversation in one transaction.
  * Rejects with the DOMException (e.g. QuotaExceededError) if the write fails.
  */
 export async function saveTurn(conversation: ConversationRecord, turn: TurnRecord): Promise<void> {
@@ -166,7 +156,7 @@ export async function saveTurn(conversation: ConversationRecord, turn: TurnRecor
   const tx = db.transaction(['conversations', 'turns'], 'readwrite')
   await Promise.all([
     tx.objectStore('conversations').put(conversation),
-    tx.objectStore('turns').put(turn.webGrounded ? { ...turn, answer: null } : turn),
+    tx.objectStore('turns').put(turn),
     tx.done,
   ])
   requestPersistOnce()

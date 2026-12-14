@@ -45,16 +45,6 @@ describe('historyDb', () => {
     expect((await getConversations()).find((c) => c.id === 'c-rt')?.activeLeafId).toBe('t-rt')
   })
 
-  it('never stores a grounded answer — the record has answer null and webGrounded true', async () => {
-    await saveTurn(
-      makeConversation({ id: 'c-g' }),
-      makeTurn({ id: 't-g', conversationId: 'c-g', webGrounded: true, answer: 'Grounded text from Google Search.' }),
-    )
-    const [stored] = await getTurns('c-g')
-    expect(stored.answer).toBeNull()
-    expect(stored.webGrounded).toBe(true)
-  })
-
   it('lists conversations most recently updated first', async () => {
     await saveTurn(makeConversation({ id: 'c-old', updatedAt: 100 }), makeTurn({ id: 't-old', conversationId: 'c-old' }))
     await saveTurn(makeConversation({ id: 'c-new', updatedAt: 9_000_000_000_000 }), makeTurn({ id: 't-new', conversationId: 'c-new' }))

@@ -2,7 +2,7 @@ import type { TurnRecord } from './historyDb'
 import { answerStatus, splitAnswer, type AnswerStatus } from './provenance'
 
 /** The status of an answered turn (provenance.ts), or null when it can't be told: a pre-v1.8
- * turn (no labels) or a web-grounded answer that wasn't retained. */
+ * turn (no labels) or an answer that wasn't kept. */
 export function turnStatus(turn: TurnRecord, text: string | null): AnswerStatus | null {
   if (text === null || !turn.provenance) return null
   const paragraphs = splitAnswer(text, true)

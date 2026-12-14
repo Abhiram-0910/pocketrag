@@ -851,3 +851,16 @@ readable by the Worker in transit (protected by code and tests, not cryptographi
 Cloudflare's edge and analytics keep is unverified; Safari/WebKit is unverified; GitHub secret
 scanning and push protection await the owner (§12); Trusted Types is a CSP change awaiting a
 decision.
+
+## 14. Smaller surface (v2.0.0, 2026-12-14)
+
+- **Web search is gone**, client and Worker: `enableWebSearch`, the `google_search` tool, the
+  Search Suggestions widget, its sanitizer and the web-source links. §1.1, the `enableWebSearch`
+  rows in §2 and §6 and the widget flow in §12 describe code that no longer exists.
+- **One raw-HTML sink is left:** the maths in `components/Markdown.tsx` (KaTeX MathML, then
+  DOMPurify). `htmlSinks.test.ts` fails the build on a second. It also renders every hostile HTML
+  payload from §12 as answer text and finds no element made from it.
+- **Check book answers is gone**: no request is made that the user didn't ask for.
+- **No page image goes with a question.** The Worker keeps its `image` field, validation and size
+  cap (shared tier only, rejected for own keys), unused by the client, for a later version that
+  asks first.

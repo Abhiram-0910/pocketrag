@@ -43,8 +43,6 @@ export interface EgressRecord {
   // and the distinct (document, page) pairs they came from. Absent when no passages were sent.
   passageChars?: number
   passagePages?: number
-  // v1.8: set on the "Check book answers" request, so its Receipt row isn't called a retry.
-  note?: 'book-check'
   // UTF-8 bytes of the request body. Headers aren't counted (BYOK's key is in the body).
   bytesSent: number
   startedAt: number
@@ -65,20 +63,18 @@ const KEY_CATEGORIES: Record<string, readonly PayloadCategory[]> = {
   image: ['page-image'],
   base64: ['ocr-file'],
   apiKey: ['api-key'],
-  // Settings, not user data: tier, provider, model, the web-search and follow-method flags,
+  // Settings, not user data: tier, provider, model, the follow-method flag,
   // the OCR file type.
   keySource: [],
   provider: [],
   model: [],
-  enableWebSearch: [],
   followMethod: [],
   // v1.3: ask for a streamed answer — a setting, not user data.
   stream: [],
   mimeType: [],
-  // v1.8 prompt switches (allowGeneral, wholeUnit, verify) — settings, not user data.
+  // v1.8 prompt switches (allowGeneral, wholeUnit) — settings, not user data.
   allowGeneral: [],
   wholeUnit: [],
-  verify: [],
 }
 
 const CATEGORY_ORDER: readonly PayloadCategory[] = [

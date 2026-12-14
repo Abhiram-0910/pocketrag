@@ -120,46 +120,6 @@ describe('buildPrompt', () => {
     })
   })
 
-  describe('enableWebSearch (Milestone 12, Gemini-native grounding)', () => {
-    const chunks = [{ text: 'The mitochondrion is the powerhouse of the cell.', page: 1, score: 0.9, documentId: 'doc-1' }]
-    const labelOf = new Map([['doc-1', 1]])
-
-    it('produces byte-identical output when enableWebSearch is false or omitted (regression)', () => {
-      const withoutParam = buildPrompt('q', chunks, labelOf)
-      const withExplicitFalse = buildPrompt('q', chunks, labelOf, [], false, false)
-      expect(withoutParam).toBe(withExplicitFalse)
-    })
-
-    it('widens the source rule to include live web search results when enabled, resolving the "ONLY the passages" contradiction with granting the search tool', () => {
-      const prompt = buildPrompt('q', chunks, labelOf, [], false, true)
-      expect(prompt).toContain('Answer using only information found in the passages and the results of a live web search.')
-      expect(prompt).toContain('If the passages and the results of a live web search do not contain enough information to answer')
-    })
-
-    it('does not mention web search anywhere when disabled', () => {
-      const prompt = buildPrompt('q', chunks, labelOf)
-      expect(prompt).not.toContain('web search')
-    })
-
-    it('combines passages, image, and web search into a single three-way source rule ("A, B, and C")', () => {
-      const prompt = buildPrompt('q', chunks, labelOf, [], true, true)
-      expect(prompt).toContain(
-        'Answer using only information found in the passages, the attached image, and the results of a live web search.',
-      )
-    })
-
-    it('adds no new prompt section — no separate "Web results" block, unlike the old (reverted) Brave-search-era design', () => {
-      const prompt = buildPrompt('q', chunks, labelOf, [], false, true)
-      expect(prompt).not.toContain('Web results:')
-      expect(prompt).not.toContain('[Web 1]')
-    })
-
-    it('opening sentence stays fixed to "the passages below" regardless of enableWebSearch — only the Rules section varies', () => {
-      const prompt = buildPrompt('q', chunks, labelOf, [], false, true)
-      expect(prompt).toContain('You are answering a question using ONLY the passages below, extracted from one or more PDF documents.')
-    })
-  })
-
   describe('v1.1: answer language and worked-example method', () => {
     const chunks = [{ text: 'Step 1: A = P(1 + r/100)^n', page: 1, score: 0.9, documentId: 'a' }]
     const labelOf = new Map([['a', 1]])
@@ -171,7 +131,7 @@ describe('buildPrompt', () => {
 
     it('adds the method rules only with followMethod, next to the unchanged refusal and citation rules', () => {
       const plain = buildPrompt('q', chunks, labelOf)
-      const method = buildPrompt('q', chunks, labelOf, [], false, false, true)
+      const method = buildPrompt('q', chunks, labelOf, [], false, true)
       expect(plain).not.toContain('worked example')
       expect(method).toContain('the worked example in the passages (the problem and its book answer, or the first passage)')
     expect(method).toContain('Put that citation in every paragraph that follows the example')
@@ -202,7 +162,7 @@ describe('buildPrompt — v1.8 flags', () => {
   })
 
   it('allowGeneral: passages first and cited, general knowledge wrapped in <ai>, no refusing self-contained questions', () => {
-    const prompt = buildPrompt('q', chunks, labels, [], false, false, false, { allowGeneral: true })
+    const prompt = buildPrompt('q', chunks, labels, [], false, false, { allowGeneral: true })
     expect(prompt).not.toMatch(/do not use outside knowledge/i)
     expect(prompt).toMatch(/first/)
     expect(prompt).toContain('(Doc N, page M)')
@@ -210,16 +170,16 @@ describe('buildPrompt — v1.8 flags', () => {
     expect(prompt).toMatch(/Never put a citation inside <ai>/)
     expect(prompt).toMatch(/give every paragraph that uses a passage its own citation/)
     // With followMethod: no refusing when the book shows only the final answer.
-    const method = buildPrompt('q', chunks, labels, [], false, false, true, { allowGeneral: true })
+    const method = buildPrompt('q', chunks, labels, [], false, true, { allowGeneral: true })
     expect(method).not.toMatch(/say so instead of solving it another way/)
     expect(method).toMatch(/use the approach the problem names/)
-    expect(buildPrompt('q', chunks, labels, [], false, false, true)).toMatch(/say so instead of solving it another way/)
+    expect(buildPrompt('q', chunks, labels, [], false, true)).toMatch(/say so instead of solving it another way/)
     expect(prompt).toMatch(/every value the question needs is given in the question itself, solve it; never refuse/i)
     expect(prompt).toMatch(/Applying a method, formula or steps shown in a passage to the question's own values counts as using the passages/)
   })
 
   it('wholeUnit: cover every part in the notes\' order and headings, without condensing', () => {
-    const prompt = buildPrompt('q', chunks, labels, [], false, false, false, { wholeUnit: true })
+    const prompt = buildPrompt('q', chunks, labels, [], false, false, { wholeUnit: true })
     expect(prompt).toMatch(/Cover EVERY part/)
     expect(prompt).toMatch(/definitions, lists, steps, operations, advantages/)
     expect(prompt).toMatch(/notes' own order/)
@@ -230,16 +190,8 @@ describe('buildPrompt — v1.8 flags', () => {
 
   it('asks for Markdown and LaTeX maths in every prompt', () => {
     for (const flags of [{}, { allowGeneral: true }]) {
-      expect(buildPrompt('q', chunks, labels, [], false, false, false, flags)).toMatch(/LaTeX between \$…\$/)
+      expect(buildPrompt('q', chunks, labels, [], false, false, flags)).toMatch(/LaTeX between \$…\$/)
     }
   })
 
-  it('verify: an independent solve ending in FINAL, no history and no citation rules', () => {
-    const prompt = buildPrompt('Problem 9', chunks, labels, [{ question: 'old', answer: 'older' }], false, false, false, { verify: true })
-    expect(prompt).toContain('FINAL: <the final value only>')
-    expect(prompt).toContain('[Doc 1, Page 18]')
-    expect(prompt).toContain('Task: Problem 9')
-    expect(prompt).not.toContain('older')
-    expect(prompt).not.toContain('(Doc N, page M)')
-  })
 })

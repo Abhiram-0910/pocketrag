@@ -8,8 +8,6 @@ import { join } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { safeExternalUrl, sanitizeGroundingHtml } from './sanitizeHtml'
-import { WebSources } from '../components/WebSources'
 import { TurnAnswer } from '../components/TurnAnswer'
 import { makeTurn } from './historyFixtures'
 
@@ -46,70 +44,6 @@ function parse(html: string): HTMLElement {
   return host
 }
 
-describe('Gemini searchEntryPointHtml (sanitizeGroundingHtml)', () => {
-  it.each(HOSTILE_HTML)('neutralizes %s', (payload) => {
-    const out = sanitizeGroundingHtml(`<div class="chip">${payload}</div>`)
-    const host = parse(out)
-    expect(host.querySelectorAll('script, iframe, object, embed, form, input, button, svg, math, meta, base, link').length).toBe(0)
-    for (const el of host.querySelectorAll('*')) {
-      for (const attr of el.getAttributeNames()) {
-        expect(attr.startsWith('on'), `${attr} on ${el.tagName}`).toBe(false)
-        expect(['srcset', 'srcdoc', 'action', 'formaction', 'ping', 'xlink:href']).not.toContain(attr)
-      }
-      for (const attr of ['href', 'src']) {
-        const v = el.getAttribute(attr)
-        if (v !== null) expect(v, `${attr}=${v}`).toMatch(/^https:\/\//)
-      }
-    }
-    for (const a of host.querySelectorAll('a')) {
-      expect(a.getAttribute('rel')).toBe('noopener noreferrer')
-      expect(a.getAttribute('target')).toBe('_blank')
-    }
-    expect(out).not.toMatch(/javascript:|data:text|__pwned=1<\/script|onerror=/i)
-  })
-
-  it('keeps the real widget shape: https links and its <style> (inline CSS is blocked by the CSP in production)', () => {
-    const out = sanitizeGroundingHtml('<div class="chip"><style>.chip{color:blue}</style><a href="https://www.google.com/search?q=x">x</a></div>')
-    expect(out).toContain('href="https://www.google.com/search?q=x"')
-    expect(out).toContain('<style>')
-  })
-})
-
-describe('web source links (safeExternalUrl, WebSources)', () => {
-  it.each([
-    ['https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc', 'https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc'],
-    ['  https://example.com/a b ', 'https://example.com/a%20b'],
-    ['javascript:alert(1)', undefined],
-    [' JAVASCRIPT:alert(1)', undefined],
-    ['data:text/html,<script>alert(1)</script>', undefined],
-    ['blob:https://pocketrag.pages.dev/x', undefined],
-    ['http://example.com', undefined],
-    ['/relative', undefined],
-    ['//evil.example/x', undefined],
-    ['https://', undefined],
-    [42, undefined],
-  ])('%s → %s', (input, expected) => {
-    expect(safeExternalUrl(input)).toBe(expected)
-  })
-
-  it('renders hostile sources as text: no non-https href, title escaped', () => {
-    const html = renderToStaticMarkup(
-      createElement(WebSources, {
-        sources: [
-          { uri: 'javascript:window.__pwned=1', title: '<img src=x onerror=alert(1)>' },
-          { uri: 'data:text/html,x', title: '"><script>alert(1)</script>' },
-          { uri: 'https://ok.example/', title: 'Fine' },
-        ],
-      }),
-    )
-    const host = parse(html)
-    expect([...host.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['https://ok.example/'])
-    expect(host.querySelectorAll('img, script').length).toBe(0)
-    expect(host.textContent).toContain('<img src=x onerror=alert(1)>')
-    expect(html).not.toMatch(/javascript:|data:text/)
-  })
-})
-
 describe('answer text, file names, PDF text (React text nodes)', () => {
   it('an answer full of markup renders as text, never as elements', () => {
     const hostile = '<script>window.__pwned=1</script><img src=x onerror=alert(1)><a href="javascript:x">l</a><style>*{display:none}</style> (Doc 1, page 1)'
@@ -117,6 +51,11 @@ describe('answer text, file names, PDF text (React text nodes)', () => {
     const host = parse(html)
     expect(host.querySelectorAll('script, img, style, a[href^="javascript"]').length).toBe(0)
     expect(host.textContent).toContain('<script>window.__pwned=1</script>')
+  })
+
+  it.each(HOSTILE_HTML)('%s in an answer never becomes an element', (payload) => {
+    const host = parse(renderToStaticMarkup(createElement(TurnAnswer, { turn: makeTurn(), text: `Before ${payload} after` })))
+    expect(host.querySelectorAll('script, img, svg, math, iframe, object, embed, form, input, button, meta, base, link, style, [style], [href]').length).toBe(0)
   })
 })
 
@@ -143,8 +82,7 @@ describe('model maths (v1.8: Markdown MathSpan, renderMath)', () => {
   })
 })
 
-// The inventory: the only raw-HTML sink in src/ is the widget, and it goes through the
-// sanitizer. Anything else listed here fails the build until it is reviewed.
+// The inventory: the only raw-HTML sink in src/ is Markdown's maths, KaTeX through DOMPurify. Anything else listed here fails the build until it is reviewed.
 describe('raw-HTML sink inventory (src/, tests excluded)', () => {
   const root = join(__dirname, '..')
   const files: string[] = []
@@ -159,11 +97,8 @@ describe('raw-HTML sink inventory (src/, tests excluded)', () => {
   const hits = (pattern: RegExp) =>
     files.flatMap((f) => readFileSync(f, 'utf8').split('\n').flatMap((line, i) => (pattern.test(line) && !/^\s*(\/\/|\*)/.test(line) ? [`${f.slice(root.length + 1)}:${i + 1}`] : [])))
 
-  it('dangerouslySetInnerHTML only in TurnView (the grounding widget) and Markdown (v1.8 maths), each through its sanitizer', () => {
-    const lines = hits(/dangerouslySetInnerHTML/)
-    expect(lines.map((l) => l.split(':')[0])).toEqual(['components/Markdown.tsx', 'components/TurnView.tsx'])
-    const src = readFileSync(join(root, 'components/TurnView.tsx'), 'utf8')
-    expect(src.match(/__html: sanitizeGroundingHtml\(/g)).toHaveLength(1)
+  it('exactly one dangerouslySetInnerHTML: Markdown maths, through its sanitizer', () => {
+    expect(hits(/dangerouslySetInnerHTML/).map((l) => l.split(':')[0])).toEqual(['components/Markdown.tsx'])
     const md = readFileSync(join(root, 'components/Markdown.tsx'), 'utf8')
     expect(md.match(/__html: renderMath\(/g)).toHaveLength(1)
     // renderMath = KaTeX (MathML output, trust off) then DOMPurify's MathML profile, no style attributes.

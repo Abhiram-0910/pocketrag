@@ -18,27 +18,10 @@ export interface HistoryTurn {
   answer: string
 }
 
-// Milestone 12 (Gemini-native grounding): a single real, structured web source from
-// Gemini's own groundingChunks — replaces the earlier (reverted) Brave-search-era
-// fabricated "Web N" label scheme entirely.
-export interface WebSource {
-  uri: string
-  title: string
-}
-
 export interface AnswerResponse {
   answer: string
   groundingWarning: boolean
   docLabels: DocLabel[]
-  // Always present on a real Worker response (empty array when grounding wasn't
-  // enabled, or was enabled but Gemini chose not to search) — optional here
-  // defensively so no pre-existing mocked response in this file's own tests needs
-  // updating for a field they don't exercise.
-  webSources?: WebSource[]
-  // Google's Grounding ToS (ai.google.dev/gemini-api/terms#grounding-with-google-search)
-  // requires displaying this HTML/CSS "Search Suggestions" widget alongside any grounded
-  // result shown to an end user — present only when Gemini actually searched.
-  searchEntryPointHtml?: string
   // The provider and model that answered, echoed by the Worker (absent from an older
   // Worker, or dropped by fetchAnswerFromWorker when malformed).
   provider?: Provider
@@ -51,17 +34,6 @@ export interface AnswerResponse {
 export interface AnswerFlags {
   allowGeneral?: boolean
   wholeUnit?: boolean
-  verify?: boolean
-}
-
-// Milestone 10 Phase B: at most one page image per request, produced by
-// src/lib/pageRender.ts. Mirrors the Worker's ImageAttachment shape
-// (worker/src/validate.ts) — the Worker independently rejects it outright for any
-// non-shared keySource, so this being optional here doesn't rely on the client
-// remembering not to send it.
-export interface ImageAttachment {
-  mimeType: string
-  base64: string
 }
 
 export interface RequestAnswerChunk {
@@ -90,18 +62,13 @@ export type FetchAnswerFn = (
   signal: AbortSignal,
   docLabels: DocLabel[],
   history: HistoryTurn[],
-  image?: ImageAttachment,
-  // Milestone 12: Gemini-specific (see the Worker's validate.ts) — accepted for the
-  // shared tier and for BYOK requests that chose provider 'gemini', rejected outright
-  // for every other BYOK provider.
-  enableWebSearch?: boolean,
   // Where this request's egress records go — the turn's chatStore.appendEgress. Without
   // it an answer request isn't recorded (egress.ts keeps answers out of the session log).
   onEgress?: (record: EgressRecord) => void,
   // v1.1: the first chunk is a worked example the question follows with new values
   // (src/lib/sourceMatch.ts); the Worker asks for that example's method.
   followMethod?: boolean,
-  // v1.8: allowGeneral / wholeUnit / verify.
+  // v1.8: allowGeneral / wholeUnit.
   flags?: AnswerFlags,
   // v1.3: ask for a streamed answer. `onDelta` gets each piece of text; `onActivity` every
   // chunk (for the idle timeout). Omitted: the JSON request, unchanged.
@@ -109,10 +76,9 @@ export type FetchAnswerFn = (
 ) => Promise<AnswerResponse>
 
 // The Worker streams these (worker/src/stream.ts STREAMING_PROVIDERS); the rest answer in
-// one piece. Web-search answers never stream (Search Suggestions come with the result).
+// one piece.
 const STREAMING_PROVIDERS: readonly Provider[] = ['gemini', 'openai', 'anthropic']
-export function canStream(keyConfig: KeyConfig, enableWebSearch: boolean): boolean {
-  if (enableWebSearch) return false
+export function canStream(keyConfig: KeyConfig): boolean {
   return keyConfig.keySource === 'shared' || STREAMING_PROVIDERS.includes(keyConfig.provider)
 }
 
@@ -137,8 +103,6 @@ export type AnswerAttemptResult =
       answer: string
       groundingWarning: boolean
       docLabels: DocLabel[]
-      webSources?: WebSource[]
-      searchEntryPointHtml?: string
       provider?: Provider
       model?: string
       truncated?: boolean
@@ -170,8 +134,6 @@ export async function attemptAnswer(
   timeoutMs: number,
   docLabels: DocLabel[] = [],
   history: HistoryTurn[] = [],
-  image?: ImageAttachment,
-  enableWebSearch?: boolean,
   onEgress?: (record: EgressRecord) => void,
   followMethod?: boolean,
   flags?: AnswerFlags,
@@ -193,16 +155,14 @@ export async function attemptAnswer(
     clearTimeout(timeoutId)
     timeoutId = setTimeout(() => controller.abort(), timeoutMs)
   }
-  const stream = live?.onDelta && canStream(keyConfig, enableWebSearch === true) ? { onDelta: live.onDelta, onActivity } : undefined
+  const stream = live?.onDelta && canStream(keyConfig) ? { onDelta: live.onDelta, onActivity } : undefined
   try {
-    const args = [question, chunks, keyConfig, controller.signal, docLabels, history, image, enableWebSearch, onEgress, followMethod, flags] as const
+    const args = [question, chunks, keyConfig, controller.signal, docLabels, history, onEgress, followMethod, flags] as const
     // The non-streaming call keeps exactly its pre-v1.3 arguments.
     const {
       answer,
       groundingWarning,
       docLabels: responseDocLabels,
-      webSources,
-      searchEntryPointHtml,
       provider,
       model,
       truncated,
@@ -212,8 +172,6 @@ export async function attemptAnswer(
       answer,
       groundingWarning,
       docLabels: responseDocLabels,
-      webSources,
-      searchEntryPointHtml,
       provider,
       model,
       ...(truncated ? { truncated: true } : {}),
@@ -270,8 +228,6 @@ export const fetchAnswerFromWorker: FetchAnswerFn = async (
   signal,
   docLabels,
   history,
-  image,
-  enableWebSearch,
   onEgress,
   followMethod,
   flags,
@@ -287,17 +243,13 @@ export const fetchAnswerFromWorker: FetchAnswerFn = async (
   const switches = {
     allowGeneral: flags?.allowGeneral || undefined,
     wholeUnit: flags?.wholeUnit || undefined,
-    verify: flags?.verify || undefined,
   }
-  if (stream) return fetchStreamedAnswer({ question, chunks, ...keyConfig, docLabels, history, image, followMethod: followMethod || undefined, ...switches, stream: true }, keyConfig, signal, stream, onEgress)
+  if (stream) return fetchStreamedAnswer({ question, chunks, ...keyConfig, docLabels, history, followMethod: followMethod || undefined, ...switches, stream: true }, keyConfig, signal, stream, onEgress)
   const res = await egressFetch(
     `${API_BASE_URL}/answer`,
     {
-      // `image`/`enableWebSearch` are undefined whenever their respective gate didn't
-      // fire — JSON.stringify drops an undefined-valued key entirely, so the Worker sees
-      // no field at all on an ordinary request, not an explicit `null`/`false`. Same for
-      // followMethod: sent only when true, so other requests are unchanged byte for byte.
-      json: { question, chunks, ...keyConfig, docLabels, history, image, enableWebSearch, followMethod: followMethod || undefined, ...switches },
+      // followMethod is sent only when true: JSON.stringify drops an undefined key entirely.
+      json: { question, chunks, ...keyConfig, docLabels, history, followMethod: followMethod || undefined, ...switches },
       signal,
     },
     { purpose: 'answer', upstream: keyConfig.keySource === 'own' ? keyConfig.provider : 'gemini' },

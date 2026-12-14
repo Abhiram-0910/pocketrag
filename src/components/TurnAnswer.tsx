@@ -68,15 +68,14 @@ export function AnswerParagraphs({ paragraphs, infos, cite }: { paragraphs: Para
   )
 }
 
-/** An answered turn's text, each paragraph with its provenance rule. `text` null means a
- * web-grounded answer that wasn't retained. With `onCite`, citations are buttons. */
+/** An answered turn's text, each paragraph with its provenance rule. `text` null: an answer
+ * that wasn't kept. With `onCite`, citations are buttons. */
 export function TurnAnswer({ turn, text, onCite }: { turn: TurnRecord; text: string | null; onCite?: (label: number, page: number) => void }) {
   const cite: CiteProps = { labels: new Set(turn.docLabels.map((d) => d.label)), onCite }
   const paragraphs = text !== null ? splitAnswer(text, true) : []
   const infos = turn.provenance ? paragraphs.map((_, i) => turn.provenance![i] ?? { kind: 'uncited' as const, hasAi: false }) : null
   return (
     <>
-      {turn.imageIncluded && <p className="text-xs text-muted">A page image was included in this request.</p>}
       {text !== null ? (
         <AnswerParagraphs paragraphs={paragraphs} infos={infos ?? paragraphs.map(() => null)} cite={cite} />
       ) : (

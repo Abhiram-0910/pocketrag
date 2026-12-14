@@ -224,7 +224,7 @@ export function TurnReceipt({ turn, compact = false }: { turn: TurnRecord; compa
               <Row
                 key={r.id}
                 record={r}
-                heading={`${i + 1} · ${clock(r.startedAt)}${r.note === 'book-check' ? ' · book answer check' : i > 0 ? ' · retry' : ''}`}
+                heading={`${i + 1} · ${clock(r.startedAt)}${i > 0 ? ' · retry' : ''}`}
                 model={r.upstream === turn.provider ? turn.model : null}
               />
             ))}

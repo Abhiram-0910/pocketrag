@@ -2,7 +2,6 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { canStream } from '../lib/answerRequest'
 import { analyseAnswer } from '../lib/provenance'
 import type { FailureAction } from '../lib/apiError'
-import { WEB_SEARCH_UI } from '../lib/featureFlags'
 import { formatClock } from '../lib/retryTiming'
 import { PROVIDER_LABELS } from '../lib/models'
 import { formatBytes } from '../lib/receipts'
@@ -108,15 +107,14 @@ function Progress({ f }: { f: AskFlow }) {
     <AnswerProgress
       stage={f.stage}
       provider={f.keyConfig.keySource === 'shared' ? 'Gemini' : PROVIDER_LABELS[f.keyConfig.provider]}
-      streams={canStream(f.keyConfig, WEB_SEARCH_UI && f.isGeminiEffective && f.webSearchEnabled)}
-      nonStreamingNote={f.keyConfig.keySource === 'own' && !canStream(f.keyConfig, false)}
+      streams={canStream(f.keyConfig)}
+      nonStreamingNote={f.keyConfig.keySource === 'own' && !canStream(f.keyConfig)}
       text={f.streamText !== null && f.streamText.turnId === f.leaf?.id ? f.streamText.text : ''}
       renderText={(t: string) => {
         // v1.8: labels appear as each paragraph completes; raw tags never show.
         const analysed = analyseAnswer(t, false, f.liveProv !== null && f.liveProv.turnId === f.leaf?.id ? f.liveProv.ctx : { sent: [], idf: () => 1 })
         return <AnswerParagraphs paragraphs={analysed.paragraphs} infos={analysed.infos} cite={{ labels: new Set() }} />
       }}
-      imageIncluded={f.pendingImage?.turnId === f.leaf?.id}
     />
   )
 }
@@ -221,10 +219,9 @@ export function ChatThread({ f, onFailureAction }: { f: AskFlow; onFailureAction
           <Progress f={f} />
         </div>
       )}
-      {(f.error || f.diagramFallbackNote || f.rerankModelProgress != null) && (
+      {(f.error || f.rerankModelProgress != null) && (
         <div className="space-y-2">
           {f.error && <StatusBanner variant="error">{f.error}</StatusBanner>}
-          {f.diagramFallbackNote && <StatusBanner variant="warning">{f.diagramFallbackNote}</StatusBanner>}
           {f.rerankModelProgress != null && (
             <p className="text-xs tabular-nums text-muted">
               Downloading the reranking model (one time, cached after this) —{' '}

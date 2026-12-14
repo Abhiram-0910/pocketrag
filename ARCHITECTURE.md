@@ -571,7 +571,7 @@ Milestone 2 swapped in the real tokenizer. IndexedDB reads/writes happen on the
   - **Categories come from the body, not the caller:** a fixed map of top-level keys
     (`question` → question, `chunks` → passage text + document ids, `docLabels` →
     document ids, `history` → history, `image` → page image, `base64` → OCR file,
-    `apiKey` → API key; `keySource`/`provider`/`model`/`enableWebSearch`/`mimeType` carry
+    `apiKey` → API key; `keySource`/`provider`/`model`/`mimeType` carry
     none). An empty value carries nothing. A key not in the map throws in dev and tests,
     so a new request field can't ship without a ledger decision; in production the
     request still goes out and is recorded `uncategorized`.
@@ -815,8 +815,8 @@ Milestone 2 swapped in the real tokenizer. IndexedDB reads/writes happen on the
   no options in 4.2.0); every file actually loaded comes from the pinned commit (TODO).
 
 - **v1.3 — streaming (Phase 7c).** Additive: `/answer` takes `stream: true` (validated
-  boolean). The Worker streams only Gemini (shared + BYOK), OpenAI and Anthropic, never with
-  web search (Search Suggestions must accompany a grounded result); anything else gets the
+  boolean). The Worker streams only Gemini (shared + BYOK), OpenAI and Anthropic;
+  anything else gets the
   unchanged JSON response, so older clients and Grok/OpenRouter are untouched. Region,
   cooldown, rate limit and validation run first, and the provider's HTTP status is checked
   before our first byte, so those failures are the normal JSON 502 (CORS, breaker, Discord
@@ -991,8 +991,8 @@ Milestone 2 swapped in the real tokenizer. IndexedDB reads/writes happen on the
 - **Workers Logs:** invocation logs and traces off in `wrangler.jsonc`; only our `log()` lines
   are persisted.
 - **BYOK key input** (`ByokPanel.tsx`) is uncontrolled and cleared on provider change.
-- **Untrusted HTML/links:** `sanitizeHtml.ts` (`sanitizeGroundingHtml`, `safeExternalUrl`),
-  `WebSources.tsx`; `htmlSinks.test.ts` holds the sink inventory.
+- **Untrusted HTML:** `htmlSinks.test.ts` holds the sink inventory: one since v2.0, the maths in
+  `Markdown.tsx`.
 - **Repo:** `.gitleaks.toml`, `.github/workflows/gitleaks.yml`, `.githooks/pre-commit`;
   `e2e/step-k-key-canary.cjs` for the client.
 
@@ -1108,8 +1108,8 @@ Milestone 2 swapped in the real tokenizer. IndexedDB reads/writes happen on the
   is focusable when ByokPanel moves focus there.
 - **Documents and Notes unified.** Retrieval already pooled them; the tab only switched upload UI.
   The trust boundary is the per-file OCR consent in "Add documents", and each row says
-  "Notes · OCR". Removed from the main UI: the Backend badge (About), the keep-PDF block (Privacy),
-  web search / page image / Check book answers (flags off, the features don't run).
+  "Notes · OCR". Removed from the main UI: the Backend badge (About), the keep-PDF block (Privacy), the
+  v1.8 answer toggles other than Let AI fill gaps (deleted in v2.0).
 - **No style attributes in markup** (the CSP blocks them). Auto-grow textarea (`.grow-wrap`), sheet
   height `max-h-[85dvh]`. Popovers (tips, menus, scope) use the native `popover` top layer so no
   pane clips them; `lib/popoverPlace.ts` sets left/top through the CSSOM, which the CSP allows. The

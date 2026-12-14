@@ -26,8 +26,7 @@ export function LandingPage({ onGetStarted }: LandingPageProps) {
             PocketRAG reads, indexes and searches your PDFs in your browser; the files stay on your device (kept in
             this browser so pages can be shown after a reload, unless you switch that off), except scanned pages you
             choose to OCR. To answer a question it sends your question, up to 5 passages from your documents (at
-            most 10,000 characters of their text in all), your last few questions and answers, and, only if you turn on diagram images (off by default, free tier
-            only), an image of the best-matching page when it has a picture or mentions a chart or diagram, through PocketRAG's server to the AI
+            most 10,000 characters of their text in all), your last few questions and answers through PocketRAG's server to the AI
             provider: Google Gemini by default, or the provider you pick with your own key. Every answer comes with a receipt of exactly what was sent.
           </p>
         </div>

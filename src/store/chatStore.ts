@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { onDocumentsDbUpgrade } from '../lib/db'
 import type { SourceMatch } from '../lib/sourceMatch'
-import type { DocLabel, HistoryTurn, WebSource } from '../lib/answerRequest'
+import type { DocLabel, HistoryTurn } from '../lib/answerRequest'
 import type { EgressRecord } from '../lib/egress'
 import {
   deleteAllHistory,
@@ -37,8 +37,6 @@ export interface NewTurn {
   tier: TurnRecord['tier']
   provider: TurnRecord['provider']
   model: string | null
-  imageIncluded: boolean
-  webSearchRequested: boolean
   sourceMatch?: SourceMatch | null
 }
 
@@ -60,14 +58,10 @@ export type TurnOutcome =
       answer: string
       groundingWarning: boolean
       docLabels: DocLabel[]
-      webGrounded: boolean
       // From the Worker's echo; absent from an older Worker. Replaces what startTurn
       // recorded (the shared tier's model is null until then) when present.
       provider?: TurnRecord['provider']
       model?: string
-      // Grounded results only — kept in groundedSession, never in the turn record.
-      webSources?: WebSource[]
-      searchEntryPointHtml?: string
       provenance?: TurnRecord['provenance']
       truncated?: boolean
     }
@@ -79,23 +73,11 @@ export type TurnOutcome =
   // v1.5 "This device only": the passages were shown and no request was made.
   | { status: 'local'; instantUnitId?: string }
 
-// What this session keeps of a grounded result, for display only. Never written to
-// IndexedDB (the Gemini terms — SECURITY_REVIEW.md §1.1). conversationId lets deleting a
-// conversation free its entries even when it isn't the one open.
-export interface GroundedSessionEntry {
-  conversationId: string
-  answer: string
-  webSources?: WebSource[]
-  searchEntryPointHtml?: string
-}
-
 interface ChatState {
   conversations: ConversationRecord[]
   activeConversationId: string | null
-  // The active conversation's turns, exactly as stored (a grounded answer is null here).
+  // The active conversation's turns, exactly as stored.
   turns: TurnRecord[]
-  // Grounded results by turn id — this session only.
-  groundedSession: Map<string, GroundedSessionEntry>
   storage: HistoryStorageState
   restore: () => Promise<void>
   openConversation: (id: string) => Promise<void>
@@ -107,8 +89,6 @@ interface ChatState {
   // An egress record for this turn's request (egressFetch's onRecord). Upserts by record
   // id, so the in-flight copy is replaced by the settled one and each retry adds a row.
   appendEgress: (turnId: string, record: EgressRecord) => Promise<void>
-  // v1.8: the verify disagreement, added after the turn settled.
-  setTurnVerify: (turnId: string, verify: NonNullable<TurnRecord['verify']>) => Promise<void>
   selectBranch: (turnId: string) => Promise<void>
   // v1.9: a user-chosen title (the first question's is only the default).
   renameConversation: (id: string, title: string) => Promise<void>
@@ -118,11 +98,6 @@ interface ChatState {
 
 function storageStateFor(err: unknown): HistoryStorageState {
   return err instanceof DOMException && err.name === 'QuotaExceededError' ? 'quota' : 'unavailable'
-}
-
-/** A turn's answer to display: stored text, else this session's grounded text, else null. */
-export function answerFor(state: Pick<ChatState, 'groundedSession'>, turn: TurnRecord): string | null {
-  return turn.answer ?? state.groundedSession.get(turn.id)?.answer ?? null
 }
 
 export const useChatStore = create<ChatState>((set, get) => {
@@ -183,7 +158,6 @@ export const useChatStore = create<ChatState>((set, get) => {
     conversations: [],
     activeConversationId: null,
     turns: [],
-    groundedSession: new Map(),
     storage: 'ok',
 
     // Lists conversations and opens the most recent one — unless the user already started
@@ -240,10 +214,7 @@ export const useChatStore = create<ChatState>((set, get) => {
         tier: input.tier,
         provider: input.provider,
         model: input.model,
-        imageIncluded: input.imageIncluded,
-        webSearchRequested: input.webSearchRequested,
         sourceMatch: input.sourceMatch ?? null,
-        webGrounded: false,
         failure: null,
         egress: [],
       }
@@ -261,38 +232,27 @@ export const useChatStore = create<ChatState>((set, get) => {
       if (!turn) return null
       inflight.set(turnId, turn)
       // A partial answer from an interrupted stream goes; the retry writes a new one.
-      await updateTurn(turnId, (t) => ({ ...t, ...key, status: 'pending', failure: null, completedAt: null, answer: null, interruption: undefined, provenance: undefined, truncated: undefined, verify: undefined }))
+      await updateTurn(turnId, (t) => ({ ...t, ...key, status: 'pending', failure: null, completedAt: null, answer: null, interruption: undefined, provenance: undefined, truncated: undefined }))
       // Retry is only offered on the open conversation's leaf, so its ancestors are in `turns`.
       return contextFor(turnId, pathTo(get().turns, turn.parentId))
     },
 
     settleTurn: async (turnId, outcome) => {
       const completedAt = Date.now()
-      const turn = findTurn(turnId)
-      if (turn && outcome.status === 'answered' && outcome.webGrounded) {
-        const entry: GroundedSessionEntry = {
-          conversationId: turn.conversationId,
-          answer: outcome.answer,
-          webSources: outcome.webSources,
-          searchEntryPointHtml: outcome.searchEntryPointHtml,
-        }
-        set((s) => ({ groundedSession: new Map(s.groundedSession).set(turnId, entry) }))
-      }
       await updateTurn(turnId, (t) => {
         switch (outcome.status) {
           case 'answered':
             return {
               ...t,
               status: 'answered',
-              answer: outcome.webGrounded ? null : outcome.answer,
+              answer: outcome.answer,
               groundingWarning: outcome.groundingWarning,
               docLabels: outcome.docLabels,
               provider: outcome.provider ?? t.provider,
               model: outcome.model ?? t.model,
-              webGrounded: outcome.webGrounded,
               failure: null,
               completedAt,
-              provenance: outcome.webGrounded ? undefined : outcome.provenance,
+              provenance: outcome.provenance,
               truncated: outcome.truncated || undefined,
             }
           case 'failed':
@@ -322,8 +282,6 @@ export const useChatStore = create<ChatState>((set, get) => {
           ? t.egress.map((r) => (r.id === record.id ? record : r))
           : [...t.egress, record],
       })),
-
-    setTurnVerify: (turnId, verify) => updateTurn(turnId, (t) => ({ ...t, verify })),
 
     selectBranch: async (turnId) => {
       const s = get()
@@ -358,13 +316,10 @@ export const useChatStore = create<ChatState>((set, get) => {
       for (const [turnId, turn] of inflight) if (turn.conversationId === id) inflight.delete(turnId)
       set((s) => {
         const active = s.activeConversationId === id
-        const groundedSession = new Map(s.groundedSession)
-        for (const [turnId, entry] of groundedSession) if (entry.conversationId === id) groundedSession.delete(turnId)
         return {
           conversations: s.conversations.filter((c) => c.id !== id),
           activeConversationId: active ? null : s.activeConversationId,
           turns: active ? [] : s.turns,
-          groundedSession,
         }
       })
     },
@@ -372,7 +327,7 @@ export const useChatStore = create<ChatState>((set, get) => {
     deleteAllHistory: async () => {
       await deleteAllHistory()
       inflight.clear()
-      set({ conversations: [], activeConversationId: null, turns: [], groundedSession: new Map() })
+      set({ conversations: [], activeConversationId: null, turns: [] })
     },
   }
 })

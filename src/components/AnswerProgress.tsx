@@ -5,14 +5,13 @@ export type AnswerStage = 'searching' | 'asking' | 'writing'
 interface AnswerProgressProps {
   stage: AnswerStage
   provider: string
-  // False for providers the Worker can't stream yet (Grok, OpenRouter) and web search.
+  // False for providers the Worker can't stream yet (Grok, OpenRouter).
   streams: boolean
   // Shown only while it's not available to stream.
   nonStreamingNote: boolean
   text: string
   // v1.8: how the arriving text is shown (provenance labels, Markdown); plain text without it.
   renderText?: (text: string) => ReactNode
-  imageIncluded: boolean
 }
 
 const STEPS: { stage: AnswerStage; label: (provider: string) => string }[] = [
@@ -28,7 +27,7 @@ const STEPS: { stage: AnswerStage; label: (provider: string) => string }[] = [
  * announces only the start and the end. Stop is in the composer (v1.9). Pulses honour
  * reduced motion (motion-safe only).
  */
-export function AnswerProgress({ stage, provider, streams, nonStreamingNote, text, renderText, imageIncluded }: AnswerProgressProps) {
+export function AnswerProgress({ stage, provider, streams, nonStreamingNote, text, renderText }: AnswerProgressProps) {
   const current = STEPS.findIndex((s) => s.stage === stage)
   const steps = streams ? STEPS : STEPS.slice(0, 2)
   return (
@@ -48,7 +47,6 @@ export function AnswerProgress({ stage, provider, streams, nonStreamingNote, tex
       {nonStreamingNote && stage !== 'searching' && (
         <p className="text-xs text-muted">Streaming isn&apos;t available for this provider yet; your answer will appear when it is complete.</p>
       )}
-      {imageIncluded && stage === 'asking' && <p className="text-xs text-muted">A page image was included, which can take a bit longer.</p>}
       {stage !== 'searching' &&
         (text ? (
           <div className="break-words" data-streamed-answer>

@@ -334,7 +334,7 @@ export function unitPassages(ctx: UnitContext): Passage[] {
 }
 
 /** v1.8: one whole unit as up to 5 passages (≤10,000 characters, the Worker's cap) — what
- * "Explain this" and the verify call send. `unitCharsSent` reports how much of it fitted. */
+ * "Explain this" sends. */
 export function wholeUnitPassages(unit: UnitRecord): Passage[] {
   return unitPages(unit, MAX_PASSAGES, 1, null)
 }

@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowSquareOut, X } from '@phosphor-icons/react'
 import { deleteAllStoredFiles, MAX_STORED_BYTES } from '../lib/fileStore'
 import { getKeepPdf, setKeepPdf } from '../lib/keepPdfSetting'
-import { APP_VERSION } from '../lib/featureFlags'
+import { version } from '../../package.json'
 import { PROVIDER_LABELS } from '../lib/models'
 import { REPO_URL } from '../lib/privacyFacts'
 import { formatBytes } from '../lib/receipts'
@@ -182,7 +182,7 @@ export function SettingsDrawer({ f, byok }: { f: AskFlow; byok: ReactNode }) {
       <Section id="settings-about" title="About">
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
           <dt className="text-muted">Version</dt>
-          <dd className="tabular-nums">{APP_VERSION}</dd>
+          <dd className="tabular-nums">{version}</dd>
           <dt className="text-muted">Search runs on</dt>
           <dd className="flex items-center gap-1">
             {backend ? BACKEND_LABEL[backend] : 'Not loaded yet'}

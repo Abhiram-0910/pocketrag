@@ -4,12 +4,9 @@
 // Every localStorage key this app writes, and what it holds.
 export const LOCAL_STORAGE_KEYS: readonly { key: string; holds: string }[] = [
   { key: 'pocketrag:has-visited-app', holds: "that you've opened the app before, so the intro page is skipped" },
-  { key: 'pocketrag:diagram-images-enabled', holds: 'whether the diagram images switch is on' },
-  { key: 'pocketrag:web-search-enabled', holds: 'whether the web search switch is on' },
   { key: 'pocketrag:keep-pdf', holds: 'whether new PDFs are kept on this device (on unless you switch it off)' },
   { key: 'pocketrag:device-only', holds: 'whether This device only is on' },
   { key: 'pocketrag:ai-fill', holds: 'whether Let AI fill gaps is on (on unless you switch it off)' },
-  { key: 'pocketrag:verify-book', holds: 'whether Check book answers is on' },
 ]
 
 // What one answer request can carry from your documents (v1.7+ units; the Worker enforces the

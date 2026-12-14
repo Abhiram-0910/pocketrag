@@ -19,9 +19,8 @@ the EEA, Switzerland or the UK (Google's terms); bring your own key there.
 
 What an answer sends: your question, up to 5 passages from your documents (at most 10,000
 characters of their text in all: usually the matching section or question, plus its worked
-solution when the book has one), up to 3 earlier questions and answers, random document IDs (never file names), and, only if you turn on
-diagram images (off by default, free tier only), an image of the best-matching page when it
-has a picture or mentions a chart or diagram. It goes through PocketRAG's Cloudflare Worker to Google Gemini, or to
+solution when the book has one), up to 3 earlier questions and answers, and random document IDs (never file names). Never an
+image of a page. It goes through PocketRAG's Cloudflare Worker to Google Gemini, or to
 your own provider with your own key. The one exception to "files stay in the browser" is
 the **Notes tab**: handwritten or scanned files are sent whole to Gemini for OCR, after a
 consent prompt for every file. See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full
@@ -46,9 +45,8 @@ client-side (WebGPU with a WASM fallback) — the answer request (your question,
 retrieved passages, recent conversation turns) is the only request on that path that
 carries your content. The first visit also downloads the embedding and reranking
 models from Hugging Face and the ONNX runtime from jsDelivr; those carry nothing from
-your documents but see your IP address. Two disclosed exceptions to "nothing leaves the browser": Notes-tab OCR
-(above) and an opt-in toggle that sends a page image for diagram-aware questions,
-default off — see Features below for both.
+your documents but see your IP address. One disclosed exception: OCR of notes and scanned
+pages, after you agree to it each time.
 
 ### Versions of a question
 
@@ -123,8 +121,6 @@ Milestone 16 retest):
 - Multi-turn conversations with frozen `Doc N` citation labels and retrieval-query
   blending for follow-up questions
 - Handwritten/scanned notes (photos and PDFs) via OCR, with per-file upload consent
-- Diagram-aware Q&A — opt-in: sends the best-matching passage's page as an image when
-  that page has a picture or the passage mentions a figure, chart or table
 - Figures from your own pages: when an answer cites a page with a figure next to the cited
   text (or the diagram hint fires), the figure is cut from your PDF and shown in the answer
   card as it appears, at most two per answer. Found from the PDF's own drawing commands
@@ -169,14 +165,13 @@ Milestone 16 retest):
 - Streaming answers (Gemini on the free tier or your own key, OpenAI, Anthropic): text
   appears as it's written, with a Stop button. A stopped answer stays marked "Stopped" and
   is never treated as complete. Grok and OpenRouter answers arrive in one piece, and the
-  app says so. Web-search answers are never streamed
+  app says so
 - Edit, regenerate and branch: edit any earlier question or regenerate an answer, and each
   becomes a new version of that turn, with a fresh search. Step between versions with
   "‹ 1/2 ›"; the version you're on is what's sent as context, and it's kept across reloads
   (see the screenshots below)
 - Chat history: conversations saved in this browser and reopened on reload; delete one,
-  all history, or everything (documents + history). Web-grounded answers are never
-  stored
+  all history, or everything (documents + history)
 - Automatic model picker for your own key: PocketRAG reads the models your key can use
   and proposes one, with higher/lower steps (see [below](#bring-your-own-key-the-model-picker))
 - Plain-language error handling (rate limits, invalid keys, network failures, a blocked
@@ -196,11 +191,6 @@ so treat these as best-effort, not proven:
   their *failure* paths are live-verified (a bad key correctly produces a sanitized
   error, no key leak). Their *success* path — a real working answer — has no test key
   available yet to confirm.
-- Web search grounding (Gemini's native "Grounding with Google Search," BYOK-Gemini
-  only) — everything except the actual successful search call is live-verified
-  (gating, UI, negative paths). The success call has consistently hit a free-tier
-  Google Cloud quota limit (`429 RESOURCE_EXHAUSTED`) across every attempt so far;
-  believed to require a billing-linked project to unlock.
 
 ## Bring your own key: the model picker
 
@@ -263,8 +253,8 @@ the same requests.
    Compare it with the Receipt row:
    - **To:** the request's host.
    - **Sent:** the **Payload** tab (Firefox: **Request**) shows the JSON body. `question` is your question,
-     `chunks` are the passages (count them), `history` holds the earlier turns, and
-     `image` appears only when a page image was sent. The document IDs inside `chunks`
+     `chunks` are the passages (count them), `history` holds the earlier turns.
+     The document IDs inside `chunks`
      are random, not file names. With your own key, `apiKey` is in the body too.
    - **Size:** the body's byte count. It's the `Content-Length` request header
      (**Headers** → Request Headers). DevTools' Size column shows the *response*, not
@@ -279,8 +269,8 @@ the same requests.
    requests can reach. From a terminal:
    `curl -sI https://pocketrag.pages.dev | grep -i content-security-policy`.
 
-**The automated check.** `e2e/step-c-csp.cjs` runs 15 flows (upload, questions, the
-diagram path, OCR, BYOK model list, reload, deletes) in a real browser. It then
+**The automated check.** `e2e/step-c-csp.cjs` runs 14 flows (upload, questions, a
+figure, OCR, BYOK model list, reload, deletes) in a real browser. It then
 reconciles every cross-origin request the browser made against the Receipt and This
 session rows on the page, and checks that each model's downloads match their rows. It
 passes on Chromium and Firefox with 0 unmatched requests. It needs Playwright installed
@@ -410,7 +400,7 @@ Not covered: what Cloudflare's edge keeps, browser extensions, Safari.
 ## Roadmap
 
 Deferred, not started:
-- Streaming for Grok and OpenRouter, and for web-search answers
+- Streaming for Grok and OpenRouter
 - Toolchain bump (vitest, vite, wrangler)
 - Durable Objects for the rate-limit counters and the breaker (exact instead of
   best-effort)

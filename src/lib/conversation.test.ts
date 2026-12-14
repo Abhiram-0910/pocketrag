@@ -72,11 +72,11 @@ describe('conversation tree', () => {
     expect(latestLeafUnder(tree, 'b')).toBe('b')
   })
 
-  it('historyForRequest sends the last answered turns only, skipping failed and grounded ones', () => {
+  it('historyForRequest sends the last answered turns only, skipping failed and unkept ones', () => {
     const path = [
       makeTurn({ question: 'q1', answer: 'a1' }),
       makeTurn({ question: 'q2', status: 'failed', answer: null }),
-      makeTurn({ question: 'q3', answer: null, webGrounded: true }),
+      makeTurn({ question: 'q3', answer: null }),
       makeTurn({ question: 'q4', answer: 'a4' }),
       makeTurn({ question: 'q5', answer: 'a5' }),
       makeTurn({ question: 'q6', answer: 'a6' }),
@@ -87,11 +87,6 @@ describe('conversation tree', () => {
       { question: 'q6', answer: 'a6' },
     ])
     expect(SENT_HISTORY_TURNS).toBe(3)
-  })
-
-  it("historyForRequest excludes a grounded turn even when its text is still in the turn (this session's copy)", () => {
-    const path = [makeTurn({ question: 'q1', answer: 'grounded text', webGrounded: true })]
-    expect(historyForRequest(path)).toEqual([])
   })
 
   it('previousQuestionFor and docLabelsFor use the nearest answered ancestor', () => {

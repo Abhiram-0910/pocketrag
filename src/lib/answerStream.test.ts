@@ -44,7 +44,7 @@ async function ask(response: Response | ((init: RequestInit) => Response), keyCo
   vi.stubGlobal('fetch', fetchSpy)
   const records: EgressRecord[] = []
   const deltas: string[] = []
-  const result = await mod.attemptAnswer(mod.fetchAnswerFromWorker, 'q', CHUNKS, keyConfig, 60_000, [], [], undefined, false, (r) => records.push(r), undefined, undefined, {
+  const result = await mod.attemptAnswer(mod.fetchAnswerFromWorker, 'q', CHUNKS, keyConfig, 60_000, [], [], (r) => records.push(r), undefined, undefined, {
     onDelta: (t) => deltas.push(t),
     stopSignal,
   })
@@ -103,7 +103,7 @@ describe('streamed answers (v1.3)', () => {
     expect(json.final.outcome).toBe('ok')
   })
 
-  it('Grok/OpenRouter and web search requests are not asked to stream', async () => {
+  it('Grok/OpenRouter requests are not asked to stream', async () => {
     const grok = await ask(new Response(JSON.stringify({ answer: 'A', groundingWarning: false, docLabels: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } }), {
       keySource: 'own',
       apiKey: 'key-12345678',
@@ -111,8 +111,7 @@ describe('streamed answers (v1.3)', () => {
       model: 'grok-4',
     })
     expect(grok.sent.stream).toBeUndefined()
-    expect(mod.canStream({ keySource: 'own', apiKey: 'k', provider: 'openrouter', model: 'm' }, false)).toBe(false)
-    expect(mod.canStream({ keySource: 'own', apiKey: 'k', provider: 'anthropic', model: 'm' }, false)).toBe(true)
-    expect(mod.canStream({ keySource: 'own', apiKey: 'k', provider: 'gemini', model: 'm' }, true)).toBe(false)
+    expect(mod.canStream({ keySource: 'own', apiKey: 'k', provider: 'openrouter', model: 'm' })).toBe(false)
+    expect(mod.canStream({ keySource: 'own', apiKey: 'k', provider: 'anthropic', model: 'm' })).toBe(true)
   })
 })

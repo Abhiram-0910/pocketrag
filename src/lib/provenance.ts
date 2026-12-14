@@ -303,7 +303,7 @@ function finish(paragraphs: Paragraph[], infos: (ParagraphInfo | null)[], raw: s
 }
 
 /** The status line for a stored turn: computed from its labels; null for a turn saved before
- * v1.8 (no labels) or an answer that wasn't retained. */
+ * v1.8 (no labels) or an answer that wasn't kept. */
 export function turnStatusText(answer: string | null, infos: readonly ParagraphInfo[] | undefined): string | null {
   if (answer === null || !infos) return null
   return STATUS_TEXT[answerStatus(infos, answer)]

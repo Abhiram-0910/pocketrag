@@ -62,43 +62,25 @@ export interface AnswerRequestBody {
   // silently dropped. See the plan's provider-support table for why BYOK is excluded
   // in this phase even for a BYOK request that happens to select Gemini as its provider.
   image?: ImageAttachment
-  // Milestone 12 (Gemini-native grounding): requests Gemini's built-in Google Search
-  // tool. Restricted to BYOK requests that specifically chose provider 'gemini'
-  // (their own key, their own grounding cost) — rejected outright, not silently
-  // dropped, for the shared tier and for every other BYOK provider. Final, deliberate
-  // scope: free-tier Google Search grounding appears to require a billing-linked
-  // Google Cloud project to unlock any real quota (three separate free keys/accounts
-  // all returned 429 RESOURCE_EXHAUSTED on every grounded call attempted, while
-  // non-grounded calls on the same keys succeeded instantly — consistent with
-  // multiple reports on Google's own developer forums), so shipping this on the
-  // shared tier would mean shipping a feature that doesn't actually work for anyone
-  // using it. Never live-verified against a real billing-enabled grounding call —
-  // shipped explicitly marked unverified, same honesty standard as Milestone 10 Phase
-  // C and the three Experimental BYOK providers. Revisit if a billing-enabled key
-  // becomes available.
-  enableWebSearch?: boolean
   // v1.1 worked-example fidelity: the client found that the question follows a worked
   // example in the passages (the first passage) with different numbers, so the prompt asks
   // for that example's exact method. Optional and additive: an older client never sends it.
   followMethod?: boolean
   // v1.3: ask for a streamed answer (text/event-stream). Optional and additive: the Worker
-  // still answers with JSON when the provider can't stream (Grok, OpenRouter) or web search
-  // is on, and the client handles either.
+  // still answers with JSON when the provider can't stream (Grok, OpenRouter), and the client
+  // handles either.
   stream?: boolean
   // v1.8 answer engine, all optional and additive (absent = false = the v1.7 prompt):
   // allowGeneral — passages first, general knowledge allowed when wrapped in <ai>…</ai>;
-  // wholeUnit — the first passages are one whole unit of the notes: cover every part of it;
-  // verify — solve the problem in the passages independently and end with "FINAL: <value>".
+  // wholeUnit — the first passages are one whole unit of the notes: cover every part of it.
   allowGeneral?: boolean
   wholeUnit?: boolean
-  verify?: boolean
 }
 
 // The v1.8 prompt switches, resolved to booleans.
 export interface PromptFlags {
   allowGeneral: boolean
   wholeUnit: boolean
-  verify: boolean
 }
 
 export type ValidationResult =
@@ -117,12 +99,6 @@ export type ValidationResult =
       followMethod: boolean
       stream: boolean
       flags: PromptFlags
-      // Milestone 12: deliberately NOT present on the shared branch at all — grounding
-      // is BYOK-gemini-only in this project's final scope (see AnswerRequestBody's
-      // enableWebSearch doc comment for why), so there is nothing for a shared-tier
-      // code path to ever read, even by mistake. Mirrors the same "the type itself
-      // enforces the restriction" rigor `image` already uses above, just the other
-      // tier.
     }
   | {
       ok: true
@@ -134,9 +110,6 @@ export type ValidationResult =
       model: string
       docLabels: DocLabel[]
       history: HistoryTurn[]
-      // Milestone 12: only ever true here when `provider` is 'gemini' — enforced in
-      // validateAnswerRequest below, not just documented.
-      enableWebSearch: boolean
       followMethod: boolean
       stream: boolean
       flags: PromptFlags
@@ -263,7 +236,7 @@ export function validateAnswerRequest(body: unknown): ValidationResult {
   if (typeof body !== 'object' || body === null) {
     return { ok: false, error: 'Request body must be a JSON object.' }
   }
-  const { question, chunks, keySource, apiKey, provider, model, docLabels, history, image, enableWebSearch, followMethod, stream, allowGeneral, wholeUnit, verify } =
+  const { question, chunks, keySource, apiKey, provider, model, docLabels, history, image, followMethod, stream, allowGeneral, wholeUnit } =
     body as Record<string, unknown>
 
   if (typeof question !== 'string' || question.trim().length === 0) {
@@ -337,11 +310,6 @@ export function validateAnswerRequest(body: unknown): ValidationResult {
     validatedImage = image
   }
 
-  if (enableWebSearch !== undefined && typeof enableWebSearch !== 'boolean') {
-    return { ok: false, error: 'enableWebSearch must be a boolean.' }
-  }
-  const resolvedEnableWebSearch = enableWebSearch ?? false
-
   if (followMethod !== undefined && typeof followMethod !== 'boolean') {
     return { ok: false, error: 'followMethod must be a boolean.' }
   }
@@ -352,10 +320,10 @@ export function validateAnswerRequest(body: unknown): ValidationResult {
   }
   const resolvedStream = stream ?? false
 
-  for (const [name, value] of [['allowGeneral', allowGeneral], ['wholeUnit', wholeUnit], ['verify', verify]] as const) {
+  for (const [name, value] of [['allowGeneral', allowGeneral], ['wholeUnit', wholeUnit]] as const) {
     if (value !== undefined && typeof value !== 'boolean') return { ok: false, error: `${name} must be a boolean.` }
   }
-  const flags: PromptFlags = { allowGeneral: allowGeneral === true, wholeUnit: wholeUnit === true, verify: verify === true }
+  const flags: PromptFlags = { allowGeneral: allowGeneral === true, wholeUnit: wholeUnit === true }
 
   const trimmedQuestion = question.trim()
   const resolvedKeySource = keySource ?? 'shared'
@@ -368,14 +336,6 @@ export function validateAnswerRequest(body: unknown): ValidationResult {
   // reasoning as hasDuplicateDocLabels above.
   if (validatedImage && resolvedKeySource !== 'shared') {
     return { ok: false, error: 'image is only supported for the shared tier in this phase.' }
-  }
-
-  // Milestone 12: grounding is BYOK-gemini-only in this project's final scope — fail
-  // closed rather than silently dropping enableWebSearch on a shared-tier request,
-  // same "don't guess, reject" reasoning as the image restriction above (just the
-  // other tier). See AnswerRequestBody's enableWebSearch doc comment for why.
-  if (resolvedEnableWebSearch && resolvedKeySource === 'shared') {
-    return { ok: false, error: 'enableWebSearch is only supported for BYOK requests with provider "gemini".' }
   }
 
   if (resolvedKeySource === 'shared') {
@@ -406,13 +366,6 @@ export function validateAnswerRequest(body: unknown): ValidationResult {
     }
   }
 
-  // Milestone 12: grounding is Gemini-specific — fail closed rather than silently
-  // dropping enableWebSearch for a BYOK request that picked a different provider, same
-  // "don't guess, reject" reasoning as hasDuplicateDocLabels/the image restriction above.
-  if (resolvedEnableWebSearch && provider !== 'gemini') {
-    return { ok: false, error: 'enableWebSearch is only supported when provider is "gemini".' }
-  }
-
   return {
     ok: true,
     question: trimmedQuestion,
@@ -423,7 +376,6 @@ export function validateAnswerRequest(body: unknown): ValidationResult {
     model,
     docLabels: validatedDocLabels,
     history: validatedHistory,
-    enableWebSearch: resolvedEnableWebSearch,
     followMethod: resolvedFollowMethod,
     stream: resolvedStream,
     flags,

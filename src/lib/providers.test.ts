@@ -55,7 +55,7 @@ describe('fetchAnswerFromWorker → the echo on the result', () => {
     vi.resetModules()
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ answer: 'a', groundingWarning: false, docLabels: [], ...body })))
     const { attemptAnswer, fetchAnswerFromWorker } = await import('./answerRequest')
-    return attemptAnswer(fetchAnswerFromWorker, 'q', [], { keySource: 'shared' }, 60_000, [], [], undefined, undefined, () => {})
+    return attemptAnswer(fetchAnswerFromWorker, 'q', [], { keySource: 'shared' }, 60_000, [], [], () => {})
   }
 
   it('passes a valid echo through attemptAnswer', async () => {

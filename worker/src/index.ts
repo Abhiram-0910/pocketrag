@@ -16,7 +16,6 @@ import {
   streamGemini,
   transcribeImage,
   DEFAULT_SHARED_MODEL,
-  type GeminiGroundingResult,
 } from './providers/gemini'
 import { callOpenAI, listOpenAIModels, streamOpenAI } from './providers/openai'
 import { callAnthropic, listAnthropicModels, streamAnthropic } from './providers/anthropic'
@@ -407,17 +406,12 @@ async function handleAnswer(
   // image when one is attached — without that, "answer using ONLY the passages" reads
   // as an instruction to ignore it (see prompt.ts's doc comment for how this was found).
   const image = validation.keySource === 'shared' ? validation.image : undefined
-  // Milestone 12 final scope: grounding is BYOK-gemini-only — the shared branch of
-  // ValidationResult has no enableWebSearch field at all (see validate.ts), so this
-  // is always false for a shared-tier request, never just unset.
-  const enableWebSearch = validation.keySource === 'own' ? validation.enableWebSearch : false
   const prompt = buildPrompt(
     validation.question,
     validation.chunks,
     labelOf,
     validation.history,
     image !== undefined,
-    enableWebSearch,
     validation.followMethod,
     validation.flags,
   )
@@ -452,11 +446,10 @@ async function handleAnswer(
     return failureResponse(failure, 'answer', origin, retry)
   }
 
-  // v1.3 streaming: Gemini (shared + BYOK), OpenAI, Anthropic, never with web search (its
-  // Search Suggestions must accompany the result). Everything above — region, cooldown,
+  // v1.3 streaming: Gemini (shared + BYOK), OpenAI, Anthropic. Everything above — region, cooldown,
   // rate limit, validation — has already run; the provider's HTTP status is checked before
   // our first byte, so those failures are the normal JSON response.
-  if (validation.stream && !enableWebSearch && (STREAMING_PROVIDERS as readonly string[]).includes(provider)) {
+  if (validation.stream && (STREAMING_PROVIDERS as readonly string[]).includes(provider)) {
     const streamingProvider = provider as StreamingProvider
     let upstream: Response
     try {
@@ -508,12 +501,6 @@ async function handleAnswer(
 
   try {
     let answer: string
-    // Milestone 12 final scope: webGrounding can now only ever populate on a
-    // BYOK-gemini request — enableWebSearch is unconditionally false for the shared
-    // tier (derived above), so a shared-tier request always calls callGemini with
-    // grounding off and this stays undefined. Every non-Gemini provider's call site
-    // is untouched either way and stays a plain string return.
-    let webGrounding: GeminiGroundingResult | undefined
     switch (provider) {
       case 'openai':
         answer = await callOpenAI(fetch, apiKey, model, prompt)
@@ -527,11 +514,8 @@ async function handleAnswer(
       case 'openrouter':
         answer = await callOpenRouter(fetch, apiKey, model, prompt)
         break
-      default: {
-        const result = await callGemini(fetch, apiKey, model, prompt, image, enableWebSearch)
-        answer = result.text
-        webGrounding = result.grounding
-      }
+      default:
+        answer = await callGemini(fetch, apiKey, model, prompt, image)
     }
     const grounding = checkGrounding(answer, providedPairs)
     return json(
@@ -539,14 +523,6 @@ async function handleAnswer(
         answer,
         groundingWarning: grounding.groundingWarning,
         docLabels,
-        // Milestone 12: real, structured citation data from Gemini's own grounding —
-        // replaces the earlier (reverted) Brave-search-era fabricated "Web N" label
-        // scheme entirely. Always an array (empty when grounding wasn't enabled, or
-        // was enabled but Gemini chose not to search this turn); searchEntryPointHtml
-        // is present only when Gemini actually searched — see gemini.ts's doc comment
-        // on the ToS requirement to display it alongside any grounded result shown.
-        webSources: webGrounding?.webSources ?? [],
-        searchEntryPointHtml: webGrounding?.searchEntryPointHtml,
         // The provider and model this answer came from, so the client's receipt can name
         // the shared tier's model instead of guessing it. There's no fallback chain: the
         // switch above made exactly one call, with exactly this model. (A provider-side

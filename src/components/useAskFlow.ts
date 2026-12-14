@@ -2,33 +2,26 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { flushSync } from 'react-dom'
 import { embedQuery, rerankChunks } from '../lib/embeddingClient'
 import { getAllChunks, getChunksByIds, getChunksForDocument, getUnitsByIds, type ChunkRecord, type UnitRecord } from '../lib/db'
-import { partnerOf, rankWithUnits, resolveUnits, unitPassages, wholeUnitPassages, MAX_PASSAGES, type UnitContext } from '../lib/units'
+import { rankWithUnits, resolveUnits, unitPassages, wholeUnitPassages, MAX_PASSAGES, type UnitContext } from '../lib/units'
 import { hybridRankChunks, type ScoredChunk } from '../lib/retrieval'
 import { type RerankScore } from '../lib/reranker'
 import { shouldRerank } from '../lib/searchModels'
 import { buildIdf, exampleForRequest, findInstantUnit, findSourceMatch, isUnitMethod, type SourceMatch } from '../lib/sourceMatch'
 import { analyseAnswer, assignDocLabels, labelledPlainText, neutralizePassage, STATUS_TEXT, turnStatusText, type ClassifyContext } from '../lib/provenance'
-import { getAiFill, getVerifyBook, setAiFill } from '../lib/answerSettings'
-import { PAGE_IMAGE_UI, VERIFY_UI, WEB_SEARCH_UI } from '../lib/featureFlags'
-import { bookValue, disagrees, modelValue } from '../lib/verify'
+import { getAiFill, setAiFill } from '../lib/answerSettings'
 import type { RerankCandidate } from '../workers/embedding.types'
-import { STREAM_CUT_MESSAGE, attemptAnswer, fetchAnswerFromWorker, type ImageAttachment, type KeyConfig } from '../lib/answerRequest'
+import { STREAM_CUT_MESSAGE, attemptAnswer, fetchAnswerFromWorker, type KeyConfig } from '../lib/answerRequest'
 import { buildRetrievalQuery, pathTo, previousQuestionFor } from '../lib/conversation'
-import { isDiagramLikely } from '../lib/diagramHeuristic'
-import { getDiagramImagesEnabled, setDiagramImagesEnabled } from '../lib/diagramImageSetting'
-import { getWebSearchEnabled, setWebSearchEnabled } from '../lib/webSearchSetting'
 import { getDeviceOnly, setDeviceOnly } from '../lib/deviceOnlySetting'
-import { renderPageToImage } from '../lib/pageRender'
 import { buildConversationPdf, type ExportSource } from '../lib/pdfExport'
 import { readyInScope } from '../lib/queryScope'
 import { classify, classifyEmbeddingError, type TaxonomyResult } from '../lib/errorTaxonomy'
 import { failureAction, type FailureAction } from '../lib/apiError'
 import { retryCopy, retryTimingFor, type RetryTiming } from '../lib/retryTiming'
 import { useRetryCountdown } from './useRetryCountdown'
-import { getSessionFile } from '../lib/sessionFiles'
 import type { TurnRecord } from '../lib/historyDb'
 import { useDocumentStore } from '../store/documentStore'
-import { answerFor, useChatStore, type HistoryStorageState, type TurnKey, type TurnRequestContext } from '../store/chatStore'
+import { useChatStore, type HistoryStorageState, type TurnKey, type TurnRequestContext } from '../store/chatStore'
 import { figureCaption, useAnswerFigures } from './useAnswerFigures'
 import { useUiStore } from '../store/uiStore'
 
@@ -152,40 +145,23 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
   >(null)
   const [timedOutTurnId, setTimedOutTurnId] = useState<string | null>(null)
   const [sources, setSources] = useState<TurnSources | null>(null)
-  // Milestone 10 Phase B state. diagramImagesEnabled reads localStorage once at mount;
-  // the toggle handler keeps it and localStorage in sync on every change.
-  const [diagramImagesEnabled, setDiagramImagesEnabledState] = useState(() => getDiagramImagesEnabled())
-  // The image and web-search choice actually used for a turn — stored so a retry resends
-  // the same ones, even if the toggles changed in between.
-  const [pendingImage, setPendingImage] = useState<{ turnId: string; image: ImageAttachment } | null>(null)
-  // Milestone 12 (Gemini-native grounding) state. Same localStorage-once-at-mount
-  // pattern as diagramImagesEnabled above, default OFF.
-  const [webSearchEnabled, setWebSearchEnabledState] = useState(() => getWebSearchEnabled())
   // v1.5 "This device only": retrieval and passages, no model call (egress.ts enforces it).
   const [deviceOnly, setDeviceOnlyState] = useState(() => getDeviceOnly())
-  // v1.8: "Let AI fill gaps" (allowGeneral, on by default) and "Check book answers" (verify, off).
+  // v1.8: "Let AI fill gaps" (allowGeneral, on by default).
   const [aiFill, setAiFillState] = useState(() => getAiFill())
-  const [verifyBook, setVerifyBookState] = useState(() => getVerifyBook())
   // v1.8: what the streaming answer's paragraphs are checked against (the passages sent).
   const [liveProv, setLiveProv] = useState<{ turnId: string; ctx: ClassifyContext } | null>(null)
-  const [pendingWebSearch, setPendingWebSearch] = useState<{ turnId: string; enabled: boolean } | null>(null)
-  // Non-blocking, always-visible note for the one failure mode that must never be
-  // silent: a diagram-likely chunk matched, but the file isn't in memory to render it
-  // (most commonly a document restored from a prior session — see sessionFiles.ts).
-  const [diagramFallbackNote, setDiagramFallbackNote] = useState<string | null>(null)
 
   const documents = useDocumentStore((s) => s.documents)
   const scopeIds = useDocumentStore((s) => s.scopeIds)
   const conversations = useChatStore((s) => s.conversations)
   const activeConversationId = useChatStore((s) => s.activeConversationId)
   const turns = useChatStore((s) => s.turns)
-  const groundedSession = useChatStore((s) => s.groundedSession)
   const storage = useChatStore((s) => s.storage)
   const startTurn = useChatStore((s) => s.startTurn)
   const retryTurn = useChatStore((s) => s.retryTurn)
   const settleTurn = useChatStore((s) => s.settleTurn)
   const appendEgress = useChatStore((s) => s.appendEgress)
-  const setTurnVerify = useChatStore((s) => s.setTurnVerify)
   const newConversation = useChatStore((s) => s.newConversation)
   const selectBranch = useChatStore((s) => s.selectBranch)
 
@@ -218,33 +194,6 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
   // Documents-tab (local-only) and Notes-tab (OCR'd) chunks — this badge keeps which
   // trust model applied to which source always visible, not just knowable from the tab.
   const sourceFor = (id: string) => documents.find((d) => d.id === id)?.source ?? 'document'
-
-  // Milestone 10 Phase B: default OFF, persisted to localStorage on every change so
-  // the choice survives a reload. Only ever rendered in JSX when keyConfig is
-  // shared-Gemini — not just disabled for BYOK, entirely absent from the DOM.
-  const handleToggleDiagramImages = useCallback((enabled: boolean) => {
-    setDiagramImagesEnabledState(enabled)
-    setDiagramImagesEnabled(enabled)
-  }, [])
-
-  // Milestone 12 final scope: grounding is BYOK-gemini-only (see the Worker's
-  // validate.ts) — never the shared tier, never any other BYOK provider. Narrowed
-  // from an earlier shared-tier-eligible design: free-tier Google Search grounding
-  // appears to require a billing-linked Google Cloud project to unlock any real
-  // quota (three separate free keys/accounts all returned 429 RESOURCE_EXHAUSTED on
-  // every grounded call attempted, while non-grounded calls on the same keys
-  // succeeded instantly — consistent with multiple reports on Google's own developer
-  // forums), so shipping this on the shared tier would mean shipping a feature that
-  // doesn't work for anyone using it. A BYOK user supplying their own billing-enabled
-  // Gemini key isn't affected by that constraint. The toggle is only ever rendered in
-  // JSX when this is true — entirely absent from the DOM otherwise, same as the
-  // diagram-image checkbox's shared-tier gate.
-  const isGeminiEffective = keyConfig !== null && keyConfig.keySource === 'own' && keyConfig.provider === 'gemini'
-
-  const handleToggleWebSearch = useCallback((enabled: boolean) => {
-    setWebSearchEnabledState(enabled)
-    setWebSearchEnabled(enabled)
-  }, [])
 
   // A turn restored from IndexedDB has no ranked chunks in memory: rebuild its Sources
   // (and what a retry would resend) from its citations. Chunks deleted since are skipped.
@@ -291,7 +240,7 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
   const unitShown = topUnit !== null && topUnit.kind !== 'toc'
 
   // v1.4 point 2: the leaf answer's figures, cut from the user's own pages in this browser.
-  const leafText = leaf?.status === 'answered' ? answerFor({ groundedSession }, leaf) : null
+  const leafText = leaf?.status === 'answered' ? leaf.answer : null
   const figures = useAnswerFigures(
     leaf?.status === 'answered' || leaf?.status === 'local' ? leaf : null,
     leafText,
@@ -331,43 +280,6 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
     [],
   )
 
-  // v1.8 verify: for a notes answer from a book's linked solution, the model solves the problem
-  // again from its statement alone; a disagreement is stored and shown as a hedged "Check this"
-  // line labelled AI. Its request is recorded on the turn's Receipt like any other.
-  const runVerify = useCallback(
-    async (turnId: string, question: string, chunks: ScoredChunk<ChunkRecord>[], activeKeyConfig: KeyConfig) => {
-      const ctx = await resolveUnits(chunks).catch(() => null)
-      const top = ctx?.hits[0]?.unit
-      const partner = ctx ? partnerOf(ctx) : null
-      if (!top || !partner) return
-      const problem = top.kind === 'solution' ? partner : top
-      const solution = top.kind === 'solution' ? top : partner
-      if (problem.kind !== 'problem' || solution.kind !== 'solution') return
-      const book = bookValue(solution.parts.map((p) => p.text).join(' '))
-      if (book === null) return
-      // Two independent solves; a Check line only when both agree with each other and not with
-      // the book (one small-model solve alone flagged correct book answers in testing).
-      const solve = () =>
-        attemptAnswer(
-          fetchAnswerFromWorker,
-          question,
-          wholeUnitPassages(problem),
-          activeKeyConfig,
-          ANSWER_TIMEOUT_MS,
-          [],
-          [],
-          undefined,
-          false,
-          (record) => void appendEgress(turnId, { ...record, note: 'book-check' }),
-          false,
-          { verify: true },
-        ).then((r) => (r.outcome === 'success' ? modelValue(r.answer) : null))
-      const [a, b] = await Promise.all([solve(), solve()])
-      if (a !== null && b !== null && !disagrees(a, b) && disagrees(book, a)) await setTurnVerify(turnId, { book, model: a })
-    },
-    [appendEgress, setTurnVerify],
-  )
-
   const runAnswerAttempt = useCallback(
     async (
       turnId: string,
@@ -376,8 +288,6 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
       chunks: ScoredChunk<ChunkRecord>[],
       isRetry: boolean,
       activeKeyConfig: KeyConfig,
-      image?: ImageAttachment,
-      enableWebSearch?: boolean,
       match?: SourceMatch | null,
       // v1.8 "Explain this": the instant unit, sent whole, with the cover-every-part rule.
       explainUnit?: UnitRecord,
@@ -434,7 +344,7 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
       }
       setLiveProv({ turnId, ctx: provCtx })
       // Prompt history (Milestone 11 Phase C2) comes from the store: the last answered
-      // turns on this turn's path, never a grounded one. Every attempt's egress — retries
+      // turns on this turn's path. Every attempt's egress — retries
       // included — is recorded on the turn.
       const result = await attemptAnswer(
         fetchAnswerFromWorker,
@@ -444,8 +354,6 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
         ANSWER_TIMEOUT_MS,
         context.docLabels,
         context.history,
-        image,
-        enableWebSearch,
         (record) => void appendEgress(turnId, record),
         followMethod,
         { allowGeneral: aiFill, wholeUnit: explainUnit !== undefined },
@@ -486,22 +394,17 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
           failure: result.reason === 'error' ? { kind: 'unknown', message: result.message ?? STREAM_CUT_MESSAGE, code: result.code } : null,
         })
       } else if (result.outcome === 'success') {
-        const webGrounded = (result.webSources?.length ?? 0) > 0 || result.searchEntryPointHtml !== undefined
-        const { infos, status } = analyseAnswer(result.answer, true, provCtx)
+        const { infos } = analyseAnswer(result.answer, true, provCtx)
         await settleTurn(turnId, {
           status: 'answered',
           answer: result.answer,
-          provenance: webGrounded ? undefined : infos.map((i) => i ?? { kind: 'uncited', hasAi: false }),
+          provenance: infos.map((i) => i ?? { kind: 'uncited', hasAi: false }),
           truncated: result.truncated,
           groundingWarning: result.groundingWarning,
           docLabels: result.docLabels,
-          webGrounded: (result.webSources?.length ?? 0) > 0 || result.searchEntryPointHtml !== undefined,
           provider: result.provider,
           model: result.model,
-          webSources: result.webSources,
-          searchEntryPointHtml: result.searchEntryPointHtml,
         })
-        if (VERIFY_UI && verifyBook && !webGrounded && (status === 'notes' || status === 'mixed')) void runVerify(turnId, question, chunks, activeKeyConfig)
       } else if (result.outcome === 'timeout') {
         if (isRetry) {
           setAnswerError({
@@ -541,7 +444,7 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
       }
       setAwaitingAnswer(false)
     },
-    [appendEgress, settleTurn, aiFill, verifyBook, runVerify],
+    [appendEgress, settleTurn, aiFill],
   )
 
   // One question → retrieval → turn → answer. `parentId` omitted: continue the open path
@@ -561,13 +464,9 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
       // The literal, unblended `question` below is still what's sent to the Worker as
       // the actual question being answered; the blended string never crosses the wire.
       const retrievalQuery = buildRetrievalQuery(previousQuestionFor(ancestors), question)
-      // Milestone 12: captured once at submit time — a retry resends this exact choice,
-      // even if the checkbox changes in between.
-      const activeWebSearchEnabled = WEB_SEARCH_UI && !local && isGeminiEffective && webSearchEnabled
       setBusy(true)
       setStage('searching')
       setError(null)
-      setDiagramFallbackNote(null)
 
       embedQuery(retrievalQuery, {
         onBackend: () => {},
@@ -609,40 +508,6 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
                   : undefined,
               )
 
-              // Milestone 10 Phase B: at most one image, for the single top-ranked
-              // chunk, only when the opt-in toggle is on and the active key config is
-              // literally shared-Gemini (re-checked here, not just gated by the
-              // toggle's own conditional rendering — the Worker independently enforces
-              // this too, but this avoids even attempting a pointless render/request).
-              let image: ImageAttachment | undefined
-              if (PAGE_IMAGE_UI && !local && diagramImagesEnabled && activeKeyConfig.keySource === 'shared' && ranked.length > 0) {
-                const topChunk = ranked[0].chunk
-                if (isDiagramLikely(topChunk)) {
-                  // Notes keep their file in memory too (v1.4, for showing it), but this
-                  // opt-in has only ever covered Documents-tab PDFs: unchanged.
-                  const isNote = useDocumentStore.getState().documents.find((d) => d.id === topChunk.documentId)?.source === 'note'
-                  const file = isNote ? undefined : getSessionFile(topChunk.documentId)
-                  if (file) {
-                    try {
-                      image = await renderPageToImage(file, topChunk.page)
-                    } catch {
-                      // Rendering failed (e.g. a corrupt/oversized page) — proceed
-                      // text-only rather than failing the whole query, but say so.
-                      setDiagramFallbackNote(
-                        "Couldn't render this page as an image — continuing with text only.",
-                      )
-                    }
-                  } else {
-                    // Most commonly: this document was restored from a prior session
-                    // (Milestone 6's restore-on-reload keeps text/embeddings, never
-                    // the file itself — see sessionFiles.ts). Must never be silent.
-                    setDiagramFallbackNote(
-                      "This document's page image isn't available after a reload — re-upload it to enable image answers for it.",
-                    )
-                  }
-                }
-              }
-
               // Worked-example fidelity (v1.1): the user's own question word for word, or a
               // worked example it follows with new numbers. Deterministic, no model call.
               const windowMatch = findSourceMatch(
@@ -677,15 +542,11 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
                 })),
                 scope,
                 ...turnKeyFor(activeKeyConfig),
-                imageIncluded: image !== undefined,
-                webSearchRequested: activeWebSearchEnabled,
                 sourceMatch,
               })
               const turnId = context.turnId
               setLiveTurnId(turnId)
               setSources({ turnId, chunks: ranked, complete: true })
-              setPendingImage(image ? { turnId, image } : null)
-              setPendingWebSearch({ turnId, enabled: activeWebSearchEnabled })
 
               // v1.8 instant notes answer: the question asks for the top unit itself (its title
               // or problem statement). The unit is the answer — crops and figures, no model call;
@@ -693,7 +554,6 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
               if (instantUnit) {
                 await settleTurn(turnId, { status: 'local', instantUnitId: instantUnit.id })
                 setAnswerNote('Showing the matching part of your notes. No model was asked.')
-                if (VERIFY_UI && verifyBook && !local) void runVerify(turnId, question, ranked, activeKeyConfig)
                 return
               }
               if (local) {
@@ -702,7 +562,7 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
                 setAnswerNote('Showing the best-matching passages. Nothing was sent.')
                 return
               }
-              await runAnswerAttempt(turnId, context, question, ranked, false, activeKeyConfig, image, activeWebSearchEnabled, sourceMatch)
+              await runAnswerAttempt(turnId, context, question, ranked, false, activeKeyConfig, sourceMatch)
             })
             .catch((err) => {
               setError(err instanceof Error ? err.message : 'Failed to retrieve chunks.')
@@ -737,11 +597,6 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
       runAnswerAttempt,
       settleTurn,
       deviceOnly,
-      diagramImagesEnabled,
-      isGeminiEffective,
-      webSearchEnabled,
-      verifyBook,
-      runVerify,
     ],
   )
 
@@ -798,7 +653,7 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
   )
 
   // Re-sends the leaf turn: its chunks from this session, or rebuilt from its citations
-  // for a restored turn (no page image then — it was never stored).
+  // for a restored turn.
   const handleRetry = useCallback(async () => {
     if (!leaf || !leafSources || keyConfig === null) return
     const turnId = leaf.id
@@ -813,10 +668,7 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
       setBusy(false)
       return
     }
-    const image = pendingImage?.turnId === turnId ? pendingImage.image : undefined
-    const enableWebSearch =
-      pendingWebSearch?.turnId === turnId ? pendingWebSearch.enabled : WEB_SEARCH_UI && leaf.webSearchRequested && isGeminiEffective
-    await runAnswerAttempt(turnId, context, leaf.question, leafSources.chunks, wasLive, keyConfig, image, enableWebSearch, leaf.sourceMatch)
+    await runAnswerAttempt(turnId, context, leaf.question, leafSources.chunks, wasLive, keyConfig, leaf.sourceMatch)
     // The banner holding "Try again" unmounts when the retry starts, dropping focus to
     // <body>; the input is disabled while busy, so re-enable it first, then focus it —
     // or the answer area, if the input stays disabled.
@@ -824,7 +676,7 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
     const input = queryInputRef.current
     if (input && !input.disabled) input.focus()
     else answerAreaRef.current?.focus()
-  }, [leaf, leafSources, keyConfig, liveTurnId, retryTurn, pendingImage, pendingWebSearch, isGeminiEffective, runAnswerAttempt])
+  }, [leaf, leafSources, keyConfig, liveTurnId, retryTurn, runAnswerAttempt])
 
   // v1.8 "Explain this" on an instant notes answer: the same turn, answered by the model with
   // the whole unit as its passages and the cover-every-part rule.
@@ -840,7 +692,7 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
       setBusy(false)
       return
     }
-    await runAnswerAttempt(turnId, context, leaf.question, leafSources.chunks, false, keyConfig, undefined, false, null, unit)
+    await runAnswerAttempt(turnId, context, leaf.question, leafSources.chunks, false, keyConfig, null, unit)
     flushSync(() => setBusy(false))
     answerAreaRef.current?.focus()
   }, [leaf, leafSources, keyConfig, deviceOnly, retryTurn, runAnswerAttempt])
@@ -857,7 +709,6 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
   const handleNewConversation = useCallback(() => {
     newConversation()
     setError(null)
-    setDiagramFallbackNote(null)
     queryInputRef.current?.focus()
   }, [newConversation])
 
@@ -877,7 +728,7 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
         if (t.status === 'local') {
           return { question: t.question, answer: 'The matching part of your notes was shown (no model was asked).', statusText: STATUS_TEXT.notes, docLabels: t.docLabels }
         }
-        const answer = answerFor({ groundedSession }, t)
+        const answer = t.answer
         return {
           question: t.question,
           answer: answer === null ? null : labelledPlainText(answer, t.provenance),
@@ -901,7 +752,7 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
       return [{ dataUrl, width: f.bitmap.width, height: f.bitmap.height, caption: figureCaption(f, titleFor(f.documentId)) }]
     })
     buildConversationPdf(exportTurns, exportSources, titleFor, new Date(), exportFigures).save('pocketrag-conversation.pdf')
-  }, [leafSources, path, groundedSession, titleFor, figures])
+  }, [leafSources, path, titleFor, figures])
 
   const liveError = answerError !== null && answerError.turnId === leaf?.id ? answerError : null
   const answerAction = liveError?.action ?? null
@@ -911,7 +762,6 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
   const liveCopy = liveError && liveTiming ? retryCopy(liveTiming, liveError.message, { ownKeyOption: liveError.shared }) : null
   const offerOwnKey = answerAction === 'use-own-key' || (liveTiming !== null && liveError?.shared === true)
   const leafTimedOut = leaf !== null && timedOutTurnId === leaf.id
-  const grounded = leaf ? groundedSession.get(leaf.id) : undefined
 
   const placeholder = canQuery
     ? scope === 'all'
@@ -940,13 +790,12 @@ export function useAskFlow(keyConfig: KeyConfig | null) {
     toggleDeviceOnly, toggleAiFill, pendingQuestion,
     keyConfig, query, setQuery, busy, awaitingAnswer, queryInputRef, answerAreaRef, error, scope, scopeIds, scopedReady,
     rerankModelProgress, stage, streamText, stopRef, answerNote, liveTurnId, timedOutTurnId,
-    diagramImagesEnabled, handleToggleDiagramImages, pendingImage, webSearchEnabled, handleToggleWebSearch,
-    deviceOnly, setDeviceOnlyState, aiFill, setAiFillState, verifyBook, setVerifyBookState, liveProv,
-    diagramFallbackNote, documents, turns, groundedSession, storage,
-    path, leaf, pastTurns, isLive, leafSources, hasReadyDoc, canQuery, titleFor, sourceFor, isGeminiEffective,
+    deviceOnly, setDeviceOnlyState, aiFill, setAiFillState, liveProv,
+    documents, turns, storage,
+    path, leaf, pastTurns, isLive, leafSources, hasReadyDoc, canQuery, titleFor, sourceFor,
     leafUnits, unitShown, figures, openUnitPage, citeHandler, handleSubmit, branchNote, handleEdit, handleRegenerate,
     handleNavigate, handleRetry, handleExplain, handleAskAgain, handleNewConversation, handleExportPdf,
-    liveError, answerAction, liveTiming, countdown, retryReady, liveCopy, offerOwnKey, leafTimedOut, grounded, placeholder,
+    liveError, answerAction, liveTiming, countdown, retryReady, liveCopy, offerOwnKey, leafTimedOut, placeholder,
   }
 }
 

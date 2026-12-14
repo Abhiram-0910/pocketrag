@@ -27,7 +27,7 @@ export function buildRetrievalQuery(previousQuestion: string | null, question: s
 export const SENT_HISTORY_TURNS = 3
 
 type TreeTurn = Pick<TurnRecord, 'id' | 'parentId' | 'createdAt'>
-type ContextTurn = Pick<TurnRecord, 'question' | 'answer' | 'status' | 'webGrounded' | 'docLabels'>
+type ContextTurn = Pick<TurnRecord, 'question' | 'answer' | 'status' | 'docLabels'>
 
 /** A turn's children, oldest first (null = the conversation's root turns). */
 export function childrenOf<T extends TreeTurn>(turns: T[], parentId: string | null): T[] {
@@ -61,13 +61,11 @@ export function latestLeafUnder<T extends TreeTurn>(turns: T[], turnId: string):
 
 /**
  * The `history` sent with a new turn whose ancestors are `path`: the most recent answered
- * turns, never a grounded one. A grounded answer isn't stored (historyDb.ts's saveTurn),
- * and the Gemini terms only allow resubmitting grounded text to Google via a function call
- * to refine that result — not as context, and not to another provider.
+ * turns whose answer was kept.
  */
 export function historyForRequest(path: ContextTurn[], maxTurns: number = SENT_HISTORY_TURNS): HistoryTurn[] {
   return path
-    .filter((t): t is ContextTurn & { answer: string } => t.status === 'answered' && !t.webGrounded && t.answer !== null)
+    .filter((t): t is ContextTurn & { answer: string } => t.status === 'answered' && t.answer !== null)
     .slice(-maxTurns)
     .map(({ question, answer }) => ({ question, answer }))
 }

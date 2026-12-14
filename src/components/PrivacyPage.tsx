@@ -80,8 +80,7 @@ export function PrivacyPage() {
           <li>
             <strong>Chat history.</strong> Your questions, the answers and the passages they cited, in plain text,
             not encrypted (IndexedDB database <Code>pocketrag-history</Code>), including what arrived of an answer you
-            stopped, marked as stopped. Answers that used web search are never stored; they're shown for the open tab
-            only.
+            stopped, marked as stopped.
           </li>
           <li>
             <strong>Settings</strong> (localStorage), exactly these keys:
@@ -126,19 +125,15 @@ export function PrivacyPage() {
             document IDs (never file names) go to PocketRAG's server, which sends
             them to Google Gemini ({SHARED_MODEL}). The answer streams back as it&apos;s written. When your question follows a worked example in your documents with different
             numbers, that example's passage is extended to the rest of the example on its page (at most 2,000
-            characters). If you turn on diagram images (off by default, shared tier only), the page of the
-            best-matching passage is added as an image when that page contains a picture or the passage mentions a
-            figure, diagram, chart, graph or table. The figures shown next to an answer, the highlighted page behind a
+            characters). The figures shown next to an answer, the highlighted page behind a
             citation and the page region beside a passage quoted from your notes are drawn in your browser from your own
-            file and are never sent, with that switch on or off.
+            file and are never sent.
           </li>
           <li>
-            <strong>What changes with v1.8&apos;s answer settings.</strong> When a question matches a part of your notes
+            <strong>Answer settings.</strong> When a question matches a part of your notes
             closely (its heading or problem statement), that part is shown straight from your file and nothing is sent;
             &quot;Explain this&quot; then sends that part (up to {ANSWER_PASSAGES} passages, {ANSWER_DOCUMENT_CHARS.toLocaleString('en-US')} characters) with your question, like any answer.
-            &quot;Let AI fill gaps&quot; changes only the instructions the model gets, not what is sent. &quot;Check book
-            answers&quot; (off by default) sends two more requests for an answer worked from a book&apos;s solution, each
-            with your question and the problem&apos;s own text (never the book&apos;s solution), and the Receipt lists them.
+            &quot;Let AI fill gaps&quot; changes only the instructions the model gets, not what is sent.
           </li>
           <li>
             <strong>Answering with your own key.</strong> The same content plus your API key goes to PocketRAG's server,

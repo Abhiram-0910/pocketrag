@@ -1,15 +1,7 @@
 import type { HistoryTurn, InputChunk, PromptFlags } from './validate'
 
-// Joins rule fragments into a natural-language list: "A", "A and B", "A, B, and C".
-function joinWithAnd(items: string[]): string {
-  if (items.length <= 1) return items[0] ?? 'the passages'
-  if (items.length === 2) return `${items[0]} and ${items[1]}`
-  return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`
-}
-
 /**
- * Grounded-QA prompt: answer only from the passages (and the attached image, and/or a
- * live web search, if enabled), cite the document + page, admit gaps instead of
+ * Grounded-QA prompt: answer only from the passages (and the attached image), cite the document + page, admit gaps instead of
  * guessing. Each passage is labelled "[Doc N, Page M]" so the model can disambiguate
  * pages across multiple documents; `labelOf` maps a chunk's documentId to its "Doc N"
  * number (see labels.ts). `history` (Milestone 11 Phase C2) is a capped list of recent
@@ -25,20 +17,6 @@ function joinWithAnd(items: string[]): string {
  * entirely — confirmed as a real failure mode by live-verification against real
  * Gemini before this flag existed (the model explicitly said it was reasoning from
  * text only, despite the image being correctly attached), not a hypothetical concern.
- *
- * `enableWebSearch` (Milestone 12, Gemini-native grounding) — same reasoning as
- * hasImage: `tools: [{"google_search": {}}]` is passed to Gemini alongside this exact
- * prompt text (see providers/gemini.ts's callGemini), and without acknowledging it
- * here, "answer using ONLY the passages... do not use outside knowledge" directly
- * contradicts granting the model a live search tool — the model would either ignore
- * the tool or ignore the instruction, inconsistently. Unlike hasImage/the old
- * (reverted) Brave-search-era Web N design, there is no separate content section or
- * citation-format instruction to add here: Gemini fetches and reasons over live search
- * results entirely inside its own infrastructure, never as raw text this file
- * assembles, and the structured citation data (real URLs, not a fabricated label) comes
- * back out-of-band via groundingMetadata — see providers/gemini.ts's
- * GeminiGroundingResult. This flag only ever widens sourceRule's source list; nothing
- * else about the prompt changes when it's set.
  */
 export function buildPrompt(
   question: string,
@@ -46,11 +24,9 @@ export function buildPrompt(
   labelOf: Map<string, number>,
   history: HistoryTurn[] = [],
   hasImage: boolean = false,
-  enableWebSearch: boolean = false,
   followMethod: boolean = false,
   flags: Partial<PromptFlags> = {},
 ): string {
-  if (flags.verify) return buildVerifyPrompt(question, chunks, labelOf)
   const passages = chunks
     .map((chunk) => `[Doc ${labelOf.get(chunk.documentId)}, Page ${chunk.page}]\n${chunk.text}`)
     .join('\n\n')
@@ -67,10 +43,7 @@ ${history.map((turn) => `Q: ${turn.question}\nA: ${turn.answer}`).join('\n\n')}
     ? ' An image of the most relevant page has also been attached — use it together with the passages to answer, especially for anything visual (colors, shapes, chart values, diagram layout) that plain text can\'t capture.'
     : ''
 
-  const sources: string[] = ['the passages']
-  if (hasImage) sources.push('the attached image')
-  if (enableWebSearch) sources.push('the results of a live web search')
-  const sourceRule = joinWithAnd(sources)
+  const sourceRule = hasImage ? 'the passages and the attached image' : 'the passages'
 
   const imageCitationRule = hasImage
     ? ' If a claim comes from the attached image, cite the page it was rendered from the same way.'
@@ -119,25 +92,4 @@ ${passages}
 Question: ${question}
 
 Answer:`
-}
-
-/**
- * v1.8 verify: a second, independent solve of a problem whose book answer the client already
- * shows. The client sends only the problem statement (never the book's solution) and compares
- * the FINAL line with the book's value itself; a disagreement becomes a hedged "Check this"
- * line labelled AI. No history, no citations: this is a recomputation, not an answer.
- */
-export function buildVerifyPrompt(question: string, chunks: InputChunk[], labelOf: Map<string, number>): string {
-  const passages = chunks
-    .map((chunk) => `[Doc ${labelOf.get(chunk.documentId)}, Page ${chunk.page}]\n${chunk.text}`)
-    .join('\n\n')
-  return `You are checking the answer to a textbook problem. Solve the problem in the passage below yourself, from its statement alone, using standard mathematics. Show brief working. End with exactly one line of the form:
-FINAL: <the final value only>
-
-Passage:
-${passages}
-
-Task: ${question}
-
-Solution:`
 }
