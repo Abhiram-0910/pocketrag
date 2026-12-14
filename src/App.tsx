@@ -57,6 +57,7 @@ function App() {
   // The key and chosen model live only in ByokPanel's local state (never shared state), so
   // QueryPanel's answer-failure actions reach them through this handle.
   const byokPanel = useRef<ByokPanelHandle>(null)
+  const [modelSlot, setModelSlot] = useState<HTMLElement | null>(null)
   // Milestone 14: computed synchronously from localStorage at mount — zero flash, no
   // async race against the IndexedDB restore below. A returning visitor must have set
   // this flag on an earlier visit to have gotten anywhere at all, so they skip landing
@@ -150,7 +151,7 @@ function App() {
   return (
     <>
       {privacy}
-      <AppShell hidden={privacyOpen} keyConfig={keyConfig} byok={<ByokPanel ref={byokPanel} onChange={setKeyConfig} />} byokPanel={byokPanel} />
+      <AppShell hidden={privacyOpen} keyConfig={keyConfig} byok={<ByokPanel ref={byokPanel} onChange={setKeyConfig} modelSlot={modelSlot} />} byokPanel={byokPanel} modelSlotRef={setModelSlot} />
     </>
   )
 }
@@ -167,11 +168,13 @@ function AppShell({
   keyConfig,
   byok,
   byokPanel,
+  modelSlotRef,
 }: {
   hidden: boolean
   keyConfig: KeyConfig | null
   byok: ReactNode
   byokPanel: RefObject<ByokPanelHandle | null>
+  modelSlotRef: (el: HTMLElement | null) => void
 }) {
   const f = useAskFlow(keyConfig)
   const onFailureAction = (action: FailureAction) => {
@@ -198,7 +201,7 @@ function AppShell({
           </main>
           <SourcePanel f={f} />
         </div>
-        <SettingsDrawer f={f} byok={byok} />
+        <SettingsDrawer f={f} byok={byok} modelSlotRef={modelSlotRef} />
       </div>
       {f.printData && <PrintView data={f.printData} onDone={f.endPrint} />}
     </>

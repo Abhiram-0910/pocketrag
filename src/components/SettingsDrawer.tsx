@@ -3,7 +3,6 @@ import { ArrowSquareOut, X } from '@phosphor-icons/react'
 import { deleteAllStoredFiles, MAX_STORED_BYTES } from '../lib/fileStore'
 import { getKeepPdf, setKeepPdf } from '../lib/keepPdfSetting'
 import { version } from '../../package.json'
-import { PROVIDER_LABELS } from '../lib/models'
 import { REPO_URL } from '../lib/privacyFacts'
 import { formatBytes } from '../lib/receipts'
 import { useChatStore } from '../store/chatStore'
@@ -96,7 +95,7 @@ function ReceiptsHistory({ f }: { f: AskFlow }) {
  * Settings: Privacy, Answers, Your API key, About. A modal <dialog> drawer that stays mounted
  * while closed — the API key lives only in ByokPanel's local state, so unmounting would lose it.
  */
-export function SettingsDrawer({ f, byok }: { f: AskFlow; byok: ReactNode }) {
+export function SettingsDrawer({ f, byok, modelSlotRef }: { f: AskFlow; byok: ReactNode; modelSlotRef: (el: HTMLElement | null) => void }) {
   const open = useUiStore((s) => s.settingsOpen)
   const setOpen = useUiStore((s) => s.setSettingsOpen)
   const backend = useDocumentStore((s) => s.backend)
@@ -111,13 +110,6 @@ export function SettingsDrawer({ f, byok }: { f: AskFlow; byok: ReactNode }) {
     if (open && !dialog.open) dialog.showModal()
     if (!open && dialog.open) dialog.close()
   }, [open])
-
-  const model =
-    f.keyConfig?.keySource === 'own'
-      ? `${f.keyConfig.model} (${PROVIDER_LABELS[f.keyConfig.provider]}, your key)`
-      : f.keyConfig === null
-        ? 'Not chosen yet: finish setting up your key below'
-        : 'Auto: PocketRAG’s shared Gemini model'
 
   return (
     <dialog
@@ -165,13 +157,12 @@ export function SettingsDrawer({ f, byok }: { f: AskFlow; byok: ReactNode }) {
           <div className="flex items-center gap-1 text-sm font-medium text-fg">
             Model
             <InfoTip label="About the model">
-              Without your own key, answers come from PocketRAG’s shared Gemini model; the server picks it. With your own key, you confirm a model once in
-              Your API key below.
+              Without your own key, answers come from PocketRAG’s shared Gemini model; the server picks it. With your own key, find and confirm a model here
+              once.
             </InfoTip>
           </div>
-          <p className="text-xs text-muted" data-model-line>
-            {model}
-          </p>
+          {/* ByokPanel renders the model line and picker here: they need the key, which only it holds. */}
+          <div ref={modelSlotRef} className="text-sm" data-model-slot />
         </div>
       </Section>
 

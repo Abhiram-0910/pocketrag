@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useReducer, useRef, useState, type Ref } from 'react'
-import { flushSync } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import { Eye, EyeSlash } from '@phosphor-icons/react'
 import type { KeyConfig } from '../lib/answerRequest'
 import { PROVIDER_LABELS, fetchModelsFromWorker, type Provider } from '../lib/models'
@@ -16,6 +16,8 @@ export interface ByokPanelHandle {
 
 interface ByokPanelProps {
   onChange: (config: KeyConfig | null) => void
+  /** Where the model is shown and chosen: Settings > Answers (v2.0). */
+  modelSlot: HTMLElement | null
   ref?: Ref<ByokPanelHandle>
 }
 
@@ -33,14 +35,15 @@ const EXPERIMENTAL_PROVIDERS: Provider[] = ['grok', 'openrouter']
 /**
  * Own-key entry: provider picker, key input, "Find a model" (the Worker's /models, then
  * modelLadder.ts ranks the list), one proposal at a time with Higher/Lower, confirmed
- * before use; plus a manual model-id escape hatch. No model list is ever rendered. The key
+ * before use; plus a manual model-id escape hatch. The model half renders into Settings >
+ * Answers (`modelSlot`), this section holds just the key. No model list is ever rendered. The key
  * and model live only in this component's local state — never Zustand, never IndexedDB — so it
  * can't be picked up by a devtools/logging integration attached to shared state later,
  * and it disappears on reload by construction (nothing persists it). `onChange` reports
  * `null` whenever BYOK is selected but not yet complete (no key, or key not yet resolved
  * to a model), so the caller never silently falls back to the shared key mid-setup.
  */
-export function ByokPanel({ onChange, ref }: ByokPanelProps) {
+export function ByokPanel({ onChange, modelSlot, ref }: ByokPanelProps) {
   const [useOwnKey, setUseOwnKey] = useState(false)
   const [provider, setProvider] = useState<Provider>('gemini')
   const [apiKey, setApiKey] = useState('')
@@ -52,6 +55,7 @@ export function ByokPanel({ onChange, ref }: ByokPanelProps) {
   const [manualError, setManualError] = useState<string | null>(null)
   const providerSelectRef = useRef<HTMLSelectElement>(null)
   const keyInputRef = useRef<HTMLInputElement>(null)
+  const findRef = useRef<HTMLButtonElement>(null)
   const confirmRef = useRef<HTMLButtonElement>(null)
   const changeRef = useRef<HTMLButtonElement>(null)
   const manualInputRef = useRef<HTMLInputElement>(null)
@@ -174,8 +178,100 @@ export function ByokPanel({ onChange, ref }: ByokPanelProps) {
 
   const errorAction = error?.action ?? null
 
+  const model = !useOwnKey ? (
+    <p className="text-xs text-muted">Auto: PocketRAG&apos;s shared Gemini model</p>
+  ) : (
+    <div className="mt-1 space-y-2">
+      {!apiKey.trim() && <p className="text-xs text-muted">Add your key under Your API key first.</p>}
+      {picker.ladder === null && (
+        <Button ref={findRef} onClick={() => void handleFindModel()} disabled={!apiKey.trim() || fetching} loading={fetching}>
+          {fetching ? 'Finding…' : 'Find a model'}
+        </Button>
+      )}
+
+      {picker.rejected !== null && picker.confirmed === null && (
+        <p className="text-fg">
+          The provider rejected the last request with <span className="font-mono break-all">{picker.rejected}</span>.
+        </p>
+      )}
+      {/* Always mounted while own-key is on, so the first proposal is announced too. Holds
+          only the sentence: each step is announced once, never the buttons. */}
+      <p aria-live="polite" aria-atomic="true" className="break-words font-medium text-fg empty:hidden">
+        {pickerSentence(picker)}
+      </p>
+
+      {picker.ladder && (
+        <ModelPicker
+          picker={picker}
+          confirmRef={confirmRef}
+          changeRef={changeRef}
+          onHigher={() => step({ type: 'higher' })}
+          onLower={() => step({ type: 'lower' })}
+          onConfirm={() => step({ type: 'confirm' }, () => changeRef.current)}
+          onChange={() => step({ type: 'change' })}
+        />
+      )}
+
+      {picker.ladder && (
+        <details
+          open={picker.manualOpen}
+          onToggle={(e) => {
+            const open = (e.currentTarget as HTMLDetailsElement).open
+            if (open !== picker.manualOpen) dispatch({ type: 'toggle-manual', open })
+          }}
+        >
+          <summary className="min-h-11 cursor-pointer py-2 text-fg">
+            Enter a model ID yourself
+          </summary>
+          <div className="flex gap-2">
+            <input
+              ref={manualInputRef}
+              aria-label="Model ID"
+              aria-invalid={manualError ? true : undefined}
+              aria-describedby={manualError ? 'byok-manual-error' : undefined}
+              value={manualId}
+              onChange={(e) => setManualId(e.target.value)}
+              onKeyDown={(e) => {
+                // preventDefault: focus moves to "Change" on submit, and the same Enter must not press it.
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  handleManualSubmit()
+                }
+              }}
+              spellCheck={false}
+              autoComplete="off"
+              className="min-h-11 min-w-0 flex-1 rounded border border-line-strong px-2 py-1.5 font-mono text-sm text-fg"
+            />
+            <Button variant="secondary" onClick={handleManualSubmit} disabled={!manualId.trim()}>
+              Use this ID
+            </Button>
+          </div>
+          {manualError && (
+            <p id="byok-manual-error" className="mt-1 text-xs text-danger">
+              {manualError}
+            </p>
+          )}
+        </details>
+      )}
+
+      <div aria-live="polite" aria-atomic="true">
+        {error && (
+          <StatusBanner variant={error.severity} inLiveRegion>
+            <span className="block">{error.message}</span>
+            {errorAction && (
+              <Button variant="secondary" className="mt-2" onClick={() => handleFailureAction(errorAction)}>
+                {errorAction === 'check-key' ? 'Check your key' : 'Try again'}
+              </Button>
+            )}
+          </StatusBanner>
+        )}
+      </div>
+    </div>
+  )
+
   return (
     <div className="text-left text-sm">
+      {modelSlot && createPortal(model, modelSlot)}
       <label className="flex min-h-11 cursor-pointer items-center gap-2 text-fg">
         <input
           type="checkbox"
@@ -218,121 +314,44 @@ export function ByokPanel({ onChange, ref }: ByokPanelProps) {
             </StatusBanner>
           )}
 
-          <div className="flex gap-2">
-            <div className="relative flex-1">
-              <input
-                ref={keyInputRef}
-                aria-label={`${PROVIDER_LABELS[provider]} API key`}
-                type={showKey ? 'text' : 'password'}
-                // Uncontrolled on purpose (v1.6): a controlled input has React mirror the key into
-                // the value attribute, i.e. into the serialized DOM and within reach of CSS
-                // attribute selectors. The state copy is for logic only; clearKey() empties the box.
-                onChange={(e) => handleApiKeyChange(e.target.value)}
-                placeholder={`${PROVIDER_LABELS[provider]} API key`}
-                // v1.6: keep the key out of password managers, autofill, spellcheck services
-                // and autocorrect. Neutral name; no <form>, so nothing ever submits it.
-                name="byok-credential"
-                autoComplete="new-password"
-                spellCheck={false}
-                autoCapitalize="off"
-                autoCorrect="off"
-                data-1p-ignore=""
-                data-lpignore="true"
-                data-bwignore="true"
-                data-form-type="other"
-                className="min-h-11 w-full rounded border border-line-strong py-1.5 pr-9 pl-2 text-sm text-fg"
-              />
-              <button
-                type="button"
-                onClick={() => setShowKey((v) => !v)}
-                aria-label={showKey ? 'Hide API key' : 'Show API key'}
-                className="absolute inset-y-0 right-0 flex w-9 cursor-pointer items-center justify-center text-muted hover:text-fg"
-              >
-                {showKey ? <EyeSlash className="size-4" weight="bold" /> : <Eye className="size-4" weight="bold" />}
-              </button>
-            </div>
-            <Button onClick={() => void handleFindModel()} disabled={!apiKey.trim() || fetching} loading={fetching}>
-              {fetching ? 'Finding…' : 'Find a model'}
-            </Button>
-          </div>
-
-          {picker.rejected !== null && picker.confirmed === null && (
-            <p className="text-fg">
-              The provider rejected the last request with <span className="font-mono break-all">{picker.rejected}</span>.
-            </p>
-          )}
-          {/* Always mounted while own-key is on, so the first proposal is announced too. Holds
-              only the sentence: each step is announced once, never the buttons. */}
-          <p aria-live="polite" aria-atomic="true" className="break-words font-medium text-fg empty:hidden">
-            {pickerSentence(picker)}
-          </p>
-
-          {picker.ladder && (
-            <ModelPicker
-              picker={picker}
-              confirmRef={confirmRef}
-              changeRef={changeRef}
-              onHigher={() => step({ type: 'higher' })}
-              onLower={() => step({ type: 'lower' })}
-              onConfirm={() => step({ type: 'confirm' }, () => changeRef.current)}
-              onChange={() => step({ type: 'change' })}
+          <div className="relative">
+            <input
+              ref={keyInputRef}
+              aria-label={`${PROVIDER_LABELS[provider]} API key`}
+              type={showKey ? 'text' : 'password'}
+              // Uncontrolled on purpose (v1.6): a controlled input has React mirror the key into
+              // the value attribute, i.e. into the serialized DOM and within reach of CSS
+              // attribute selectors. The state copy is for logic only; clearKey() empties the box.
+              onChange={(e) => handleApiKeyChange(e.target.value)}
+              placeholder={`${PROVIDER_LABELS[provider]} API key`}
+              // v1.6: keep the key out of password managers, autofill, spellcheck services
+              // and autocorrect. Neutral name; no <form>, so nothing ever submits it.
+              name="byok-credential"
+              autoComplete="new-password"
+              spellCheck={false}
+              autoCapitalize="off"
+              autoCorrect="off"
+              data-1p-ignore=""
+              data-lpignore="true"
+              data-bwignore="true"
+              data-form-type="other"
+              className="min-h-11 w-full rounded border border-line-strong py-1.5 pr-9 pl-2 text-sm text-fg"
             />
-          )}
-
-          {picker.ladder && (
-            <details
-              open={picker.manualOpen}
-              onToggle={(e) => {
-                const open = (e.currentTarget as HTMLDetailsElement).open
-                if (open !== picker.manualOpen) dispatch({ type: 'toggle-manual', open })
-              }}
+            <button
+              type="button"
+              onClick={() => setShowKey((v) => !v)}
+              aria-label={showKey ? 'Hide API key' : 'Show API key'}
+              className="absolute inset-y-0 right-0 flex w-9 cursor-pointer items-center justify-center text-muted hover:text-fg"
             >
-              <summary className="min-h-11 cursor-pointer py-2 text-fg">
-                Enter a model ID yourself
-              </summary>
-              <div className="flex gap-2">
-                <input
-                  ref={manualInputRef}
-                  aria-label="Model ID"
-                  aria-invalid={manualError ? true : undefined}
-                  aria-describedby={manualError ? 'byok-manual-error' : undefined}
-                  value={manualId}
-                  onChange={(e) => setManualId(e.target.value)}
-                  onKeyDown={(e) => {
-                    // preventDefault: focus moves to "Change" on submit, and the same Enter must not press it.
-                    if (e.key === 'Enter') {
-                      e.preventDefault()
-                      handleManualSubmit()
-                    }
-                  }}
-                  spellCheck={false}
-                  autoComplete="off"
-                  className="min-h-11 min-w-0 flex-1 rounded border border-line-strong px-2 py-1.5 font-mono text-sm text-fg"
-                />
-                <Button variant="secondary" onClick={handleManualSubmit} disabled={!manualId.trim()}>
-                  Use this ID
-                </Button>
-              </div>
-              {manualError && (
-                <p id="byok-manual-error" className="mt-1 text-xs text-danger">
-                  {manualError}
-                </p>
-              )}
-            </details>
-          )}
-
-          <div aria-live="polite" aria-atomic="true">
-            {error && (
-              <StatusBanner variant={error.severity} inLiveRegion>
-                <span className="block">{error.message}</span>
-                {errorAction && (
-                  <Button variant="secondary" className="mt-2" onClick={() => handleFailureAction(errorAction)}>
-                    {errorAction === 'check-key' ? 'Check your key' : 'Try again'}
-                  </Button>
-                )}
-              </StatusBanner>
-            )}
+              {showKey ? <EyeSlash className="size-4" weight="bold" /> : <Eye className="size-4" weight="bold" />}
+            </button>
           </div>
+
+          {picker.confirmed === null && (
+            <Button variant="secondary" disabled={!apiKey.trim()} onClick={() => (findRef.current ?? confirmRef.current ?? manualInputRef.current)?.focus()}>
+              Choose a model in Answers
+            </Button>
+          )}
         </div>
       )}
     </div>
