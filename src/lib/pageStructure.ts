@@ -11,7 +11,7 @@ import { mergeBoxes, type Box } from './figures'
 import type { LayoutItem, PageLayout } from './mathText'
 
 /** Bump when units change: documents stamped lower (or unstamped) offer "Re-read". */
-export const STRUCTURE_VERSION = 1
+export const STRUCTURE_VERSION = 2
 
 export interface StructItem extends LayoutItem {
   fontName?: string
@@ -580,9 +580,11 @@ export function analyzeDocument(pages: readonly PageGeometry[], pdfLabels: reado
   })
 
   // Texts, regions, captions, figures.
+  const drawn = ownedDrawings(infos, itemUnit)
   split.forEach((u, ui) => {
     const d = u.draft
-    const pagesOf = [...new Set(u.lines.map((x) => x.page))].sort((a, b) => a - b)
+    const own = drawn.get(ui) ?? []
+    const pagesOf = [...new Set([...u.lines, ...own].map((x) => x.page))].sort((a, b) => a - b)
     d.startPage = pagesOf[0]
     d.endPage = pagesOf[pagesOf.length - 1]
     d.pageLabels = Array.from({ length: d.endPage - d.startPage + 1 }, (_, k) => pageLabels[d.startPage + k - 1] ?? null)
@@ -599,6 +601,8 @@ export function analyzeDocument(pages: readonly PageGeometry[], pdfLabels: reado
         const l = infos[p - 1].lines[line]
         byCol.set(l.col, byCol.has(l.col) ? union(byCol.get(l.col) as Box, l.box) : l.box)
       }
+      // …grown to every drawing of the unit: a table's frame reaches past its text.
+      for (const { box, col } of own.filter((x) => x.page === p)) byCol.set(col, byCol.has(col) ? union(byCol.get(col) as Box, box) : box)
       const regions = [...byCol.values()]
       const figs = unitFigures(infos[p - 1], u.lines.filter((x) => x.page === p).map((x) => x.line), body, isCaption, isHeading, keywordMatch)
       for (const f of figs) {
@@ -664,7 +668,50 @@ export function analyzeDocument(pages: readonly PageGeometry[], pdfLabels: reado
 
 const MIN_FIGURE_W = 40
 const MIN_FIGURE_H = 30
-export const MAX_UNIT_FIGURES = 6
+// The same box on this many pages is running art (a logo, a page border), not a figure.
+const RUNNING_ART_PAGES = 3
+
+/**
+ * v2.0 "nothing skipped": which unit each drawing or image of at least 40 × 30 pt belongs to,
+ * caption or not, so its crop always covers it. The unit whose lines it holds (a frame around
+ * several units: each gets the frame's width, and the first and last its top and bottom edge);
+ * else the unit of the last line above it in its column, or of the page before.
+ */
+function ownedDrawings(infos: readonly PageInfo[], itemUnit: readonly Int32Array[]): Map<number, { page: number; box: Box; col: Line['col'] }[]> {
+  const out = new Map<number, { page: number; box: Box; col: Line['col'] }[]>()
+  const key = (b: Box) => b.map(Math.round).join()
+  const seen = new Map<string, number>()
+  for (const info of infos) for (const c of info.clusters) seen.set(key(c), (seen.get(key(c)) ?? 0) + 1)
+  let carried = -1
+  infos.forEach((info, p) => {
+    const page = info.geo.page
+    const lines = info.lines.flatMap((l, i) => {
+      const unit = info.margin.has(i) ? -1 : (itemUnit[p][l.items[0]] ?? -1)
+      return unit >= 0 ? [{ ...l, unit }] : []
+    })
+    const give = (unit: number, box: Box, col: Line['col']) => out.set(unit, [...(out.get(unit) ?? []), { page, box, col }])
+    for (const c of info.toc ? [] : info.clusters) {
+      if (c[2] - c[0] < MIN_FIGURE_W || c[3] - c[1] < MIN_FIGURE_H) continue
+      const within = lines.filter((l) => centreIn(l.box, c))
+      if (within.length === 0) {
+        if ((seen.get(key(c)) ?? 0) >= RUNNING_ART_PAGES) continue
+        const above = lines.filter((l) => l.box[1] >= c[3] - 2 && (l.col === 0 || (l.box[0] <= c[2] && l.box[2] >= c[0])))
+        const last = above.length > 0 ? above.reduce((a, b) => (b.box[1] < a.box[1] ? b : a)) : null
+        const unit = last?.unit ?? carried
+        if (unit >= 0) give(unit, c, last?.col ?? 0)
+        continue
+      }
+      const ids = [...new Set(within.map((l) => l.unit))]
+      ids.forEach((unit, k) => {
+        const mine = within.filter((l) => l.unit === unit)
+        const text = mine.map((l) => l.box).reduce(union)
+        give(unit, [c[0], k === ids.length - 1 ? c[1] : text[1], c[2], k === 0 ? c[3] : text[3]], mine[0].col)
+      })
+    }
+    carried = lines.at(-1)?.unit ?? carried
+  })
+  return out
+}
 
 /**
  * The figures of one unit on one page, in reading order. Caption-driven: for each "Fig. N" /

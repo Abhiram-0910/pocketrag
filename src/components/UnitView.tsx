@@ -8,9 +8,6 @@ import { partnerOf, type UnitContext } from '../lib/units'
 import { BitmapCanvas, ChooseFileAgain } from './PageImages'
 import { useCached } from './useCached'
 
-// Pages of a unit drawn as crops (its passage budget too: pageStructure.ts MAX_UNIT_PAGES).
-const MAX_CROP_PAGES = 3
-
 const KIND_LABEL: Record<UnitRecord['kind'], string> = {
   question: 'Question',
   problem: 'Problem',
@@ -60,10 +57,9 @@ function UnitCard({
 }) {
   const version = useSyncExternalStore(subscribeSessionFiles, sessionFilesVersion)
   const file = getSessionFile(unit.documentId)
-  const keep = [...new Set(unit.regions.map((r) => r.page))].slice(0, MAX_CROP_PAGES)
   const { value: shown, error, released } = useCached<Crop[]>(
     file && active ? `crops:${unit.id}:${version}` : null,
-    () => renderRegions(file as File, unit.regions.filter((r) => keep.includes(r.page))),
+    () => renderRegions(file as File, unit.regions),
     (crops) => crops.map((c) => c.bitmap),
   )
   return (
@@ -110,9 +106,6 @@ function UnitCard({
                 <BitmapCanvas bitmap={bitmap} released={released} label={`${unit.title}, ${unitPageName(unit, page)}, as it appears in your file`} className="w-full" />
               </button>
             ))}
-            {unit.regions.some((r) => r.page > (shown.at(-1)?.page ?? 0)) && (
-              <p className="text-xs text-muted">It continues after {unitPageName(unit, shown.at(-1)?.page ?? unit.startPage)}.</p>
-            )}
           </div>
         )}
         <UnitText unit={unit} />

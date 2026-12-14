@@ -159,6 +159,40 @@ describe('analyzeDocument', () => {
   })
 })
 
+describe('nothing skipped (v2.0)', () => {
+  const covers = (u: { regions: { page: number; box: Box }[] } | undefined, page: number, b: Box) =>
+    u?.regions.some((r) => r.page === page && r.box[0] <= b[0] && r.box[1] <= b[1] && r.box[2] >= b[2] && r.box[3] >= b[3]) ?? false
+  const q = (n: number, y: number) => item(`Q${n}. Explain topic number ${n}.`, 60, y, 12, 'bold')
+
+  it("a table's frame, wider than its text, is inside the crop", () => {
+    const frame: Box = [40, 560, 560, 660]
+    const s = analyzeDocument([page(1, [q(1, 740), item('alpha', 200, 620), item('beta', 300, 590), q(2, 500), q(3, 460)], [frame])])
+    expect(covers(s.units[0], 1, frame)).toBe(true)
+    expect(covers(s.units[1], 1, frame)).toBe(false)
+  })
+  it('an uncaptioned drawing below the last line belongs to that unit, also over the page break', () => {
+    const below: Box = [100, 100, 400, 300]
+    const next: Box = [100, 500, 400, 780]
+    const s = analyzeDocument([page(1, [q(1, 740), q(2, 700), q(3, 400)], [below]), page(2, [item('Q4. Another topic.', 60, 460, 12, 'bold')], [next])])
+    const q3 = s.units.find((u) => u.number === '3')
+    expect(covers(q3, 1, below)).toBe(true)
+    expect(covers(q3, 2, next)).toBe(true)
+    expect([q3?.startPage, q3?.endPage]).toEqual([1, 2])
+  })
+  it('a frame around two units: each crop gets its width, the ends its top and bottom', () => {
+    const frame: Box = [30, 380, 570, 780]
+    const s = analyzeDocument([page(1, [q(1, 740), q(2, 600), q(3, 400), q(4, 300)], [frame])])
+    expect(s.units[0].regions[0].box).toEqual([30, expect.any(Number), 570, 780])
+    expect(s.units[2].regions[0].box[1]).toBe(380)
+    expect(s.units[1].regions[0].box[3]).toBeLessThan(620)
+  })
+  it('a logo repeated on every page stretches no unit', () => {
+    const logo: Box = [500, 740, 560, 790]
+    const s = analyzeDocument([1, 2, 3].map((n) => page(n, [q(n, 640), ...para(620, ['Some body text here.'])], [logo])))
+    expect(s.units.map((u) => [u.startPage, u.endPage])).toEqual([[1, 1], [2, 2], [3, 3]])
+  })
+})
+
 describe('labels and names', () => {
   it('prefers the PDF page labels, else a constant footer offset on ≥3 pages', () => {
     expect(pageLabelsFrom(['i', 'ii', '1'], [[], [], []])).toEqual(['i', 'ii', '1'])

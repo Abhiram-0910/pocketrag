@@ -5,7 +5,7 @@ import { isDiagramLikely } from '../lib/diagramHeuristic'
 import { citedPages } from '../lib/figures'
 import type { TurnRecord } from '../lib/historyDb'
 import { figuresForPage, figuresForUnit, type FigureImage, type FigureKind } from '../lib/pageView'
-import { MAX_UNIT_FIGURES, unitPageName } from '../lib/pageStructure'
+import { unitPageName } from '../lib/pageStructure'
 import { getSessionFile, sessionFilesVersion, subscribeSessionFiles } from '../lib/sessionFiles'
 import { useDocumentStore } from '../store/documentStore'
 
@@ -21,7 +21,7 @@ export interface FiguresState {
 
 /**
  * The figures for an answered turn. v1.7: when the top match is a unit with figures, all of
- * them in reading order (at most 6), each with its caption (pageStructure.ts). Otherwise
+ * them in reading order, each with its caption (pageStructure.ts). Otherwise
  * (v1.4 point 2), for each page the answer cites, in order, what figures.ts picks there. Cut
  * from the user's own PDF in this browser: no network, no model. v1.9: drawn once per turn
  * into the LRU bitmap cache (lib/bitmapCache.ts); `active` false (off-screen) releases them.
@@ -56,7 +56,7 @@ async function drawFigures(
 ): Promise<FiguresState> {
   const made: FigureImage[] = []
   const missing = new Set<string>()
-  const unitFigures = topUnit?.figures.slice(0, MAX_UNIT_FIGURES) ?? []
+  const unitFigures = topUnit?.figures ?? []
   if (topUnit && unitFigures.length > 0) {
     const file = getSessionFile(topUnit.documentId)
     if (!file) missing.add(topUnit.documentId)

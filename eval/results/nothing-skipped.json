@@ -1,0 +1,35 @@
+{
+  "ids": {
+    "pages": 28,
+    "units": 17,
+    "unitsWithFigures": 14,
+    "checked": 74,
+    "inside": 74,
+    "onContentsPages": 0,
+    "pageSize": 0,
+    "unowned": [],
+    "failures": []
+  },
+  "math": {
+    "pages": 159,
+    "units": 709,
+    "unitsWithFigures": 62,
+    "checked": 101,
+    "inside": 101,
+    "onContentsPages": 0,
+    "pageSize": 0,
+    "unowned": [],
+    "failures": []
+  },
+  "figures-notes": {
+    "pages": 4,
+    "units": 4,
+    "unitsWithFigures": 2,
+    "checked": 2,
+    "inside": 2,
+    "onContentsPages": 0,
+    "pageSize": 1,
+    "unowned": [],
+    "failures": []
+  }
+}
