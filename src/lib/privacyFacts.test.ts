@@ -194,7 +194,7 @@ describe('privacy page facts', () => {
     expect(fileStore).not.toMatch(/egress|fetch\(/)
     expect(page).toContain('pocketrag-files')
     expect(page).toContain(`up to ${MAX_STORED_BYTES / 1024 / 1024} MB per file`)
-    expect(page).toContain('Keep each PDF on this device')
+    expect(page).toContain('Keep PDFs on this device')
     expect(page).toContain('its kept PDF goes too')
     expect(page).toContain('their kept PDFs and chat history')
     expect(page).not.toContain('The original file is never stored')

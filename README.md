@@ -22,7 +22,7 @@ characters of their text in all: usually the matching section or question, plus 
 solution when the book has one), up to 3 earlier questions and answers, and random document IDs (never file names). Never an
 image of a page. It goes through PocketRAG's Cloudflare Worker to Google Gemini, or to
 your own provider with your own key. The one exception to "files stay in the browser" is
-the **Notes tab**: handwritten or scanned files are sent whole to Gemini for OCR, after a
+**photos and scans of notes**: handwritten or scanned files are sent whole to Gemini for OCR, after a
 consent prompt for every file. See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full
 privacy model.
 
@@ -33,33 +33,24 @@ with no model call. The app refuses every request to its server while it's on (e
 
 ## What it does
 
-1. Drop in a PDF, or a photo/PDF of handwritten or scanned notes.
-2. Ask a question, in English or another language (search is multilingual; measured on
-   English, Hindi and Spanish).
-3. Get a grounded answer, with citations back to the source document and page. Click a
-   citation to see that page with the passage highlighted; a figure next to the cited text
-   is shown cut from your own page.
+1. Add a PDF, or a photo or scan of notes. A PDF is read, split into its questions, problems,
+   solutions and sections, and indexed in your browser.
+2. Ask in English or another language (search is multilingual; measured on English, Hindi and
+   Spanish), or click one of up to four "Try asking" suggestions. They are the document's own
+   questions and headings, found without a model or a request.
+3. See the matching question, problem or section cut from your own page, with all its figures
+   and tables, then an answer that cites it. Click a citation to open that page with the
+   passage highlighted. Asking for a question by its number shows it straight away, with no
+   model call.
 
-PDF parsing, chunking, embedding, and retrieval on the Documents tab all run
-client-side (WebGPU with a WASM fallback) — the answer request (your question, a few
-retrieved passages, recent conversation turns) is the only request on that path that
-carries your content. The first visit also downloads the embedding and reranking
-models from Hugging Face and the ONNX runtime from jsDelivr; those carry nothing from
-your documents but see your IP address. One disclosed exception: OCR of notes and scanned
-pages, after you agree to it each time.
-
-### Versions of a question
-
-| 360 px | 1280 px |
+| The thread | A new chat |
 | --- | --- |
-| ![Branching at 360px: a question with a "‹ 2/2 ›" version navigator, Edit question and Regenerate answer](docs/screenshots/branching-360.png) | ![Branching at 1280px: the conversation with an earlier turn's versions and the current answer](docs/screenshots/branching-1280.png) |
+| ![An answer with its question cut from the PDF and a block marked Written by AI](docs/screenshots/thread.png) | ![A new chat with four suggested questions taken from the documents](docs/screenshots/chips.png) |
 
-### Figures and click-to-verify
-
-| 360 px | 1280 px |
-| --- | --- |
-| ![An answer at 360px with the water-cycle diagram cut from page 2 of the user's PDF](docs/screenshots/figure-360.jpg) | ![The same answer card at 1280px, with the figure, its caption and "Cut from your own file in this browser; nothing was sent."](docs/screenshots/figure-1280.jpg) |
-| ![The citation dialog at 360px: page 1 with the cited passage highlighted, and the passage text below](docs/screenshots/verify-360.jpg) | ![The citation dialog at 1280px: "Doc 1, page 1" with the cited passage highlighted in yellow](docs/screenshots/verify-1280.jpg) |
+The answer request (your question, a few passages, recent turns) is the only request that
+carries text from your PDFs. The first visit also downloads the search models from Hugging Face
+and the ONNX runtime from jsDelivr; those carry nothing from your documents but see your IP
+address. One disclosed exception: OCR of notes and scanned pages, after you agree to it each time.
 
 ## How answers are grounded
 
@@ -69,19 +60,21 @@ pages, after you agree to it each time.
    reranked by a small cross-encoder. That reranker is English-only, and on Hindi it made
    results worse, so other languages skip it.
 2. **Your own question, word for word.** If a top passage holds your question almost
-   exactly, numbers included, the app shows **"From your notes (page N)"** with the
-   source's own solution, quoted as written and expanded to the whole page so it isn't
-   cut off. No model is involved; the check is a fixed rule (word overlap weighted by
-   rarity, plus a meaning-similarity floor).
+   exactly, numbers included, or you ask for it by its number, the app shows **"From your
+   notes"**: that question and its solution, cut from your PDF. No model is involved; the check
+   is a fixed rule (word overlap weighted by rarity, plus a meaning-similarity floor).
 3. **Same method, different numbers.** If the wording matches a worked example but your
    numbers differ, the answer request tells the model to use that example's method, steps
    and notation with your values, show every step, name the steps it followed, never switch
-   method, and say so if your notes have no such method. The example is shown next to the
-   answer with **"Check the arithmetic: the model can make calculation mistakes."** The
+   method, and say so if your notes have no such method. The example is shown above the
+   answer, which ends with **"Check the arithmetic: the model can make calculation mistakes."** The
    app never claims the new numbers are exact.
-4. **Everything else** is a normal grounded answer: only from the passages, cited as
-   `(Doc N, page M)`, with a warning when the citations don't check out. Answers come in
-   the question's language; quotes stay in the source's language.
+4. **Everything else** is answered from the passages, cited as `(Doc N, page M)`. Each
+   paragraph is then checked in your browser against the passages it cites. Text they back up
+   reads as plain text; anything else sits behind a thin rule with one **"Written by AI"** label,
+   and one line above the answer sums it up. Switch off **Let AI fill gaps** and the model may
+   use your notes only, or say nothing was found. Answers come in the question's language;
+   quotes stay in the source's language.
 
 **Measured, with limits.** `npm run eval` runs the app's own chunker, search and models over
 generated fixture PDFs (our own text: maths worked examples, a finance table, biology
@@ -100,7 +93,7 @@ Results: `eval/results/`; method and caveats: `eval/retrieval.eval.ts`.
   an English cross-encoder reranker, both pinned to Hugging Face commits), `pdf.js` (PDF
   parsing), a client-side BM25 + cosine hybrid retriever
 - **Storage:** IndexedDB (documents, chunks, embeddings, and chat history in plain
-  text; web-grounded answers are never stored — never source bytes for OCR'd notes, see
+  text, and the PDFs themselves unless you switch that off; never source bytes for OCR'd notes, see
   [ARCHITECTURE.md](./ARCHITECTURE.md))
 - **Answer composition:** Cloudflare Worker (TypeScript) — shared-tier Gemini by
   default, or bring your own API key
@@ -109,11 +102,11 @@ Results: `eval/results/`; method and caveats: `eval/retrieval.eval.ts`.
 
 ## Features
 
-**Fully proven** (live-verified end-to-end against production, repeatedly, across the
-Milestone 16 retest):
-- Shared-tier Gemini answers, with citation-level groundedness checking
+Checked end to end against real services (production or a local Worker with the real API):
+
+- Shared-tier Gemini answers, each paragraph checked against the passages it cites
 - Bring-your-own-key for **Gemini**, **OpenAI** and **Anthropic** — live model-list
-  fetch, real grounded answers (Anthropic verified on production in v1.0.1)
+  fetch, real answers (Anthropic verified on production in v1.0.1)
 - Hybrid retrieval (BM25 + embeddings via Reciprocal Rank Fusion) with cross-encoder
   reranking
 - Multi-document library: bulk upload, per-document and cross-document retrieval,
@@ -121,12 +114,10 @@ Milestone 16 retest):
 - Multi-turn conversations with frozen `Doc N` citation labels and retrieval-query
   blending for follow-up questions
 - Handwritten/scanned notes (photos and PDFs) via OCR, with per-file upload consent
-- Figures from your own pages: when an answer cites a page with a figure next to the cited
-  text (or the diagram hint fires), the figure is cut from your PDF and shown in the answer
-  card as it appears, at most two per answer. Found from the PDF's own drawing commands
-  (images and drawn shapes), with no model and no network; if a figure can't be isolated,
-  the whole page is shown, labelled "figure not isolated". Scanned pages and notes are shown
-  whole. Included in the export
+- Your own page, whole: when an answer uses a question, problem, solution or section, it is
+  shown cut from your PDF with every figure and table in it, over page breaks too. When no such
+  part matches, a figure next to the cited text is shown instead, at most two per answer. Found
+  from the PDF's own text positions and drawing commands, with no model and no network
 - Click-to-verify: a citation such as "(Doc 1, page 3)" opens that page with the cited
   passage highlighted, from pdf.js's text positions. Drawn in your browser; nothing is sent
 - **Maths read as written (v1.5):** text is rebuilt from pdf.js's item positions before
@@ -141,8 +132,6 @@ Milestone 16 retest):
   rebuilt as `x^2`, `(r)/(100)`, `1/2` or `2 × 3`. The quoted passage still shows the notes
   as written. Documents indexed before v1.5.1 are re-indexed once from their stored text
   ("Updating search index")
-- **The page beside the quote (v1.5):** "From your notes" shows the page region the passage
-  comes from, drawn in your browser from your PDF, next to the quoted text
 - **Your PDF kept on this device (v1.5):** the original file is stored in this browser
   (IndexedDB, up to 50 MB per file, on by default), so figures, highlights and page regions
   work after a reload without choosing the file again. Switch it off for all files, or
@@ -171,7 +160,7 @@ Milestone 16 retest):
 - Edit, regenerate and branch: edit any earlier question or regenerate an answer, and each
   becomes a new version of that turn, with a fresh search. Step between versions with
   "‹ 1/2 ›"; the version you're on is what's sent as context, and it's kept across reloads
-  (see the screenshots below)
+  
 - Chat history: conversations saved in this browser and reopened on reload; delete one,
   all history, or everything (documents + history)
 - Automatic model picker for your own key: PocketRAG reads the models your key can use
@@ -182,21 +171,20 @@ Milestone 16 retest):
   again and the button waits for it, from the server's own numbers, never a guess
 - Region notice: the free shared tier refuses the EEA, Switzerland and the UK (Google's
   terms) with a plain message pointing to your own key
+- Three panes: chats and documents, the thread, and a source panel for the page, passages and
+  receipt of the answer you're checking
 - [Privacy and terms](https://pocketrag.pages.dev/#privacy) page, drift-tested against
   the code (storage keys, destinations, region list, providers)
 - Light/dark mode (OS preference), responsive down to mobile
 
-**Experimental** — shipped, but the success path isn't independently verifiable yet,
-so treat these as best-effort, not proven:
-- Bring-your-own-key for **Grok and OpenRouter** — fully implemented
-  (same trust model as Gemini/OpenAI: key never persisted, request-scoped only), and
-  their *failure* paths are live-verified (a bad key correctly produces a sanitized
-  error, no key leak). Their *success* path — a real working answer — has no test key
-  available yet to confirm.
+**Not tested with a real key yet:** your own key for **Grok and OpenRouter**. They use the same
+code path and key handling as the others, and a bad key gives a clean error, but no real answer
+has been seen from either.
 
 ## Bring your own key: the model picker
 
-Choose a provider, paste your key, press **Find a model**. PocketRAG asks the provider
+In **Settings**, choose a provider and paste your key, then press **Find a model** under
+**Answers**. PocketRAG asks the provider
 which models your key can use, ranks them, and proposes one: "We'll use … (Balanced) ·
 Recommended". **Use a higher model** / **Use a lower model** step one rung at a time and
 each step needs confirming again; the question box stays disabled until you confirm.
@@ -219,29 +207,12 @@ No model list is shown. The key and the chosen model stay in memory only.
   yourself**. OpenRouter always uses `openrouter/auto`, which lets OpenRouter pick the
   model per question, so it has no higher/lower steps.
 
-| 360 px | 1280 px |
-| --- | --- |
-| ![The model picker proposing gpt-5-mini (Balanced, Recommended) with Use this model, higher and lower buttons, at 360px](docs/screenshots/byok-model-proposal-360.png) | ![The same proposal at 1280px](docs/screenshots/byok-model-proposal-1280.png) |
-
-The screenshots use a mocked model list.
-
 ## Receipts
 
 Every answer has a **Receipt**: one row per request that carried your data for it,
 retries included. Each row shows where the request went, what it carried, its size and
 its outcome. The **This session** list covers everything else the page fetched: model
 and runtime downloads, OCR uploads, model-list checks.
-
-| A failed request and its retry | The limits, on a phone |
-|---|---|
-| ![Receipt with a failed request (502) and a successful retry, each sent to PocketRAG's server and then to Gemini](docs/screenshots/receipt-failed-then-retried.png) | ![Receipt at 360px with the "What this doesn't show" section open](docs/screenshots/receipt-limits-mobile.png) |
-
-| This session: downloads, grouped | A restored web-grounded answer |
-|---|---|
-| ![This session list grouped by purpose and host: search model, AI runtime, reranking model](docs/screenshots/this-session.png) | ![A restored web-grounded turn: the answer isn't kept, its Receipt is](docs/screenshots/restored-not-retained-mobile.png) |
-
-The screenshots come from a local build with PocketRAG's server mocked: it failed the first
-answer on purpose. The model downloads in them are real.
 
 ### Check a receipt yourself
 
@@ -300,15 +271,11 @@ jsDelivr downloads are real.
 ## Privacy and terms
 
 [pocketrag.pages.dev/#privacy](https://pocketrag.pages.dev/#privacy), linked from the app
-and landing footers: what's stored in your browser, what leaves it, what the server keeps
+settings and the landing footer: what's stored in your browser, what leaves it, what the server keeps
 (per-IP daily counters, not hashed, expiring 24 hours after their last update; failure
 logs without request bodies, kept up to 7 days; per-request invocation logs are off), how to
 delete it, and short plain terms. Its lists are tested against the code,
 so they fail the build's tests if they drift.
-
-| 360 px | 1280 px |
-| --- | --- |
-| ![The privacy and terms page at 360px](docs/screenshots/privacy-360.png) | ![The privacy and terms page at 1280px](docs/screenshots/privacy-1280.png) |
 
 ## Security
 
@@ -326,14 +293,13 @@ What's checked, and how (details and per-path results in
     through one `redact()`.
   - Browser: `e2e/step-k-key-canary.cjs` types a fake key and runs every flow that touches
     it in Chromium and Firefox, then scans storage, IndexedDB, Cache Storage, cookies, the
-    URL, the DOM, console, every request, Receipts, history, the PDF export and Web Worker
+    URL, the DOM, console, every request, Receipts, history, both exports and Web Worker
     messages. The key appears only in requests to the Worker. The key box is never written
     to the page's HTML, is ignored by password managers, and is cleared when you change
     provider.
-- **Untrusted HTML.** The only HTML injected into the page is Gemini's search-suggestion
-  widget, sanitized with DOMPurify (https-only links, no forms, frames or SVG) under a CSP
-  with no `unsafe-inline`; web source links must be https. Hostile-payload tests cover each
-  place untrusted text reaches the page (`src/lib/htmlSinks.test.ts`).
+- **Untrusted HTML.** Raw HTML reaches the page in exactly one place: maths rendered by KaTeX
+  and sanitized with DOMPurify, under a CSP with no `unsafe-inline`. Hostile-payload tests cover
+  each place untrusted text reaches the page (`src/lib/htmlSinks.test.ts`).
 - **Server logs.** Cloudflare's per-request invocation logs are off; only the server's own
   key-free failure lines are kept, for up to 7 days.
 - **Repo.** gitleaks scans the full history in CI and staged changes in a pre-commit hook
@@ -349,14 +315,13 @@ Not covered: what Cloudflare's edge keeps, browser extensions, Safari.
 - **The free shared tier is rate-limited** (per IP per day, plus Google's own quota). When
   it's busy you get a countdown, or the raw matched passages, instead of an answer.
 - **No free shared tier in the EEA, Switzerland or the UK.** Bring your own key there.
-- Grok and OpenRouter answers are experimental: their failure paths are
-  live-verified, a real successful answer isn't yet.
+- **Grok and OpenRouter** haven't given a real answer in our tests (no key to test with).
 - Chat history is stored unencrypted in your browser.
 - **Hindi (Devanagari) PDFs can lose vowel signs.** pdf.js drops text that some PDFs only
   carry as "actual text" (measured on Chromium-made PDFs; Poppler reads the same file
   correctly). Search still works, but less well: Hindi recall@1 is 64.7% on our PDF and
-  100% on the same text extracted cleanly. For such files, the Notes tab (OCR) reads the
-  page image instead.
+  100% on the same text extracted cleanly. For such files, adding them as notes reads
+  the page image with OCR instead.
 - **Maths notation is reconstructed, not understood.** Scripts and stacked fractions with a
   drawn bar are rebuilt into `^`, `_` and `(num)/(den)`; a fraction without a bar (or one
   drawn as text), a radical's extent, matrices and anything rotated keep the plain reading.
@@ -378,17 +343,20 @@ Not covered: what Cloudflare's edge keeps, browser extensions, Safari.
   documents with the seven fixture documents loaded: English passages outrank them (5
   questions, v1.5.1 eval). Pick the document, or ask in the notes' language. The e5
   `query:`/`passage:` prefixes are applied on both sides; the reranker isn't the cause.
-- **A scanned page in a PDF has no text** on the Documents tab. Use the Notes tab.
+- **A scanned page in a PDF has no text** of its own. Add the file as notes, or read
+  that page with OCR from the document's menu.
 - **Highlights are for typed PDFs only.** A scanned page (one image covering the page) and
   notes (photos or scans read by OCR) are shown without a highlight, and the dialog says
   so. A multi-page scanned note shows its first page, because OCR'd notes have no page
   numbers.
 - **Figures, highlights and page regions need the PDF.** It's kept on this device by
   default (up to 50 MB per file); without a kept copy (switched off, too large, or no space
-  left) it asks you to choose the file again after a reload. Notes-tab files are never
-  kept. Figure detection is a heuristic: a table's borders
-  count as a figure, a figure made only of text isn't found, and a decorative image near
-  the cited text can be shown.
+  left) it asks you to choose the file again after a reload. Notes are never
+  kept. 
+- **Finding the parts of a page is a heuristic.** Tables with neither a caption nor ruled
+  lines aren't recognised as tables (they're still in the page crop of their section), pages
+  with three or more columns can be read in the wrong order, and a section longer than three
+  pages is split, its rest marked "(cont.)".
 - **First visit downloads about 159 MB** (search model 118.3 MB + tokenizer 17.1 MB + AI
   runtime 23.6 MB), plus about 16.5 MB for the reranker on the first English question.
   Documents saved before v1.1 are re-indexed once from their stored text ("Updating search

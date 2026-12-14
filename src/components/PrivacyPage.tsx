@@ -73,8 +73,8 @@ export function PrivacyPage() {
           <li>
             <strong>Your PDFs.</strong> The original PDF, so figures, highlights and page images still work after a
             reload (IndexedDB database <Code>pocketrag-files</Code>, up to {MAX_STORED_BYTES / 1024 / 1024} MB per file).
-            On unless you switch off &quot;Keep each PDF on this device&quot;, which also removes the kept copies; each
-            document has its own &quot;Don&apos;t keep&quot;. Files from the Notes tab are kept in memory for the open tab
+            On unless you switch off &quot;Keep PDFs on this device&quot;, which also removes the kept copies; each
+            document&apos;s menu has &quot;Don&apos;t keep the PDF here&quot;. Photos and scans added as notes are kept in memory for the open tab
             only.
           </li>
           <li>
@@ -238,12 +238,12 @@ export function PrivacyPage() {
       <section aria-labelledby="privacy-delete">
         <h2 id="privacy-delete" className={H2}>Deleting your data</h2>
         <ul className={UL}>
-          <li><strong>One document:</strong> the bin icon next to it (its kept PDF goes too).</li>
-          <li><strong>A kept PDF only:</strong> &quot;Don&apos;t keep&quot; under the document, or switch off &quot;Keep each PDF on this device&quot; for all of them.</li>
-          <li><strong>One conversation:</strong> the bin icon next to it in the conversation list.</li>
-          <li><strong>All chat history:</strong> "Delete all chat history" under the conversation list.</li>
+          <li><strong>One document:</strong> Delete in its menu (its kept PDF goes too).</li>
+          <li><strong>A kept PDF only:</strong> &quot;Don&apos;t keep the PDF here&quot; in the document&apos;s menu, or switch off &quot;Keep PDFs on this device&quot; in Settings for all of them.</li>
+          <li><strong>One conversation:</strong> Delete in its menu in the list of chats.</li>
+          <li><strong>All chat history:</strong> "Delete all chat history" in Settings.</li>
           <li>
-            <strong>Everything:</strong> "Delete everything" removes all documents, their kept PDFs and chat history. The downloaded AI
+            <strong>Everything:</strong> "Delete everything" in Settings removes all documents, their kept PDFs and chat history. The downloaded AI
             models stay cached; to remove them and the settings too, clear this site's data in your browser settings.
           </li>
         </ul>

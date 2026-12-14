@@ -24,7 +24,7 @@ interface ByokPanelProps {
 type PanelError = TaxonomyResult & { action?: FailureAction | null }
 
 // Providers live-verified end-to-end against their real API (see AGENTS.md session
-// logs). Everything else here is shipped selectable but flagged Experimental — built
+// logs). Everything else here is shipped selectable and labelled as not tested yet — built
 // and unit-tested against mocked responses, never shown to produce a real answer. Its
 // failures are classified by the Worker like any other provider's (worker/src/index.ts's
 // classifyStatus) and shown as that code's fixed copy; only a failure the Worker can't
@@ -302,16 +302,13 @@ export function ByokPanel({ onChange, modelSlot, ref }: ByokPanelProps) {
           >
             {(Object.keys(PROVIDER_LABELS) as Provider[]).map((p) => (
               <option key={p} value={p}>
-                {EXPERIMENTAL_PROVIDERS.includes(p) ? `${PROVIDER_LABELS[p]} (Experimental)` : PROVIDER_LABELS[p]}
+                {EXPERIMENTAL_PROVIDERS.includes(p) ? `${PROVIDER_LABELS[p]} (not tested yet)` : PROVIDER_LABELS[p]}
               </option>
             ))}
           </select>
 
           {EXPERIMENTAL_PROVIDERS.includes(provider) && (
-            <StatusBanner variant="warning">
-              Experimental — this provider hasn't been verified end to end with a real API key yet, so it may not
-              work.
-            </StatusBanner>
+            <p className="text-xs text-muted">We haven&apos;t tested {PROVIDER_LABELS[provider]} with a real key yet. If a request fails, the message says why.</p>
           )}
 
           <div className="relative">

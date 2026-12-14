@@ -3,7 +3,7 @@ import byokPanelSource from './ByokPanel.tsx?raw'
 import { EXPERIMENTAL_PROVIDERS as WORKER_EXPERIMENTAL } from '../../worker/src/validate'
 
 // The Worker keeps its own copy (picks the "isn't fully supported yet" copy and gates
-// Discord alerts); ByokPanel's drives the "(Experimental)" label. They must be equal. Read from source rather than exported, since exporting a
+// Discord alerts); ByokPanel's drives the "(not tested yet)" label. They must be equal. Read from source rather than exported, since exporting a
 // non-component array from ByokPanel.tsx breaks Fast Refresh.
 function frontendExperimentalProviders(): string[] {
   const match = byokPanelSource.match(/const EXPERIMENTAL_PROVIDERS: Provider\[\] = \[([^\]]*)\]/)
@@ -18,7 +18,7 @@ describe('EXPERIMENTAL_PROVIDERS', () => {
     expect([...frontend].sort()).toEqual([...WORKER_EXPERIMENTAL].sort())
   })
 
-  it('Anthropic is verified (Phase 6): no Experimental label', () => {
+  it('Anthropic is verified (Phase 6): no "not tested yet" label', () => {
     expect(frontendExperimentalProviders()).not.toContain('anthropic')
   })
 })
