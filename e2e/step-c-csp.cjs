@@ -239,7 +239,7 @@ async function main() {
 
   await flow('landing', async () => {
     await page.goto(APP)
-    await page.getByRole('button', { name: 'Get started' }).click()
+    await page.getByRole('button', { name: 'Open the app' }).click()
     await page.locator('dialog[data-add-documents] input[type="file"][accept="application/pdf"]').waitFor({ state: 'attached' })
   })
   await flow('upload 8-page PDF + embedding', async () => {
@@ -351,7 +351,7 @@ async function main() {
   })
   await flow('reload + restore', async () => {
     await page.reload()
-    const getStarted = page.getByRole('button', { name: 'Get started' })
+    const getStarted = page.getByRole('button', { name: 'Open the app' })
     if (await getStarted.isVisible().catch(() => false)) await getStarted.click()
     for (const name of ['eight-pages.pdf', 'chart-report.pdf']) await waitReady(name)
     // The most recent conversation reopens on its own, its answers with it.

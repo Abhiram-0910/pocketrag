@@ -26,21 +26,20 @@ import { useDocumentStore } from './store/documentStore'
 // #privacy and its in-page anchors (#privacy-…) show the privacy + terms view.
 const isPrivacyHash = () => window.location.hash.startsWith('#privacy')
 
-const FOOTER_LINK =
-  'underline underline-offset-2 hover:text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:hover:text-slate-100'
+const FOOTER_LINK = 'underline underline-offset-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 
 function Footer() {
   return (
-    <footer className="mt-12 border-t border-slate-200 pt-4 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
+    <footer className="border-t border-line pt-4 text-xs text-muted">
       <ul className="flex flex-wrap gap-x-4 gap-y-2">
         <li>
           <a className={FOOTER_LINK} href="#privacy">
-            Privacy and terms
+            Privacy
           </a>
         </li>
         <li>
           <a className={FOOTER_LINK} href={REPO_URL} rel="noopener noreferrer" target="_blank">
-            Source on GitHub
+            GitHub
           </a>
         </li>
       </ul>
@@ -133,7 +132,7 @@ function App() {
   if (view === 'landing') {
     return (
       privacy || (
-        <div className="mx-auto max-w-2xl px-4 py-8 sm:px-8">
+        <div className="mx-auto max-w-4xl px-4 py-8 sm:px-8">
           <main>
             <LandingPage
               onGetStarted={() => {
