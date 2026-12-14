@@ -1,23 +1,9 @@
 import type { TurnRecord } from '../lib/historyDb'
 import { NOT_RETAINED_TEXT } from '../lib/answerCopy'
 import { AI_END, AI_START } from '../lib/markdown'
-import { LABEL_TEXT, splitAnswer, type Paragraph, type ParagraphInfo, type Provenance } from '../lib/provenance'
+import { splitAnswer, type Paragraph, type ParagraphInfo } from '../lib/provenance'
+import { AI_LABEL, aiBlocks } from '../lib/turnStatus'
 import { Markdown, type CiteProps } from './Markdown'
-
-// v1.9: provenance is told by the rule's style and the chip's words, never by colour alone.
-const KIND_CLASS: Record<Provenance, string> = {
-  notes: 'border-l-2 border-solid border-accent pl-3',
-  method: 'border-l-2 border-solid border-method pl-3',
-  ai: 'border-l-2 border-dashed border-line-strong pl-3',
-  uncited: 'border-l-2 border-dotted border-uncited pl-3',
-  plain: 'border-l-2 border-transparent pl-3',
-}
-const CHIP_CLASS: Record<Exclude<Provenance, 'plain'>, string> = {
-  notes: 'border-solid border-accent text-accent',
-  method: 'border-solid border-method text-fg',
-  ai: 'border-dashed border-line-strong text-muted',
-  uncited: 'border-dotted border-uncited text-muted',
-}
 
 // An <ai> run's lines each carry their own markers, after any list or heading marker, so the
 // Markdown parser keeps them whole; fence lines stay untouched.
@@ -42,33 +28,42 @@ function paragraphSource(p: Paragraph): string {
     .join('')
 }
 
-/** An answer's paragraphs, each with its provenance border, and a label where the kind
- * changes. `infos[i]` null: still arriving (no label yet). */
+/**
+ * An answer's paragraphs. Those the notes back read as plain text; each run of the others is one
+ * block with a thin rule and one "Written by AI" chip at its start (v2.0). `infos[i]` null:
+ * still arriving, not marked yet.
+ */
 export function AnswerParagraphs({ paragraphs, infos, cite }: { paragraphs: Paragraph[]; infos: (ParagraphInfo | null)[]; cite: CiteProps }) {
-  let previous: Provenance | null = null
+  const ai = aiBlocks(infos)
+  const groups: { ai: boolean; at: number[] }[] = []
+  paragraphs.forEach((_, i) => {
+    const last = groups.at(-1)
+    if (last && last.ai === ai[i]) last.at.push(i)
+    else groups.push({ ai: ai[i] ?? false, at: [i] })
+  })
   return (
     <div className="max-w-[72ch] space-y-3 text-base leading-[1.6] text-fg sm:text-[15px]" data-answer-text>
-      {paragraphs.map((p, i) => {
-        const info = infos[i] ?? null
-        const kind: Provenance = info?.kind ?? 'plain'
-        const chip = info !== null && kind !== 'plain' && kind !== previous ? kind : null
-        if (info !== null && kind !== 'plain') previous = kind
-        return (
-          <div key={i} data-provenance={info ? kind : 'pending'} className={`space-y-2 ${KIND_CLASS[kind]}`}>
-            {chip && (
-              <span className={`inline-block rounded-sm border px-1.5 py-px text-xs font-medium ${CHIP_CLASS[chip]}`} data-provenance-chip={chip}>
-                {LABEL_TEXT[chip]}
+      {groups.map((g) => (
+        <div key={g.at[0]} className={`space-y-3 ${g.ai ? 'border-l border-line-strong pl-3' : ''}`} data-ai-block={g.ai || undefined}>
+          {g.ai && (
+            <p className="text-xs leading-none">
+              <span className="inline-block rounded-sm border border-line-strong px-1.5 py-1 font-medium text-muted" data-ai-chip>
+                {AI_LABEL}
               </span>
-            )}
-            <Markdown source={paragraphSource(p)} cite={cite} />
-          </div>
-        )
-      })}
+            </p>
+          )}
+          {g.at.map((i) => (
+            <div key={i} data-provenance={infos[i]?.kind ?? 'pending'} className="space-y-2">
+              <Markdown source={paragraphSource(paragraphs[i])} cite={cite} />
+            </div>
+          ))}
+        </div>
+      ))}
     </div>
   )
 }
 
-/** An answered turn's text, each paragraph with its provenance rule. `text` null: an answer
+/** An answered turn's text. `text` null: an answer
  * that wasn't kept. With `onCite`, citations are buttons. */
 export function TurnAnswer({ turn, text, onCite }: { turn: TurnRecord; text: string | null; onCite?: (label: number, page: number) => void }) {
   const cite: CiteProps = { labels: new Set(turn.docLabels.map((d) => d.label)), onCite }

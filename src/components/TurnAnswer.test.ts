@@ -4,10 +4,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { NOT_RETAINED_TEXT } from '../lib/answerCopy'
 import { makeTurn } from '../lib/historyFixtures'
-import { LABEL_TEXT, STATUS_TEXT } from '../lib/provenance'
+import { STATUS_TEXT } from '../lib/provenance'
 import { TurnAnswer } from './TurnAnswer'
 import { AnswerStatus } from './AnswerStatus'
-import { turnStatus } from '../lib/turnStatus'
+import { AI_LABEL, turnStatus } from '../lib/turnStatus'
 
 const render = (props: Parameters<typeof TurnAnswer>[0]) => renderToStaticMarkup(createElement(TurnAnswer, props))
 const parse = (html: string) => {
@@ -17,7 +17,7 @@ const parse = (html: string) => {
 }
 
 describe('TurnAnswer (v1.8 status and labels)', () => {
-  it('shows the computed status and one label per run of paragraphs', () => {
+  it('shows the computed status; notes paragraphs carry no label, an AI block exactly one', () => {
     const turn = makeTurn({
       provenance: [
         { kind: 'notes', hasAi: false },
@@ -29,10 +29,20 @@ describe('TurnAnswer (v1.8 status and labels)', () => {
     const html = render({ turn, text })
     expect(turnStatus(turn, text)).toBe('mixed')
     expect(renderToStaticMarkup(createElement(AnswerStatus, { status: 'mixed' }))).toContain(STATUS_TEXT.mixed)
-    expect(html.match(new RegExp(LABEL_TEXT.notes, 'g'))).toHaveLength(1)
-    expect(html).toContain(LABEL_TEXT.ai)
+    const host = parse(html)
+    expect(host.querySelectorAll('[data-ai-chip]')).toHaveLength(1)
+    expect(host.querySelector('[data-ai-block]')!.textContent).toBe(`${AI_LABEL}General knowledge.`)
+    expect(host.querySelector('[data-provenance="notes"]')!.closest('[data-ai-block]')).toBeNull()
     // Raw tags are never shown.
     expect(html).not.toMatch(/&lt;\/?ai&gt;/)
+  })
+
+  it('ai, uncited and method paragraphs in a row share one block and one chip; notes text splits blocks', () => {
+    const kinds = ['ai', 'uncited', 'method', 'notes', 'ai'] as const
+    const host = parse(render({ turn: makeTurn({ provenance: kinds.map((kind) => ({ kind, hasAi: kind === 'ai' })) }), text: '<ai>A.</ai>\n\nB.\n\nC.\n\nD.\n\n<ai>E.</ai>' }))
+    expect(host.querySelectorAll('[data-ai-chip]')).toHaveLength(2)
+    expect([...host.querySelectorAll('[data-ai-block]')].map((b) => b.querySelectorAll('[data-provenance]').length)).toEqual([3, 1])
+    expect(host.textContent).not.toMatch(/No source cited|your numbers/)
   })
 
   it('an all-notes answer says "Answered from your notes"', () => {

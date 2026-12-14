@@ -81,7 +81,7 @@ function Inlines({ nodes, cite }: { nodes: Inline[]; cite: CiteProps }): ReactNo
       case 'ai':
         return (
           <span key={i} data-ai-inline className="underline decoration-line-strong decoration-dashed underline-offset-4">
-            <span className="sr-only">(AI, not from your notes:) </span>
+            <span className="sr-only">(Written by AI:) </span>
             <Inlines nodes={n.c} cite={cite} />
           </span>
         )

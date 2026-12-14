@@ -93,8 +93,16 @@ export function splitAnswer(raw: string, final: boolean): Paragraph[] {
   current.complete = final
   paragraphs.push(current)
   return paragraphs
-    .map((p) => ({ ...p, runs: mergeRuns(p.runs) }))
+    .map((p) => ({ ...p, runs: mergeRuns(absorbMarkers(p.runs)) }))
     .filter((p) => p.runs.some((r) => r.text.trim()) || p.malformed)
+}
+
+// Layout the model leaves outside the tags ("* <ai>…</ai>\n* <ai>…</ai>"): whitespace, list
+// markers, emphasis marks and punctuation claim nothing, so beside AI text they are part of it.
+const MARKERS_ONLY = /^(?:[\s\-*+•·_>#.,;:]|\d{1,3}[.)](?=\s|$))*$/
+function absorbMarkers(runs: Run[]): Run[] {
+  if (!runs.some((r) => r.ai && r.text.trim())) return runs
+  return runs.map((r) => (!r.ai && MARKERS_ONLY.test(r.text) ? { ...r, ai: true } : r))
 }
 
 function mergeRuns(runs: Run[]): Run[] {

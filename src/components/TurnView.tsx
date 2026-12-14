@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { ArrowsClockwise, BookOpen, CaretLeft, CaretRight, Check, Copy, PencilSimple } from '@phosphor-icons/react'
 import { siblingPosition } from '../lib/conversation'
 import type { TurnRecord } from '../lib/historyDb'
@@ -6,7 +6,7 @@ import { splitAnswer } from '../lib/provenance'
 import type { FailureAction } from '../lib/apiError'
 import { useUiStore } from '../store/uiStore'
 import { AnswerParagraphs, TurnAnswer } from './TurnAnswer'
-import { plainAnswer, turnStatus } from '../lib/turnStatus'
+import { notesBackedText, plainAnswer, shownUnits, turnStatus } from '../lib/turnStatus'
 import { AnswerStatus } from './AnswerStatus'
 import { AnswerFigures } from './PageImages'
 import { TurnReceipt } from './Receipts'
@@ -270,8 +270,8 @@ export function TurnOutcome({
 }
 
 /**
- * One turn of the thread: the question, then the answer — the matching unit ("From your notes",
- * crops and figures), the provenance runs, a one-line status, and actions (Copy, Regenerate,
+ * One turn of the thread: the question, then the answer — a one-line status, the unit it cites
+ * ("From your notes", crops and figures), the text with its AI blocks, and actions (Copy, Regenerate,
  * versions, Sources, Receipt). Its passages, crops and figures load only near the screen and
  * are released when it scrolls away (v1.9). The leaf's live parts come in as `live`.
  */
@@ -295,17 +295,19 @@ export function TurnView({
   const given = isLeaf && f.leafSources ? { chunks: f.leafSources.chunks, complete: f.leafSources.complete, units: f.leafUnits } : null
   const sources = useTurnSources(turn, near || sourceOpen, given)
   const text = turn.status === 'answered' ? turn.answer : null
-  const units = sources?.units ?? null
+  const settledOrShown = turn.status === 'answered' || turn.status === 'local'
+  // The card and the figures only show what the answer cites, or what the question asked for.
+  const units = useMemo(() => (settledOrShown ? shownUnits(sources?.units ?? null, turn) : null), [sources, turn, settledOrShown])
   const topUnit = units?.hits[0]?.unit ?? null
   const unitShown = topUnit !== null && topUnit.kind !== 'toc'
+  const hasUnits = sources?.units?.hits.some((h) => h.unit && h.unit.kind !== 'toc') ?? false
   const figures = useAnswerFigures(
-    turn.status === 'answered' || turn.status === 'local' ? turn : null,
-    text,
+    settledOrShown ? turn : null,
+    text === null ? null : notesBackedText(turn),
     sources?.chunks ?? null,
     unitShown ? topUnit : null,
     near,
   )
-  const settledOrShown = turn.status === 'answered' || turn.status === 'local'
   const liveAwaiting = isLeaf && f.isLive && f.awaitingAnswer && !settledOrShown
   const canRebuild = isLeaf && f.leafSources !== null && f.leafSources.complete && f.leafSources.chunks.length > 0
 
@@ -322,11 +324,12 @@ export function TurnView({
 
   const answer = (
     <>
+      {status && !liveAwaiting && <AnswerStatus status={status} infos={turn.provenance} />}
       {/* The source's own solution needs no model call, so it shows whatever the answer's fate. */}
-      {turn.sourceMatch?.kind === 'verbatim' && !unitShown && (
+      {turn.sourceMatch?.kind === 'verbatim' && !hasUnits && status !== 'ai' && (
         <SourceExample match={turn.sourceMatch} fileName={f.titleFor(turn.sourceMatch.documentId)} />
       )}
-      {units && settledOrShown && (
+      {units && (
         <MatchedUnit
           ctx={units}
           titleFor={f.titleFor}
@@ -339,7 +342,7 @@ export function TurnView({
         <div className="space-y-3">
           <TurnAnswer turn={turn} text={text} onCite={f.citeHandler(turn)} />
           <AnswerFigures state={figures} titleFor={f.titleFor} />
-          {turn.sourceMatch?.kind === 'method' && !unitShown && (
+          {turn.sourceMatch?.kind === 'method' && !hasUnits && (
             <SourceExample match={turn.sourceMatch} fileName={f.titleFor(turn.sourceMatch.documentId)} />
           )}
         </div>
@@ -354,7 +357,6 @@ export function TurnView({
       {live}
       {!liveAwaiting && (
         <div className="space-y-1.5">
-          {status && <AnswerStatus status={status} />}
           {turn.docLabels.length > 0 && turn.status === 'answered' && (
             <p className="text-xs text-muted">{turn.docLabels.map((d) => `Doc ${d.label} = ${f.titleFor(d.documentId)}`).join(' · ')}</p>
           )}
