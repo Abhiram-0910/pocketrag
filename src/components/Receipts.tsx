@@ -3,6 +3,7 @@ import { CaretDown, CheckCircle, CircleNotch, Receipt, Warning, XCircle, type Ic
 import { getSessionEgress, subscribeSessionEgress, type EgressPurpose, type EgressRecord } from '../lib/egress'
 import type { TurnRecord } from '../lib/historyDb'
 import { ALLOWED_DESTINATIONS } from '../lib/allowedDestinations'
+import { keepInView } from '../lib/popoverPlace'
 import {
   contentsLabels,
   formatBytes,
@@ -160,6 +161,12 @@ function ReceiptPopover({ subtitle, summary, children }: { title?: string; subti
       ref={ref}
       className="group relative"
       data-receipt
+      onToggle={(e) => {
+        const panel = e.currentTarget.querySelector<HTMLElement>('summary + div')
+        if (!panel) return
+        panel.style.translate = ''
+        if (e.currentTarget.open) keepInView(panel)
+      }}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && ref.current?.open) {
           e.preventDefault()
@@ -177,7 +184,7 @@ function ReceiptPopover({ subtitle, summary, children }: { title?: string; subti
         Receipt
         <span className="sr-only">: {subtitle} · {summary}</span>
       </summary>
-      <div className="absolute top-full left-0 z-30 mt-1 w-[min(28rem,calc(100vw-2rem))] rounded-md border border-line bg-surface p-3 text-fg shadow-lg max-sm:-left-24">
+      <div className="absolute top-full left-0 z-30 mt-1 w-[min(28rem,calc(100vw-2rem))] rounded-md border border-line bg-surface p-3 text-fg shadow-lg">
         <p className="text-sm font-medium">{subtitle}</p>
         <p className="text-xs tabular-nums text-muted">{summary}</p>
         <div className="mt-2 max-h-[min(24rem,60dvh)] overflow-y-auto">{children}</div>

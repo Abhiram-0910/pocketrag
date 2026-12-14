@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { placeByTrigger } from '../../lib/popoverPlace'
 
 interface TriggerProps {
   'aria-expanded': boolean
@@ -9,8 +10,8 @@ interface TriggerProps {
 }
 
 /**
- * A button and the panel it opens, positioned under it (no top layer, no inline style: the
- * CSP has no 'unsafe-inline' for styles). Esc or a click outside closes it and focus goes
+ * A button and the panel it opens, next to it in the browser's top layer (native popover), so
+ * no scrolling pane or drawer can cut it off. Esc or a click outside closes it and focus goes
  * back to the button. `close` is handed to the panel for its own actions.
  */
 export function Popover({
@@ -50,6 +51,20 @@ export function Popover({
 
   // Move focus into the panel when it opens (first control, else the panel itself).
   const panelRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const panel = panelRef.current
+    if (!open || !panel) return
+    const place = () => buttonRef.current && placeByTrigger(panel, buttonRef.current, align, side)
+    panel.showPopover?.()
+    place()
+    // It stays with its button while a pane scrolls under it.
+    document.addEventListener('scroll', place, { capture: true, passive: true })
+    window.addEventListener('resize', place)
+    return () => {
+      document.removeEventListener('scroll', place, { capture: true })
+      window.removeEventListener('resize', place)
+    }
+  }, [open, align, side])
   useEffect(() => {
     if (!open) return
     const panel = panelRef.current
@@ -92,9 +107,8 @@ export function Popover({
           role={role}
           aria-label={label}
           tabIndex={-1}
-          className={`absolute z-40 max-w-[calc(100vw-2rem)] rounded-md border border-line bg-surface p-1 text-sm text-fg shadow-lg focus:outline-none ${
-            side === 'bottom' ? 'top-full mt-1' : 'bottom-full mb-1'
-          } ${align === 'start' ? 'left-0' : 'right-0'} ${panelClassName}`}
+          popover="manual"
+          className={`fixed inset-auto m-0 max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-2rem)] rounded-md border border-line bg-surface p-1 text-sm text-fg shadow-lg focus:outline-none ${panelClassName}`}
         >
           {children(() => close())}
         </div>

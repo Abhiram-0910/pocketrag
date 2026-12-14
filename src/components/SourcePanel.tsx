@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { ArrowSquareOut, CaretLeft, CaretRight, X } from '@phosphor-icons/react'
 import { getChunksByIds, type ChunkRecord } from '../lib/db'
 import { isDiagramLikely } from '../lib/diagramHeuristic'
+import { citedPages } from '../lib/figures'
 import type { TurnRecord } from '../lib/historyDb'
 import { unitPages } from '../lib/pageStructure'
 import { sourcePageLabel } from '../lib/labels'
 import { renderVerifyPage, type VerifyView } from '../lib/pageView'
 import { getSessionFile, sessionFilesVersion, subscribeSessionFiles } from '../lib/sessionFiles'
+import { answerFor } from '../store/chatStore'
 import { useDocumentStore } from '../store/documentStore'
 import { useUiStore, type CitationTarget, type SourceTab } from '../store/uiStore'
 import { BitmapCanvas, ChooseFileAgain } from './PageImages'
@@ -22,15 +24,19 @@ const STATUS_COPY: Record<VerifyView['status'], string> = {
   'not-found': "Couldn't find the passage on this page, so nothing is highlighted.",
 }
 
-/** The turn's cited pages in reading order (by Doc label, then page), each with its citations. */
-function citedTargets(turn: TurnRecord): CitationTarget[] {
+/** The turn's cited pages in reading order (by Doc label, then page), each with its citations:
+ * the passages found, and pages only the answer names (a unit is sent whole, so it can cite a
+ * page no passage starts on). */
+function citedTargets(turn: TurnRecord, answer: string | null): CitationTarget[] {
   const seen = new Map<string, CitationTarget>()
-  for (const c of turn.citations) {
-    const key = `${c.documentId}:${c.page}`
-    const t = seen.get(key) ?? { label: turn.docLabels.find((d) => d.documentId === c.documentId)?.label, documentId: c.documentId, page: c.page, citations: [] }
-    t.citations.push(c)
+  const at = (documentId: string, page: number) => {
+    const key = `${documentId}:${page}`
+    const t = seen.get(key) ?? { label: turn.docLabels.find((d) => d.documentId === documentId)?.label, documentId, page, citations: [] }
     seen.set(key, t)
+    return t
   }
+  for (const c of turn.citations) at(c.documentId, c.page).citations.push(c)
+  for (const { documentId, page } of citedPages(answer ?? '', turn.docLabels)) at(documentId, page)
   return [...seen.values()].sort((a, b) => (a.label ?? 99) - (b.label ?? 99) || a.documentId.localeCompare(b.documentId) || a.page - b.page)
 }
 
@@ -248,7 +254,8 @@ export function SourcePanel({ f }: { f: AskFlow }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [open, closeSource])
 
-  const targets = useMemo(() => (turn ? citedTargets(turn) : []), [turn])
+  const answer = turn ? answerFor({ groundedSession: f.groundedSession }, turn) : null
+  const targets = useMemo(() => (turn ? citedTargets(turn, answer) : []), [turn, answer])
   // The text of the turn's units on the open page (for a cited unit page without a citation window).
   const target0 = source?.target ?? null
   const fallback = useMemo(() => {

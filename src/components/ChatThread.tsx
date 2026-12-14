@@ -18,11 +18,13 @@ import { Button } from './ui/Button'
 /**
  * The thread's scroll container. Follows the newest turn and the streaming answer while the
  * reader is at the bottom; leaves them alone once they scroll up. Opening a conversation
- * starts at its end.
+ * starts at its end, and asking always goes to the new question.
  */
 export function ThreadScroller({ f, children }: { f: AskFlow; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   const atBottom = useRef(true)
+  const lastTop = useRef(0)
+  const asking = f.stage !== null
   const conversationId = useChatStore((s) => s.activeConversationId)
   const streamLength = f.streamText?.text.length ?? 0
   useEffect(() => {
@@ -30,6 +32,10 @@ export function ThreadScroller({ f, children }: { f: AskFlow; children: ReactNod
     if (el) el.scrollTop = el.scrollHeight
     atBottom.current = true
   }, [conversationId])
+  // Before the follow effect below, so a question asked while scrolled up is followed too.
+  useEffect(() => {
+    if (asking) atBottom.current = true
+  }, [asking])
   useEffect(() => {
     const el = ref.current
     if (el && atBottom.current) el.scrollTop = el.scrollHeight
@@ -52,7 +58,11 @@ export function ThreadScroller({ f, children }: { f: AskFlow; children: ReactNod
         ref={ref}
         onScroll={(e) => {
           const el = e.currentTarget
-          atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120
+          // The event arrives after the scroll: a crop drawn in between leaves a gap the reader
+          // didn't make, so only moving up stops the following.
+          if (el.scrollHeight - el.scrollTop - el.clientHeight < 120) atBottom.current = true
+          else if (el.scrollTop < lastTop.current) atBottom.current = false
+          lastTop.current = el.scrollTop
         }}
         className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:auto]"
       >

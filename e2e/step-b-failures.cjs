@@ -808,6 +808,7 @@ async function figures(browser, pageErrors) {
   row.textOnly = { kinds: await figureKinds() }
   check(row.textOnly.kinds.length === 0, `figures text-only: ${row.textOnly.kinds}`)
   await ask('What happened to the potato strips in the osmosis lab?')
+  await answerArea.locator('[data-figure-kind]').first().waitFor({ timeout: 15_000 }).catch(() => {})
   row.scan = { kinds: await figureKinds() }
   check(row.scan.kinds.join() === 'scan', `figures scan: ${row.scan.kinds}`)
   await answerArea.getByRole('button', { name: /Doc 1, page 4/ }).click()

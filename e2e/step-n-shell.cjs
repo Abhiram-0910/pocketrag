@@ -10,6 +10,8 @@
 //      the test's own script): 0 serious/critical on six states; keyboard-only ask → cite →
 //      settings → close
 //   8. input latency typing in a 20-turn thread; long tasks while an answer streams
+//   +  the thread follows each new question (also one asked while scrolled up), and leaves a
+//      reader who scrolls up mid-answer where they are
 //   7. 0 CSP violations, 0 page errors, 0 inline style attributes
 //
 //   npm run build && npx wrangler pages dev dist --port 8788 --compatibility-date=2026-07-29 &
@@ -157,6 +159,35 @@ async function main() {
   await page.setViewportSize({ width: 390, height: 844 })
   await axe('mobile thread')
 
+  // Every popover opens whole (corners on top, inside the window): tips, menus, Receipt.
+  const cut = []
+  const popovers = async (scope) => {
+    const triggers = page.locator(`${scope} [aria-expanded][aria-controls], ${scope} details[data-receipt] > summary`)
+    for (let i = 0; i < (await triggers.count()); i++) {
+      const t = triggers.nth(i)
+      if (!(await t.isVisible())) continue
+      await t.click()
+      await page.waitForTimeout(100)
+      const r = await t.evaluate((el) => {
+        const panel = el.closest('details')?.querySelector('summary + div') ?? document.getElementById(el.getAttribute('aria-controls'))
+        if (!panel || !(panel.hasAttribute('popover') || el.closest('details[data-receipt]'))) return null
+        const b = panel.getBoundingClientRect()
+        const on = [[b.left + 6, b.top + 6], [b.right - 6, b.top + 6], [b.left + 6, b.bottom - 6], [b.right - 6, b.bottom - 6]]
+        return { name: el.getAttribute('aria-label') ?? el.textContent.slice(0, 30), whole: on.every(([x, y]) => panel.contains(document.elementFromPoint(x, y))) }
+      })
+      if (r) (report.popovers ??= []).push(r.name)
+      if (r && !r.whole) cut.push(`${scope} ${r.name}`)
+      if (r) await page.keyboard.press('Escape')
+    }
+  }
+  await popovers('main')
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await popovers('dialog[data-settings]')
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await popovers('aside[aria-label="Chats and documents"]')
+  check('1 every popover opens whole (thread and settings at 390, sidebar at 1440)', cut.length === 0 && report.popovers.length >= 10, cut.join(' | ') || `${report.popovers.length} opened`)
+
   // 3. Shift+Enter adds a line and sends nothing; Enter sends (used above for every question).
   await page.setViewportSize({ width: 1440, height: 900 })
   const turnsBefore = await page.locator('[data-turn]').count()
@@ -221,10 +252,29 @@ async function main() {
   await page.keyboard.press('Escape')
   const back = await page.evaluate(() => ({ open: !!document.querySelector('dialog[data-settings][open]'), focus: document.activeElement?.getAttribute('aria-label') }))
   report.keyboard = { reachedNew, inComposer, reachedCite, panelOpen, reachedSettings, settingsOpen, back }
+  check('4 the cited page has its place among the cited pages (n/m)', /PDF page \d+ \d+\/\d+ /.test(report.keyboardPanel), report.keyboardPanel.slice(0, 60))
   check('5 keyboard only: New chat → ask → cite → settings → close', reachedNew && inComposer && reachedCite && panelOpen && reachedSettings && settingsOpen === 1 && !back.open && back.focus === 'Settings', JSON.stringify(report.keyboard))
 
   // 8. A 20-turn thread: typing latency (keydown → next frame) and long tasks while streaming.
-  while ((await page.locator('[data-turn]').count()) < 20) await ask(`Question ${await page.locator('[data-turn]').count() + 1} about data cubes and aggregation?`)
+  // Following: crops drawn late used to stop it, leaving the newest question out of view.
+  const gap = () => page.locator('[data-turn]').last().evaluate((el) => {
+    let s = el.parentElement
+    while (s && getComputedStyle(s).overflowY !== 'auto') s = s.parentElement
+    return Math.round(s.scrollHeight - s.scrollTop - s.clientHeight)
+  })
+  const gaps = []
+  while ((await page.locator('[data-turn]').count()) < 20) {
+    if ((await page.locator('[data-turn]').count()) === 19) {
+      await page.locator('[data-turn]').last().hover()
+      await page.mouse.wheel(0, -20_000)
+      await page.waitForTimeout(400)
+      report.scrolledUpBy = await gap()
+    }
+    await ask(`Question ${await page.locator('[data-turn]').count() + 1} about data cubes and aggregation?`)
+    await page.waitForTimeout(1200)
+    gaps.push(await gap())
+  }
+  check('2 the thread follows every new question, also one asked while scrolled up', gaps.every((g) => g < 120) && report.scrolledUpBy > 1000, JSON.stringify({ gaps, scrolledUpBy: report.scrolledUpBy }))
   await page.locator('#question-input').evaluate((el) => {
     window.__lat = []
     el.addEventListener('keydown', (e) => {
@@ -247,6 +297,20 @@ async function main() {
   const longs = (await page.evaluate((t) => window.__long.filter((l) => l.t >= t), t0)).map((l) => Math.round(l.d))
   report.longTasksDuringAnswer = { count: longs.length, maxMs: longs.length ? Math.max(...longs) : 0, all: longs }
   check('8 long tasks while an answer streams (reported)', true, JSON.stringify(report.longTasksDuringAnswer))
+
+  // Scrolling up while an answer is on its way is respected.
+  await page.locator('#question-input').fill('What is OLAP?')
+  await page.waitForFunction(() => !document.querySelector('button[aria-label="Ask"]')?.disabled, null, { timeout: 60_000 })
+  await page.locator('#question-input').press('Enter')
+  await page.waitForFunction(() => document.querySelectorAll('[data-turn]').length > 21, null, { timeout: 120_000 })
+  await page.locator('[data-turn]').last().hover()
+  await page.mouse.wheel(0, -3000)
+  await page.waitForTimeout(200)
+  const upBefore = await gap()
+  await settle()
+  await page.waitForTimeout(1200)
+  const upAfter = await gap()
+  check('2 scrolling up mid-answer is left alone', upBefore > 1000 && upAfter > 1000, JSON.stringify({ upBefore, upAfter }))
 
   // 7. Hygiene.
   const csp = await page.evaluate(() => window.__csp)
