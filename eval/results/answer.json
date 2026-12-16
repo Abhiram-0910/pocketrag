@@ -491,35 +491,35 @@
     ]
   },
   "lexical": {
-    "positives": 82,
-    "negatives": 82,
+    "positives": 90,
+    "negatives": 90,
     "positive": {
       "min": 0,
-      "p05": 0.502,
-      "p10": 0.717,
-      "median": 0.922
+      "p05": 0.664,
+      "p10": 0.806,
+      "median": 1
     },
     "negative": {
-      "max": 0.764,
-      "p95": 0.569,
-      "p90": 0.478,
-      "median": 0.227
+      "max": 1,
+      "p95": 0.592,
+      "p90": 0.539,
+      "median": 0.209
     },
     "histogram": [
       {
         "bin": 0,
-        "positive": 3,
-        "negative": 10
+        "positive": 1,
+        "negative": 15
       },
       {
         "bin": 0.1,
-        "positive": 0,
-        "negative": 24
+        "positive": 1,
+        "negative": 27
       },
       {
         "bin": 0.2,
         "positive": 1,
-        "negative": 25
+        "negative": 19
       },
       {
         "bin": 0.3,
@@ -528,127 +528,61 @@
       },
       {
         "bin": 0.4,
-        "positive": 0,
-        "negative": 4
+        "positive": 1,
+        "negative": 9
       },
       {
         "bin": 0.5,
-        "positive": 2,
-        "negative": 5
+        "positive": 0,
+        "negative": 6
       },
       {
         "bin": 0.6,
-        "positive": 2,
-        "negative": 2
+        "positive": 1,
+        "negative": 0
       },
       {
         "bin": 0.7,
-        "positive": 7,
+        "positive": 3,
         "negative": 1
       },
       {
         "bin": 0.8,
-        "positive": 18,
+        "positive": 17,
         "negative": 0
       },
       {
         "bin": 0.9,
-        "positive": 49,
-        "negative": 0
+        "positive": 65,
+        "negative": 2
       }
     ],
     "answers": [
       {
         "doc": "ids",
         "q": "ids.pdf question-unit title (PDF text, not stored)",
-        "paragraphs": 9,
-        "citedSupported": 3,
+        "paragraphs": 20,
+        "citedSupported": 11,
         "kinds": [
-          "uncited",
           "plain",
           "notes",
           "plain",
           "plain",
           "notes",
-          "plain",
-          "plain",
-          "notes"
-        ]
-      },
-      {
-        "doc": "ids",
-        "q": "ids.pdf question-unit title (PDF text, not stored)",
-        "paragraphs": 6,
-        "citedSupported": 3,
-        "kinds": [
+          "notes",
           "uncited",
+          "uncited",
+          "notes",
+          "notes",
+          "plain",
+          "plain",
+          "notes",
+          "notes",
           "notes",
           "notes",
           "notes",
           "uncited",
-          "uncited"
-        ]
-      },
-      {
-        "doc": "ids",
-        "q": "ids.pdf question-unit title (PDF text, not stored)",
-        "paragraphs": 12,
-        "citedSupported": 9,
-        "kinds": [
-          "plain",
-          "notes",
-          "notes",
-          "notes",
-          "plain",
-          "plain",
-          "notes",
-          "notes",
-          "notes",
-          "notes",
-          "notes",
-          "notes"
-        ]
-      },
-      {
-        "doc": "ids",
-        "q": "ids.pdf question-unit title (PDF text, not stored)",
-        "paragraphs": 16,
-        "citedSupported": 12,
-        "kinds": [
           "uncited",
-          "notes",
-          "notes",
-          "notes",
-          "notes",
-          "plain",
-          "notes",
-          "notes",
-          "notes",
-          "plain",
-          "notes",
-          "notes",
-          "plain",
-          "notes",
-          "notes",
-          "notes"
-        ]
-      },
-      {
-        "doc": "ids",
-        "q": "ids.pdf question-unit title (PDF text, not stored)",
-        "paragraphs": 11,
-        "citedSupported": 8,
-        "kinds": [
-          "plain",
-          "notes",
-          "plain",
-          "plain",
-          "notes",
-          "notes",
-          "notes",
-          "notes",
-          "notes",
-          "notes",
           "notes"
         ]
       },
@@ -656,13 +590,89 @@
         "doc": "ids",
         "q": "ids.pdf question-unit title (PDF text, not stored)",
         "paragraphs": 8,
-        "citedSupported": 8,
+        "citedSupported": 4,
+        "kinds": [
+          "uncited",
+          "plain",
+          "notes",
+          "notes",
+          "plain",
+          "plain",
+          "notes",
+          "notes"
+        ]
+      },
+      {
+        "doc": "ids",
+        "q": "ids.pdf question-unit title (PDF text, not stored)",
+        "paragraphs": 15,
+        "citedSupported": 12,
+        "kinds": [
+          "plain",
+          "notes",
+          "plain",
+          "notes",
+          "notes",
+          "notes",
+          "notes",
+          "notes",
+          "notes",
+          "plain",
+          "notes",
+          "notes",
+          "notes",
+          "notes",
+          "notes"
+        ]
+      },
+      {
+        "doc": "ids",
+        "q": "ids.pdf question-unit title (PDF text, not stored)",
+        "paragraphs": 18,
+        "citedSupported": 14,
+        "kinds": [
+          "uncited",
+          "notes",
+          "notes",
+          "notes",
+          "notes",
+          "plain",
+          "notes",
+          "notes",
+          "notes",
+          "plain",
+          "notes",
+          "notes",
+          "notes",
+          "notes",
+          "plain",
+          "notes",
+          "notes",
+          "notes"
+        ]
+      },
+      {
+        "doc": "ids",
+        "q": "ids.pdf question-unit title (PDF text, not stored)",
+        "paragraphs": 3,
+        "citedSupported": 2,
+        "kinds": [
+          "notes",
+          "uncited",
+          "notes"
+        ]
+      },
+      {
+        "doc": "ids",
+        "q": "ids.pdf question-unit title (PDF text, not stored)",
+        "paragraphs": 8,
+        "citedSupported": 7,
         "kinds": [
           "notes",
           "notes",
           "notes",
           "notes",
-          "notes",
+          "plain",
           "notes",
           "notes",
           "notes"
@@ -681,13 +691,12 @@
       {
         "doc": "ids",
         "q": "ids.pdf question-unit title (PDF text, not stored)",
-        "paragraphs": 5,
-        "citedSupported": 3,
+        "paragraphs": 4,
+        "citedSupported": 2,
         "kinds": [
           "plain",
           "notes",
           "plain",
-          "notes",
           "notes"
         ]
       },
@@ -699,28 +708,30 @@
         "kinds": [
           "uncited",
           "notes",
-          "notes"
+          "method"
         ]
       },
       {
         "doc": "ids",
         "q": "What is a factor in R and how do you summarize it?",
-        "paragraphs": 4,
-        "citedSupported": 2,
+        "paragraphs": 7,
+        "citedSupported": 5,
         "kinds": [
           "plain",
           "notes",
+          "notes",
           "plain",
+          "notes",
+          "notes",
           "notes"
         ]
       },
       {
         "doc": "ids",
         "q": "How do you merge two lists in R?",
-        "paragraphs": 4,
-        "citedSupported": 4,
+        "paragraphs": 3,
+        "citedSupported": 3,
         "kinds": [
-          "notes",
           "notes",
           "notes",
           "notes"
@@ -729,9 +740,10 @@
       {
         "doc": "ids",
         "q": "Explain relational and logical operators in R",
-        "paragraphs": 10,
-        "citedSupported": 8,
+        "paragraphs": 9,
+        "citedSupported": 7,
         "kinds": [
+          "uncited",
           "notes",
           "notes",
           "notes",
@@ -739,28 +751,26 @@
           "plain",
           "notes",
           "notes",
-          "uncited",
-          "notes",
           "notes"
         ]
       },
       {
         "doc": "ids",
         "q": "What is function scoping in R?",
-        "paragraphs": 1,
-        "citedSupported": 1,
+        "paragraphs": 2,
+        "citedSupported": 2,
         "kinds": [
+          "notes",
           "notes"
         ]
       },
       {
         "doc": "ids",
         "q": "Which mathematical functions does R provide?",
-        "paragraphs": 3,
+        "paragraphs": 2,
         "citedSupported": 2,
         "kinds": [
           "notes",
-          "uncited",
           "notes"
         ]
       },
@@ -810,27 +820,29 @@
       {
         "doc": "math",
         "q": "Use the definition of derivative to find f'(2) for f(x) = x + 1/x",
-        "paragraphs": 9,
+        "paragraphs": 10,
         "citedSupported": 2,
         "kinds": [
           "notes",
-          "notes",
           "ai",
           "ai",
           "ai",
           "ai",
           "ai",
           "ai",
-          "ai"
+          "ai",
+          "ai",
+          "notes"
         ]
       },
       {
         "doc": "math",
         "q": "Suppose that f(x) and g(x) are differentiable functions and that h(x) = f(x)g(x). Using the table of values h(1) = 24, g(1) = 6, f'(1) = -2, h'(1) = 20, find g'(1).",
-        "paragraphs": 5,
+        "paragraphs": 6,
         "citedSupported": 1,
         "kinds": [
           "notes",
+          "uncited",
           "uncited",
           "uncited",
           "ai",
@@ -843,7 +855,7 @@
         "paragraphs": 2,
         "citedSupported": 2,
         "kinds": [
-          "method",
+          "notes",
           "notes"
         ]
       }

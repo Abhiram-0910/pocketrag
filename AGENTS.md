@@ -6,7 +6,7 @@ Claude reads this at the START of every new session to understand what happened 
 ---
 
 ## Project State
-**Last updated:** 2026-12-14 (v1.9.0 deployed, Session 53; the summary below predates v1.1 — see Sessions 43-51)
+**Last updated:** 2026-12-16 (v2.0.0 deployed, Session 54; the summary below predates v1.1 — see Sessions 43-51)
 **Current branch:** master (through Session 28's BYOK-Gemini model-default fix —
 see below)
 **Remote:** `github.com/Abhiram-0910/pocketrag` (private) — pushed through this
@@ -5269,3 +5269,33 @@ Worker's own key was used). Two v1.8 answer-label issues seen live are in TODO v
 ---
 
 <!-- Copy the block above for each new session -->
+
+### Session 54 — 2026-12-14..16 (Claude Code) — Phase 13b (v2.0.0): export, empty states, landing, labels, cleanup
+
+**Done (one commit each):** A deletions (web search, Check book answers, automatic page image,
+featureFlags.ts; Worker keeps `image` + cap) · B label display (turnStatus.ts; provenance.ts and
+its tests unchanged; two production regressions in turnStatus.test.ts) · C nothing skipped
+(`ownedDrawings()`, STRUCTURE_VERSION 2, `eval/nothingSkipped.eval.ts`) · D step-b triage
+(`sourceWindows()` regression fix; 3 checks re-pointed to the unit card, justification in the file)
+· E print/Markdown export (exportConversation.ts, PrintView.tsx; jsPDF uninstalled) · F empty
+states + "Try asking" (tryAsking.ts, EmptyThread.tsx) · G landing (three proofs from one real
+session over figures-notes.pdf) · H model picker portalled into Settings › Answers · I copy audit,
+README feature list, privacy page wording. Then: no flash of the quote block before the unit card
+(TurnView waits for units); step-b counts a stopped scenario as a failure.
+
+**Correction:** the Session-54 step D note "full step-b run: 0 failures" was wrong. The run had
+stopped inside the v1.5 scenario (the `failures` list only holds checks that ran). Fixed: a stopped
+scenario is now a failure. The full run on the release build: exit 0, 36 scenarios, 0 failures.
+
+**Checks on the release build:** vitest 569/569 (62 files), Worker tests pass, tsc both, oxlint 0,
+step-o 44/44 (export PDF 5 pages; f′, −, π, Spanish exact via pdftotext; chips 0 requests),
+step-b 0 failures, step-c Chromium + Firefox 16/16 flows, 0 CSP violations, 29/29 requests
+reconciled, step-k Chromium + Firefox 0 leaks (export included), step-l, step-m, step-n (axe 0
+serious/critical), gitleaks clean, npm audit 0 (both), `_headers` unchanged since 6158529.
+Evals: retrieval v1.6.0 vs v2.0.0 identical (eval/results/v16.json, v20.json); units.json
+unchanged; answer eval LIVE (local Worker): positives ≥0.7 94.4% (85/90) vs 90.2% (74/82) at v1.8,
+negatives ≥0.7 3/90 vs 1/82 (live answers differ run to run).
+
+**Not verified:** Firefox/Safari print output; Hindi print fonts; rendering with a maths font
+other than Cambria Math (checked) or none (prime is a tiny mark).
+

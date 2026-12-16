@@ -7,6 +7,29 @@ Read this at the start of every session to know what to work on next.
 
 ## 🔴 Current Sprint
 
+### v2.0.0 — export, empty states, landing, labels, cleanup (Phase 13b)
+- [x] A. Web search, Check book answers, automatic page image and `featureFlags.ts` deleted; one
+      raw-HTML sink left (KaTeX via DOMPurify). Worker keeps the `image` field and its cap.
+- [x] B. One "Written by AI" chip per contiguous AI block, notes-backed text unlabelled; bullet
+      markers no longer turn an AI run uncited; no card above an AI-only answer.
+- [x] C. Nothing skipped: ids 74/74, math 101/101 drawings inside the displayed crops.
+- [x] D. step-b worked-example triage (1 regression fixed in code, 3 checks re-pointed).
+- [x] E. Export through the browser's print (whole conversation, MathML, figures under their
+      turn, "What was sent to the AI" appendix) and Markdown; jsPDF removed.
+- [x] F. Empty states and "Try asking" (from stored units, 0 requests).
+- [x] G. Landing page from one real session; H. model picker in Settings › Answers; I. copy audit.
+- [ ] Phase 14: tables with neither caption nor rules, pages with 3+ columns, units over 3 pages
+      split "(cont.)", sending a page image with explicit consent, nested Markdown lists.
+- [ ] The figure under the answer repeats a figure the unit card above already shows (the
+      detector's convenience view). Decide: hide figures that lie inside the shown card's crops?
+- [ ] Print output checked in Chromium only (page.pdf); Firefox/Safari print dialogs unverified.
+- [ ] Maths in print and on screen relies on the system's maths font: without one (seen on Linux
+      with none installed) a prime is a tiny mark over the f. Bundling a maths font (e.g. Latin
+      Modern Math, ~0.4 MB) would fix it; needs a font-src 'self' file only.
+- [ ] Hindi "Try asking": headings whose letters came apart in the PDF are left out, so a Hindi
+      PDF may get few or no suggestions.
+
+
 ### v1.9.0 — app shell, thread, composer, source panel, settings (Phase 13a)
 - [x] Step 1: QueryPanel split (useAskFlow + ChatThread / TurnView / Composer / AnswerStatus /
       SourcePanel / SettingsDrawer), behaviour unchanged (step-b output identical to v1.8.0).
@@ -25,21 +48,21 @@ Read this at the start of every session to know what to work on next.
 - [x] Resumed 2026-12-14: thread kept the newest question out of view in about half of runs (fixed), 10+
       popovers cut off by the window / drawer / sidebar (fixed, top layer), "–/3" on a cited page (fixed).
 - [x] Deployed: Pages `3189a464` (previous `49072ce3`); Worker unchanged (`4b786cd0`); tag `v1.9.0`.
-- [ ] Provenance (v1.8): a bullet list whose text is all `<ai>` but whose markers sit outside the tags
+- [x] (v2.0, B) Provenance (v1.8): a bullet list whose text is all `<ai>` but whose markers sit outside the tags
       is chipped "No source cited" instead of "AI — not from your notes" (seen live on production).
-- [ ] An AI-only answer still shows the best-matching unit above it, even when it's unrelated (seen live:
+- [x] (v2.0, B: a card only for a cited or instant unit) An AI-only answer still shows the best-matching unit above it, even when it's unrelated (seen live:
       a fill-in-the-blanks table for "typical steps of data preprocessing"). Needs the relevance floor below.
-- [ ] **Removed controls kept behind `false` flags** (`src/lib/featureFlags.ts`) — decide each:
+- [x] (v2.0, A: all three features deleted, flags file gone) **Removed controls kept behind `false` flags** (`src/lib/featureFlags.ts`) — decide each:
       `WEB_SEARCH_UI` (Milestone 12, never verified live with a billing key), `PAGE_IMAGE_UI`
       (Milestone 10 page-image opt-in), `VERIFY_UI` ("Check book answers", 7.7% false
       disagreements). With a flag off the feature never runs, not just its control.
-- [ ] Phase 13b: Export redesign (top-bar Export calls the existing PDF export today), landing
+- [x] (v2.0) Phase 13b: Export redesign (top-bar Export calls the existing PDF export today), landing
       page, empty states, "Try asking" chips.
-- [ ] step-b "worked numbers / worked exact" (4 checks) fail on v1.8.0 too: the v1.8 instant-answer
+- [x] (v2.0, D: one real regression fixed, three checks moved to the unit card) step-b "worked numbers / worked exact" (4 checks) fail on v1.8.0 too: the v1.8 instant-answer
       and unit routing preempt the v1.1 verbatim/method path on that fixture. Re-baseline or fix.
 - [ ] Bundle +23.8 kB gzip vs v1.8.0 (icons + shell); KaTeX lazy-loading would win more back.
 - [ ] Thread virtualisation not done (20-turn typing p95 32 ms didn't need it); revisit at 100+.
-- [ ] Settings › Answers "model": shows the active model; picking happens in Your API key.
+- [x] (v2.0, H) Settings › Answers "model": shows the active model; picking happens in Your API key.
 
 ### v1.8.0 — answer engine (Phase 12)
 - [x] Provenance per paragraph (`provenance.ts`): notes / method / ai / uncited / plain, against

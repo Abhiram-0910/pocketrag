@@ -7,9 +7,9 @@ answer composition.
 **Stack:** React + Vite + TypeScript + Tailwind + Zustand, pdf.js, transformers.js,
 IndexedDB, Cloudflare Worker + Gemini 3.5 Flash-Lite (`gemini-2.5-flash-lite` is no
 longer available to new API keys — pinned to 3.5 instead, see ARCHITECTURE.md)
-**Current phase:** v1.9.0 (app shell) deployed. Frontend:
+**Current phase:** v2.0.0 (Phase 13b: print/Markdown export, empty states, landing, label simplification) deployed. Frontend:
 https://pocketrag.pages.dev — API: https://pocketrag-answer.abhiram-dev.workers.dev
-**Primary goal this sprint:** Phase 13b (export redesign, landing page, empty states, "Try
+**Primary goal this sprint:** Phase 14 (see TODO.md v2.0.0 open items) — confirm scope with the user
 asking" chips) after v1.9.0's app shell — confirm with the user; the three feature flags in
 `src/lib/featureFlags.ts` need a decision (TODO.md v1.9.0)
 

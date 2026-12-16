@@ -34,11 +34,11 @@ pocketrag/
 │   │                          # similarity.ts, conversation.ts), ingestion (pdf.ts, chunker.ts,
 │   │                          # pageRender.ts, sessionFiles.ts), persistence (db.ts,
 │   │                          # historyDb.ts, embeddingClient.ts), network (egress.ts,
-│   │                          # answerRequest.ts, ocrRequest.ts, apiError.ts, models.ts,
-│   │                          # sanitizeHtml.ts), UX state
+│   │                          # answerRequest.ts, ocrRequest.ts, apiError.ts, models.ts),
+│   │                          # UX state
 │   │                          # (errorTaxonomy.ts, queryScope.ts, diagramHeuristic.ts,
-│   │                          # diagramImageSetting.ts, webSearchSetting.ts,
-│   │                          # landingVisitSetting.ts), export (exportConversation.ts)
+│   │                          # landingVisitSetting.ts, tryAsking.ts, turnStatus.ts),
+│   │                          # export (exportConversation.ts)
 │   ├── store/                # documentStore.ts, chatStore.ts (Zustand)
 │   └── workers/              # embedding.worker.ts, backend.ts, embedding.types.ts,
 │                              # ortPin.ts (pinned ONNX Runtime version + jsDelivr path)
@@ -73,8 +73,7 @@ pocketrag/
 | `src/lib/provenance.ts` | v1.8, pure: splits an answer into paragraphs of `<ai>` / non-AI runs (partial tags held back while streaming), labels each paragraph notes / method / ai / uncited / plain against the passages actually sent (valid citation + IDF lexical support ≥ 0.7 + new-number check), computes the answer status (5 states), neutralises passage text (`neutralizePassage`) and strips tags from history |
 | `src/lib/markdown.ts` + `src/components/Markdown.tsx` | v1.8 in-house Markdown subset parsed to data and rendered as React elements: headings, paragraphs, one list level, fenced code, pipe tables, bold/italic/code, http(s) links (`rel="noopener noreferrer nofollow"`), `$…$`/`$$…$$`/`\(…\)`/`\[…\]`/bare `\frac{…}` maths. No raw HTML, no images, no autolinks |
 | `src/lib/math.ts` | v1.8 KaTeX (`output: 'mathml'`, `trust: false`, `throwOnError: false`, `strict: 'ignore'`, `maxExpand: 1000`, `maxSize: 10`) → DOMPurify MathML profile (`FORBID_ATTR: ['style']`, annotation contents dropped). Feeds the one v1.8 raw-HTML sink (`Markdown.tsx` MathSpan) |
-| `src/lib/verify.ts` | v1.8 "Check book answers": book value = last `= value` of the solution's own entry; model value = its `FINAL:` line; a Check line only on a clear numeric disagreement |
-| `src/lib/answerSettings.ts` | v1.8 "Let AI fill gaps" (on by default) and "Check book answers" (off by default) — localStorage, moving to Settings in Phase 13 |
+| `src/lib/answerSettings.ts` | v1.8 "Let AI fill gaps" (on by default), localStorage; in Settings › Answers |
 | `src/components/UnitView.tsx` | v1.7 matched unit as page-region crops (v1.9: click → source panel; crops through the LRU bitmap cache, released off-screen), linked solution card, collapsed "Text view" |
 | `eval/reading.eval.ts`, `eval/units.eval.ts`, `eval/structureLoad.ts` | v1.7 acceptance on the local real-world PDFs (`math.pdf`, `ids.pdf`, gitignored) and the v1.6-vs-v1.7 regression check on the generated fixtures; `e2e/step-l-reading.cjs`, `e2e/step-l-memory.cjs` for the browser and memory |
 | `src/lib/db.ts` | IndexedDB via `idb` (v2 since v1.7: + `units` store, `documentId` index; v1 → v2 creates it and touches nothing else): `documents` + `chunks` object stores, `documentId` index on chunks. `saveDocument()`, `getChunksForDocument()` (this-document scope), `getAllChunks()` (all-documents scope), `getAllDocuments()` (restore-on-reload), `deleteDocument()` (atomic readwrite over both stores, via the `documentId` index). `requestPersistOnce()` asks for `navigator.storage.persist()` once per session, on the first document or chat-turn save. A failed open isn't cached, so the next call retries |
@@ -96,14 +95,15 @@ pocketrag/
 | `src/components/SettingsDrawer.tsx` | v1.9: modal `<dialog>` drawer that stays mounted (the key lives in ByokPanel state): Privacy (This device only, keep PDFs + size, receipts summary, This session, Your data), Answers (Let AI fill gaps, active model), Your API key, About (version, backend, privacy, GitHub) |
 | `src/store/uiStore.ts` | v1.9 session-only layout state: sidebar collapsed / drawer open, settings open, source panel view + opener |
 | `src/lib/bitmapCache.ts`, `src/components/useCached.ts` | v1.9 LRU of drawn crops/figures: in-use entries never closed, idle ones closed beyond 24 bitmaps; `useCached` releases on scroll-away and `BitmapCanvas released` shrinks the backing store at the same aspect |
-| `src/lib/featureFlags.ts` | v1.9 `WEB_SEARCH_UI`, `PAGE_IMAGE_UI`, `VERIFY_UI` (all false: the feature never runs), `APP_VERSION` |
 | `src/lib/contrast.test.ts` | v1.9: parses the `--pr-*` tokens in index.css; text ≥ 4.5:1, control borders / rules / focus rings ≥ 3:1, light and dark |
 | `src/components/ConversationList.tsx` | v1.9: `NewChatButton`; searchable chat list with a row menu (Rename via `chatStore.renameConversation`, Delete with an inline confirm; focus to the next row or the heading); `DataControls` (Settings › Privacy: Delete all chat history, Delete everything — focus to the Your data heading) |
 | `src/components/Receipts.tsx` | `TurnReceipt` (per answer: one row per request, retries included, total, the limits statement and allowed destinations) and `SessionReceipts` (downloads, OCR uploads, model-list checks). Rows carry `data-egress-id` / `data-host` / `data-final-host` for the e2e reconciliation |
-| `src/components/TurnAnswer.tsx` | One answer card's body: the grounded / ungrounded banner and the answer text, or only the "not retained" placeholder for a restored web-grounded turn (copy in `src/lib/answerCopy.ts`) |
-| `src/components/ByokPanel.tsx` | BYOK provider picker (all 5), key input, live model-list fetch, "(Experimental)" labeling for the 3 unverified providers — key is request-scoped component state only, never persisted |
-| `src/components/NotesDropZone.tsx` | Notes-tab drop zone — per-file OCR consent prompt before anything uploads, no "remember my choice" shortcut |
-| `src/components/LandingPage.tsx` | First-visit-only landing screen, gated by `landingVisitSetting.ts`'s localStorage flag |
+| `src/components/TurnAnswer.tsx` | v2.0: an answer's paragraphs; notes-backed text plain, each contiguous run of the rest one block with a thin rule and one "Written by AI" chip (`turnStatus.aiBlocks`) |
+| `src/lib/turnStatus.ts` | v2.0 display of provenance (provenance.ts unchanged): the one status line, which paragraphs form AI blocks, the notes-backed text figures are drawn for, `shownUnits()` (a card only for a unit the answer cites or the instant path matched) |
+| `src/lib/tryAsking.ts`, `src/components/EmptyThread.tsx` | v2.0 empty states: one centred dropzone with no documents; up to 4 "Try asking" questions from the stored units (questions/problems first, readable text only), no model, no network |
+| `src/components/ByokPanel.tsx` | BYOK: key half (own-key switch, provider, uncontrolled key input) in Settings › Your API key; model half (Find a model, the picker, manual ID) portalled into Settings › Answers (v2.0). Grok/OpenRouter labelled "not tested yet". Key is component state only, never persisted |
+| `src/components/NotesDropZone.tsx` | Notes drop zone (Add documents dialog) — per-file OCR consent prompt before anything uploads, no "remember my choice" shortcut |
+| `src/components/LandingPage.tsx` | v2.0 first-visit landing: headline, three proofs from one real session over `figures-notes.pdf` (page crop `public/landing-page-crop.webp`, an AI sentence, a Receipt worded by `receipts.ts`), who it is for, one action |
 | `src/components/ui/Button.tsx`, `ui/StatusBanner.tsx` | Shared primitives (Session 14 design system) — every action button and every error/warning/info banner in the app routes through these two |
 | `src/lib/bm25.ts` | BM25 keyword scoring, fused with cosine similarity via Reciprocal Rank Fusion in `retrieval.ts`'s `hybridRankChunks()` |
 | `src/lib/reranker.ts` | Client-side cross-encoder reranking (`Xenova/ms-marco-MiniLM-L-2-v2`) over the hybrid-search pool, with graceful fallback to hybrid-only results if reranking fails. English questions only since v1.1 (`shouldRerank`) |
@@ -123,10 +123,9 @@ pocketrag/
 | `src/workers/ortPin.ts` | The pinned ONNX Runtime version, its jsDelivr `dist/` path (must equal `_headers`' `connect-src` entry), and the recorded sha384 of each runtime file; `ortPin.test.ts` keeps all of it in step with `node_modules` and `_headers` |
 | `src/lib/diagramHeuristic.ts`, `src/lib/pageRender.ts`, `src/lib/sessionFiles.ts` | Diagram-aware Q&A (Milestone 10): lexical diagram-likely detection, on-demand page-image rendering, and the session-only (never persisted) raw-`File` cache page rendering needs |
 | `src/lib/figures.ts`, `src/lib/textLayout.ts`, `src/lib/pageView.ts`, `src/components/PageImages.tsx`, `src/components/useAnswerFigures.ts`, `src/components/SourcePanel.tsx` | v1.4: figure regions from the operator list, chunk-to-text-item ranges and highlight rectangles, local page rendering (crops, thumbnails, highlighted page), the answer's figures, and click-to-verify (v1.9: the source panel replaced the modal dialog) |
-| `src/lib/diagramImageSetting.ts`, `src/lib/webSearchSetting.ts`, `src/lib/landingVisitSetting.ts` | Opt-in localStorage flags (diagram image sending, Gemini web-search grounding, landing-page-seen) — all default OFF/unset, same read-once-at-mount pattern |
-| `src/lib/ocrRequest.ts` | Client-side call to the Worker's `/ocr` endpoint for Notes-tab transcription |
+| `src/lib/landingVisitSetting.ts` | The landing-page-seen flag (localStorage), read synchronously so there is no flash |
+| `src/lib/ocrRequest.ts` | Client-side call to the Worker's `/ocr` endpoint for notes transcription |
 | `src/lib/exportConversation.ts` | v2.0 export: `collectExport()` gathers the whole conversation (status lines, every crop, sources, what was sent), `PrintView.tsx` lays it out for `window.print()`, `exportMarkdown()` writes the text-only file |
-| `src/lib/sanitizeHtml.ts` | DOMPurify wrapper for Gemini grounding's `searchEntryPointHtml` before it reaches `dangerouslySetInnerHTML` (Session 27 security fix) |
 | `worker/src/index.ts` | Request router: `POST /answer`, `POST /models`, `POST /ocr` — CORS → rate limit → validate → dispatch to the selected provider → groundedness check (answer only) → JSON response |
 | `worker/src/validate.ts` | Caps chunk count (5), per-chunk text length (2000 chars), history/doc-label array sizes, and OCR file size/MIME type server-side; pattern-checks BYOK `apiKey` (`API_KEY_PATTERN`) and `model` (`GEMINI_MODEL_PATTERN` / `MODEL_PATTERN`, `..` rejected for all) — never trusts the client |
 | `worker/src/prompt.ts` | Grounded-QA prompt: answer only from passages, cite `(Doc N, page M)`, admit gaps |
@@ -1122,6 +1121,39 @@ Milestone 2 swapped in the real tokenizer. IndexedDB reads/writes happen on the
   `text-accent`, …). `line` is a decorative divider; `line-strong` bounds controls (≥ 3:1).
   Provenance is told by rule style + chip words: NOTES solid accent, METHOD solid amber, AI dashed,
   UNCITED dotted.
+
+### v2.0 (Phase 13b): smaller, marked, printable
+- **Removed:** web search (client, Worker handling, Google widget, `sanitizeGroundingHtml`), Check
+  book answers (`verify.ts`, UI, Worker route), the page-image toggle and the automatic
+  diagram-likely image send, `featureFlags.ts`, jsPDF. The Worker keeps the `image` field, its
+  validation and the egress cap for Phase 14 (explicit consent). One raw-HTML sink is left:
+  KaTeX MathML through DOMPurify (`htmlSinks.test.ts`).
+- **Labels are display only.** `provenance.ts` still classifies every paragraph; `turnStatus.ts`
+  decides what is shown. Notes-backed paragraphs carry nothing; every contiguous run of the rest
+  (ai, uncited, method) is one block with a thin neutral rule and one "Written by AI" chip. The
+  single status line above the answer carries METHOD ("Your notes' method, your numbers").
+  `absorbMarkers` keeps list markers and whitespace outside `<ai>` from turning a run uncited.
+  A card or crop shows only for a unit the answer cites in a notes-backed paragraph, or the one
+  the instant path matched; never above an AI-only answer.
+- **Nothing skipped.** A unit's region crops own every drawing inside them (`ownedDrawings()`):
+  frames, uncaptioned figures, over a page break. `STRUCTURE_VERSION` 2 (old documents offer
+  "Re-read"). The figure detector stays a convenience under the answer. Measured:
+  `eval/results/nothing-skipped.json`.
+- **Export is the browser's print.** `collectExport()` gathers the whole conversation and awaits
+  every crop ("Preparing…"); `PrintView` is a `hidden print:block` container (the app is
+  `print:hidden` while it's up), then `window.print()`; `afterprint` removes it. MathML and every
+  script print as on screen, under the same CSP (canvases, no data: images). Dark tokens apply to
+  `screen` only, so paper is always white. Markdown is text only with LaTeX source and
+  `[Figure: Doc, p. N]` placeholders.
+- **Empty states and "Try asking".** With no documents the thread is one dropzone; with
+  documents and no question, up to four questions from the stored units (`tryAsking.ts`), read
+  from IndexedDB only. Text the maths rebuild spelt out, titles cut at a line end, front matter
+  and letters that came apart in the PDF are left out.
+- **Settings:** the model picker is portalled from ByokPanel (which holds the key) into
+  Settings › Answers; Your API key holds the key only.
+- **Known gaps (Phase 14):** tables with neither caption nor rules, pages with 3+ columns, a unit
+  over 3 pages is split ("(cont.)"), sending a page image with explicit consent, nested Markdown
+  lists.
 
 ## Environment Variables Required
 ```bash

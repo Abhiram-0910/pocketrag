@@ -2,7 +2,7 @@
 // landing page. Default unset (false) means show the landing page — a first-time
 // visitor sees it; a returning visitor (who must have set this on an earlier visit to
 // have gotten anywhere at all) skips straight to the app, same read-once-at-mount,
-// synchronous, zero-flash pattern as diagramImageSetting.ts/webSearchSetting.ts.
+// synchronous, zero-flash pattern.
 const STORAGE_KEY = 'pocketrag:has-visited-app'
 
 export function getHasVisitedApp(): boolean {
