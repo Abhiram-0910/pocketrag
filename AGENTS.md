@@ -5299,3 +5299,9 @@ negatives ≥0.7 3/90 vs 1/82 (live answers differ run to run).
 **Not verified:** Firefox/Safari print output; Hindi print fonts; rendering with a maths font
 other than Cambria Math (checked) or none (prime is a tiny mark).
 
+**Deployed 2026-12-19:** Worker version `5ea50d37` (63.98 KiB / gzip 16.46, was 67.31 / 17.44),
+Pages `b1fb3b12` (JS 1,268,960 B / gzip 378,543, was 1,665,582 / 505,363 at v1.9.0; CSS 38.9 kB),
+tag `v2.0.0`. Production smoke (scratch prod2.cjs): landing, empty state, chips with 0 requests, a
+notes answer with its card and no chip, an AI answer with one chip per block, print view with both
+turns, 2 shared-tier calls, 0 CSP console errors, 0 page errors.
+

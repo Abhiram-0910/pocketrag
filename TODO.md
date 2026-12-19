@@ -18,6 +18,7 @@ Read this at the start of every session to know what to work on next.
       turn, "What was sent to the AI" appendix) and Markdown; jsPDF removed.
 - [x] F. Empty states and "Try asking" (from stored units, 0 requests).
 - [x] G. Landing page from one real session; H. model picker in Settings › Answers; I. copy audit.
+- [x] Deployed: Worker `5ea50d37`, Pages `b1fb3b12`, tag `v2.0.0`.
 - [ ] Phase 14: tables with neither caption nor rules, pages with 3+ columns, units over 3 pages
       split "(cont.)", sending a page image with explicit consent, nested Markdown lists.
 - [ ] The figure under the answer repeats a figure the unit card above already shows (the
